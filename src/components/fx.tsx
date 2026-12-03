@@ -39,11 +39,16 @@ export function Flip({ text, className = '' }: { text: string; className?: strin
   useLayoutEffect(() => {
     const el = ref.current
     if (!el || reduced()) return
-    const t = gsap.from(el.children, {
-      rotationX: -100, yPercent: 40, opacity: 0, transformOrigin: '50% 100%', duration: 1, stagger: 0.12, ease: 'back.out(1.6)',
-      scrollTrigger: { trigger: el, start: 'top 85%', once: true },
-    })
-    return () => { t.scrollTrigger?.kill(); t.kill() }
+    // gsap.context + revert: aman di React StrictMode (efek berjalan dua kali). Tanpa revert,
+    // tween pertama meninggalkan opacity 0, lalu tween kedua menganggap 0 sebagai nilai akhir.
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        el.children,
+        { rotationX: -100, yPercent: 40, opacity: 0, transformOrigin: '50% 100%' },
+        { rotationX: 0, yPercent: 0, opacity: 1, duration: 1, stagger: 0.12, ease: 'back.out(1.6)', scrollTrigger: { trigger: el, start: 'top 85%', once: true } },
+      )
+    }, el)
+    return () => ctx.revert()
   }, [text])
   return (
     <p ref={ref} className={className} style={{ perspective: 600 }} aria-label={text}>

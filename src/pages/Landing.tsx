@@ -1,4 +1,4 @@
-import { Suspense, lazy, useLayoutEffect } from 'react'
+import { Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Link } from 'react-router-dom'
@@ -7,6 +7,8 @@ import { Flip, Magnetic, SplitWords } from '../components/fx'
 import { Badge, Footer, Header, btnGhost, btnPrimary, card } from '../components/ui'
 
 const CityScene = lazy(() => import('../components/CityScene'))
+const CityJourney = lazy(() => import('../components/CityJourney'))
+const CategoryShelf = lazy(() => import('../components/CategoryShelf'))
 import { categories, flow } from '../data'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -29,6 +31,15 @@ const STEPS = [
   ['Pantau sampai selesai', 'Status dan catatan berubah terbuka, jadi kamu selalu tahu sudah sampai mana.', 'M4 19V9M10 19V5M16 19v-7M22 19H2'],
 ] as const
 
+const canWebGL = (): boolean => {
+  try {
+    const c = document.createElement('canvas')
+    return !!(c.getContext('webgl2') || c.getContext('webgl'))
+  } catch {
+    return false
+  }
+}
+
 const TRUST = ['Diperiksa admin', 'Identitas pelapor dijaga', 'Riwayat status terbuka']
 
 // Contoh laporan (data simulasi) yang menemani miniatur kota.
@@ -43,6 +54,7 @@ const Check = () => (
 )
 
 export default function Landing() {
+  const [gl] = useState(canWebGL)
   useLayoutEffect(() => {
     const mm = gsap.matchMedia()
     mm.add('(prefers-reduced-motion: no-preference)', () => {
@@ -55,6 +67,20 @@ export default function Landing() {
       document.querySelectorAll('.tl-step').forEach((el) => el.classList.add('is-active'))
     })
     return () => mm.revert()
+  }, [])
+
+  // Bagian 3D dimuat lazy sehingga tinggi halaman berubah setelah ScrollTrigger dihitung.
+  // Tanpa refresh, pemicu animasi LOK/ARA dan judul di bawahnya salah posisi dan teksnya tetap tersembunyi.
+  useEffect(() => {
+    const main = document.querySelector('main')
+    if (!main) return
+    let t = 0
+    const ro = new ResizeObserver(() => {
+      window.clearTimeout(t)
+      t = window.setTimeout(() => ScrollTrigger.refresh(), 120)
+    })
+    ro.observe(main)
+    return () => { ro.disconnect(); window.clearTimeout(t) }
   }, [])
 
   return (
@@ -102,6 +128,11 @@ export default function Landing() {
           </div>
         </section>
 
+        {/* Perjalanan laporan: kamera menyusuri miniatur kota mengikuti scroll (3D). Fallback 2D bila WebGL tidak ada. */}
+        {gl ? (
+          <Suspense fallback={<section id="cara" className="h-[60vh]" />}><CityJourney /></Suspense>
+        ) : (
+          <>
         {/* Cara melapor */}
         <section id="cara" className="mx-auto max-w-6xl scroll-mt-24 px-6 pb-20">
           <div className="grid gap-5 md:grid-cols-3">
@@ -155,14 +186,21 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* Kategori */}
+          </>
+        )}
+
+        {/* Kategori: maket objek interaktif (3D). */}
         <section id="kategori" className="scroll-mt-24 bg-white py-24">
           <div className="mx-auto max-w-6xl px-6">
             <SplitWords as="h2" scroll className="max-w-xl font-display text-3xl font-extrabold tracking-tight sm:text-4xl" text="Delapan jenis masalah yang bisa kamu laporkan." />
             <p className="mt-4 max-w-xl leading-relaxed text-muted">
               Unggah foto jalan berlubang, retakan jalan, atau trotoar rusak, dan AI akan menyarankan kategorinya. Kamu tetap bisa mengubahnya, dan admin tetap memverifikasi.
             </p>
-            <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-12">
+              {gl ? (
+                <Suspense fallback={<div className="h-[400px]" />}><CategoryShelf /></Suspense>
+              ) : (
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {categories.map((c, i) => (
                 <motion.li key={c.name} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }} transition={{ delay: (i % 4) * 0.07, duration: 0.45 }} whileHover={{ y: -4 }} className="group flex flex-col items-start gap-4 rounded-2xl border border-line bg-cloud p-5 transition-colors hover:border-civic/30 hover:bg-white hover:shadow-lift">
                   <span className="grid size-11 place-items-center rounded-xl bg-civic/10 text-civic transition-colors group-hover:bg-civic group-hover:text-white">
@@ -173,6 +211,8 @@ export default function Landing() {
                 </motion.li>
               ))}
             </ul>
+              )}
+            </div>
           </div>
         </section>
 
