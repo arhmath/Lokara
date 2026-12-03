@@ -7,6 +7,7 @@ from pathlib import Path
 
 @dataclass
 class Settings:
+    database_url: str = os.getenv("LOKARA_DATABASE_URL", "")
     db_path: str = os.getenv("LOKARA_DB_PATH", "data/lokara.db")
     upload_dir: str = os.getenv("LOKARA_UPLOAD_DIR", "data/uploads")
     jwt_secret: str = os.getenv("LOKARA_JWT_SECRET", "dev-only-change-in-production-secret-key-32b")
@@ -21,7 +22,10 @@ class Settings:
     port: int = int(os.getenv("LOKARA_PORT", "8000"))
     cors_origins: str = os.getenv("LOKARA_CORS_ORIGINS", "*")
 
+    def effective_dsn(self) -> str:
+        return self.database_url.strip() or self.db_path
+
     def ensure_dirs(self) -> None:
-        if self.db_path != ":memory:":
+        if not self.database_url.strip() and self.db_path != ":memory:":
             Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         Path(self.upload_dir).mkdir(parents=True, exist_ok=True)

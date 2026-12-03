@@ -9,8 +9,8 @@ from PIL import Image
 
 from lokara.ai_client import AIClient
 from lokara.config import Settings
-from lokara.db import create_connection, init_db
-from lokara.security import RateLimiter
+from lokara.db import create_connection, init_db, translate_qmark_to_pyformat
+from lokara.security import PersistentRateLimiter, RateLimiter
 from lokara.seed import ensure_user
 from lokara.services import ForbiddenError, LokaraService, UnauthorizedError, ValidationError
 
@@ -120,6 +120,64 @@ class TestAuthAndSecurity(unittest.TestCase):
         allowed, retry_after = limiter.allow("ip1", 2, 60)
         self.assertFalse(allowed)
         self.assertGreaterEqual(retry_after, 1)
+
+    def test_persistent_rate_limiter_across_connections(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            db_file = f"{d}/rl.db"
+            conn1 = create_connection(db_file)
+            init_db(conn1)
+            conn2 = create_connection(db_file)
+            try:
+                l1 = PersistentRateLimiter(conn1)
+                l2 = PersistentRateLimiter(conn2)
+                self.assertTrue(l1.allow("auth:1.2.3.4", 2, 60)[0])
+                self.assertTrue(l2.allow("auth:1.2.3.4", 2, 60)[0])
+                allowed, retry_after = l1.allow("auth:1.2.3.4", 2, 60)
+                self.assertFalse(allowed)
+                self.assertGreaterEqual(retry_after, 1)
+            finally:
+                conn1.close()
+                conn2.close()
+
+    def test_postgres_adapter_translation_and_init(self) -> None:
+        sql = "SELECT * FROM reports WHERE id = ? AND note != 'why?' AND status = ?"
+        self.assertEqual(
+            translate_qmark_to_pyformat(sql),
+            "SELECT * FROM reports WHERE id = %s AND note != 'why?' AND status = %s",
+        )
+
+        executed = []
+
+        class _FakeCursor:
+            rowcount = 1
+
+            def fetchone(self):
+                return {"id": "1", "cnt": 3}
+
+            def fetchall(self):
+                return [{"id": "1", "cnt": 3}]
+
+        class _FakePgConn:
+            def execute(self, q, params=()):
+                executed.append((q, params))
+                return _FakeCursor()
+
+            def commit(self):
+                pass
+
+            def rollback(self):
+                pass
+
+            def close(self):
+                pass
+
+        pg = create_connection("postgresql://user:pass@localhost:5432/lokara", pg_connect=lambda dsn: _FakePgConn())
+        self.assertEqual(pg.dialect, "postgres")
+        init_db(pg)
+        self.assertTrue(any("INSERT INTO categories" in q and "%s" in q for q, _ in executed))
+        row = pg.execute("SELECT COUNT(*) AS cnt FROM reports WHERE is_demo = ?", (0,)).fetchone()
+        self.assertEqual(row["cnt"], 3)
+        self.assertEqual(row[1], 3)
 
 
 if __name__ == "__main__":

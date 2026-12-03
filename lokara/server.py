@@ -12,7 +12,7 @@ from lokara.ai_client import AIClient
 from lokara.config import Settings
 from lokara.constants import DIY_REGIONS, PRIORITIES, REPORT_STATUSES
 from lokara.db import create_connection, init_db
-from lokara.security import RateLimiter
+from lokara.security import PersistentRateLimiter, RateLimiter
 from lokara.services import AppError, ForbiddenError, LokaraService, ValidationError
 from lokara.storage import resolve_storage_path
 
@@ -533,10 +533,10 @@ class _Handled(Exception):
 def create_app_server(settings: Settings | None = None, ai_client: AIClient | None = None):
     settings = settings or Settings()
     settings.ensure_dirs()
-    conn = create_connection(settings.db_path)
+    conn = create_connection(settings.effective_dsn())
     init_db(conn)
     service = LokaraService(conn, settings, ai_client=ai_client)
-    limiter = RateLimiter()
+    limiter = PersistentRateLimiter(conn)
     handler = make_handler(service, limiter, settings)
     server = ThreadingHTTPServer((settings.host, settings.port), handler)
     return server, service, conn

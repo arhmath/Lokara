@@ -65,3 +65,37 @@ class RateLimiter:
                 return False, retry_after
             q.append(now)
             return True, 0
+
+
+class PersistentRateLimiter:
+    """Database-backed fixed-window rate limiter shared across workers and restarts."""
+
+    def __init__(self, conn) -> None:
+        self._conn = conn
+        self._lock = threading.Lock()
+
+    def allow(self, key: str, limit: int, window_seconds: int) -> tuple[bool, int]:
+        now = int(time.time())
+        window_start = now - (now % window_seconds)
+        with self._lock:
+            row = self._conn.execute(
+                """
+                INSERT INTO rate_limits (bucket_key, window_start, hit_count)
+                VALUES (?, ?, 1)
+                ON CONFLICT(bucket_key) DO UPDATE SET
+                    hit_count = CASE
+                        WHEN rate_limits.window_start = excluded.window_start THEN rate_limits.hit_count + 1
+                        ELSE 1
+                    END,
+                    window_start = excluded.window_start
+                RETURNING hit_count, window_start
+                """,
+                (key, window_start),
+            ).fetchone()
+            self._conn.commit()
+
+        hits = int(row["hit_count"]) if isinstance(row, dict) or hasattr(row, "keys") else int(row[0])
+        if hits > limit:
+            retry_after = max(1, (window_start + window_seconds) - now)
+            return False, retry_after
+        return True, 0

@@ -9,7 +9,7 @@ from lokara.services import LokaraService
 from lokara.config import Settings
 
 
-def ensure_user(conn: sqlite3.Connection, name: str, email: str, password: str, role: str) -> str:
+def ensure_user(conn, name: str, email: str, password: str, role: str) -> str:
     row = conn.execute("SELECT id FROM users WHERE email = ?", (email.lower(),)).fetchone()
     if row:
         return row["id"]
@@ -31,7 +31,7 @@ def seed_demo_data(service: LokaraService) -> dict:
     admin_id = ensure_user(service.conn, "Admin Lokara (Demo)", "admin.demo@lokara.local", "DemoAdmin#2026", "ADMIN")
     citizen_id = ensure_user(service.conn, "Warga Demo", "warga.demo@lokara.local", "DemoWarga#2026", "CITIZEN")
 
-    existing_demo = service.conn.execute("SELECT COUNT(*) FROM reports WHERE is_demo = 1").fetchone()[0]
+    existing_demo = service.conn.execute("SELECT COUNT(*) AS cnt FROM reports WHERE is_demo = 1").fetchone()["cnt"]
     if existing_demo > 0:
         return {"seeded": False, "existing_demo_reports": existing_demo, "admin_id": admin_id, "citizen_id": citizen_id}
 
@@ -66,7 +66,7 @@ def seed_demo_data(service: LokaraService) -> dict:
 if __name__ == "__main__":
     cfg = Settings()
     cfg.ensure_dirs()
-    conn = create_connection(cfg.db_path)
+    conn = create_connection(cfg.effective_dsn())
     init_db(conn)
     svc = LokaraService(conn, cfg)
     print(seed_demo_data(svc))

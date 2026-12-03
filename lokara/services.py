@@ -132,7 +132,7 @@ class LokaraService:
         exp = int(payload.get("exp", 0))
         if jti:
             self.conn.execute(
-                "INSERT OR IGNORE INTO revoked_tokens (jti, expires_at) VALUES (?, ?)",
+                "INSERT INTO revoked_tokens (jti, expires_at) VALUES (?, ?) ON CONFLICT DO NOTHING",
                 (jti, exp),
             )
             self.conn.commit()
@@ -529,9 +529,9 @@ class LokaraService:
         where, params = self._build_report_filter_sql(**kwargs)
 
         total = self.conn.execute(
-            f"SELECT COUNT(*) FROM reports r JOIN categories c ON c.id = r.category_id {where}",
+            f"SELECT COUNT(*) AS cnt FROM reports r JOIN categories c ON c.id = r.category_id {where}",
             params,
-        ).fetchone()[0]
+        ).fetchone()["cnt"]
 
         extra_cols = ", u.name AS reporter_name, u.email AS reporter_email" if include_private else ""
         extra_join = "JOIN users u ON u.id = r.user_id" if include_private else ""
@@ -938,7 +938,7 @@ class LokaraService:
                 SELECT c.name, COUNT(r.id) AS cnt
                 FROM categories c
                 LEFT JOIN reports r ON r.category_id = c.id {'' if include_demo else 'AND r.is_demo = 0'}
-                GROUP BY c.id
+                GROUP BY c.id, c.name
                 ORDER BY cnt DESC, c.name ASC
                 """
             )
@@ -974,7 +974,7 @@ class LokaraService:
 
     def get_public_statistics(self, include_demo: bool = False) -> dict:
         real_stats = self._compute_stats(include_demo=False)
-        demo_count = self.conn.execute("SELECT COUNT(*) FROM reports WHERE is_demo = 1").fetchone()[0]
+        demo_count = self.conn.execute("SELECT COUNT(*) AS cnt FROM reports WHERE is_demo = 1").fetchone()["cnt"]
         result = {
             "data_scope": "real_plus_labeled_demo" if include_demo else "real_only",
             "real_reports": real_stats,
@@ -990,8 +990,8 @@ class LokaraService:
 
     def get_admin_dashboard(self) -> dict:
         stats = self._compute_stats(include_demo=True)
-        real_total = self.conn.execute("SELECT COUNT(*) FROM reports WHERE is_demo = 0").fetchone()[0]
-        demo_total = self.conn.execute("SELECT COUNT(*) FROM reports WHERE is_demo = 1").fetchone()[0]
+        real_total = self.conn.execute("SELECT COUNT(*) AS cnt FROM reports WHERE is_demo = 0").fetchone()["cnt"]
+        demo_total = self.conn.execute("SELECT COUNT(*) AS cnt FROM reports WHERE is_demo = 1").fetchone()["cnt"]
         recent = self.list_reports(limit=10, offset=0, public_only=False, include_private=True)["items"]
         return {
             "summary": {
@@ -1118,6 +1118,7 @@ class LokaraService:
             deleted_files += self._delete_report_and_files(rid)
 
         cur = self.conn.execute("DELETE FROM revoked_tokens WHERE expires_at < ?", (int(time.time()),))
+        rl_cur = self.conn.execute("DELETE FROM rate_limits WHERE window_start < ?", (int(time.time()) - 3600,))
         self.conn.commit()
         return {
             "retention_days": days,
@@ -1125,4 +1126,5 @@ class LokaraService:
             "deleted_reports": len(expired_ids),
             "deleted_files": deleted_files,
             "purged_tokens": cur.rowcount,
+            "purged_rate_limits": rl_cur.rowcount,
         }
