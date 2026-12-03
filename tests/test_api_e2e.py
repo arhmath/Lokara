@@ -168,6 +168,49 @@ class TestApiEndToEnd(unittest.TestCase):
             self.assertEqual(resp.status, 200)
             self.assertEqual(resp.headers["Content-Type"], "image/jpeg")
 
+        # 7. CORS preflight + multipart/form-data report upload + DELETE + retention endpoint
+        opt_req = urllib.request.Request(f"{self.base_url}/api/reports", method="OPTIONS")
+        with urllib.request.urlopen(opt_req, timeout=5) as resp:
+            self.assertEqual(resp.status, 204)
+            self.assertEqual(resp.headers.get("Access-Control-Allow-Origin"), "*")
+            self.assertIn("DELETE", resp.headers.get("Access-Control-Allow-Methods", ""))
+
+        boundary = "----LokaraBoundary123"
+        raw_jpg = base64.b64decode(b64_img)
+        parts = [
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nUpload multipart trotoar\r\n".encode(),
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"description\"\r\n\r\nDikirim lewat multipart form data untuk frontend.\r\n".encode(),
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"category_id\"\r\n\r\ntrotoar-rusak\r\n".encode(),
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"region\"\r\n\r\nKota Yogyakarta\r\n".encode(),
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"public_location_label\"\r\n\r\nKotabaru, Yogyakarta\r\n".encode(),
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"latitude\"\r\n\r\n-7.786\r\n".encode(),
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"longitude\"\r\n\r\n110.375\r\n".encode(),
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"foto.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".encode() + raw_jpg + b"\r\n",
+            f"--{boundary}--\r\n".encode(),
+        ]
+        mp_body = b"".join(parts)
+        mp_req = urllib.request.Request(
+            f"{self.base_url}/api/reports",
+            data=mp_body,
+            headers={
+                "Authorization": f"Bearer {citizen_token}",
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(mp_req, timeout=5) as resp:
+            self.assertEqual(resp.status, 201)
+            mp_created = json.loads(resp.read().decode("utf-8"))
+            self.assertEqual(len(mp_created["images"]), 1)
+
+        status, del_res = _http_json("DELETE", f"{self.base_url}/api/my/reports/{mp_created['id']}", token=citizen_token)
+        self.assertEqual(status, 200)
+        self.assertTrue(del_res["deleted"])
+
+        status, ret_res = _http_json("POST", f"{self.base_url}/api/admin/maintenance/retention", {"retention_days": 365}, admin_token)
+        self.assertEqual(status, 200)
+        self.assertEqual(ret_res["retention_days"], 365)
+
 
 if __name__ == "__main__":
     unittest.main()

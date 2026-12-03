@@ -1,0 +1,28 @@
+services:
+  ai:
+    build: .
+    command: ["python3", "-m", "ai_service.server"]
+    environment:
+      LOKARA_AI_HOST: 0.0.0.0
+      LOKARA_AI_PORT: 8001
+    ports:
+      - "8001:8001"
+
+  backend:
+    build: .
+    command: ["python3", "-m", "lokara.server"]
+    depends_on:
+      - ai
+    env_file:
+      - .env.example
+    environment:
+      LOKARA_HOST: 0.0.0.0
+      LOKARA_PORT: 8000
+      LOKARA_AI_URL: http://ai:8001
+    volumes:
+      - lokara_data:/app/data
+    ports:
+      - "8000:8000"
+
+volumes:
+  lokara_data:

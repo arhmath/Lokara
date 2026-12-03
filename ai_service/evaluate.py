@@ -1,7 +1,9 @@
 """Evaluation harness for AI CV classifier (precision, recall, F1, confusion matrix)."""
 
+import argparse
 import io
 import json
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -54,8 +56,41 @@ def _make_synthetic_dataset() -> list[tuple[str, bytes]]:
     return samples
 
 
-def evaluate_model() -> dict:
-    dataset = _make_synthetic_dataset()
+FOLDER_TO_LABEL = {
+    "jalan-berlubang": SUPPORTED_CATEGORIES[0],
+    "retakan-jalan": SUPPORTED_CATEGORIES[1],
+    "trotoar-rusak": SUPPORTED_CATEGORIES[2],
+    **{c: c for c in SUPPORTED_CATEGORIES},
+}
+
+
+def load_dataset_dir(dataset_dir: str) -> list[tuple[str, bytes]]:
+    root = Path(dataset_dir)
+    if not root.is_dir():
+        raise FileNotFoundError(f"Dataset directory not found: {dataset_dir}")
+    samples = []
+    for sub in sorted(root.iterdir()):
+        if not sub.is_dir():
+            continue
+        label = FOLDER_TO_LABEL.get(sub.name)
+        if not label:
+            continue
+        for file in sorted(sub.iterdir()):
+            if file.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") and file.is_file():
+                samples.append((label, file.read_bytes()))
+    return samples
+
+
+def evaluate_model(dataset_dir: str | None = None) -> dict:
+    if dataset_dir:
+        dataset = load_dataset_dir(dataset_dir)
+        dataset_type = "custom_directory"
+        note = f"Evaluated on {len(dataset)} images from {dataset_dir}."
+    else:
+        dataset = _make_synthetic_dataset()
+        dataset_type = "synthetic_benchmark_only"
+        note = "Evaluated on synthetic test fixtures only; field accuracy requires labeled Yogyakarta field photos."
+
     labels = list(SUPPORTED_CATEGORIES)
     idx = {label: i for i, label in enumerate(labels)}
     matrix = [[0 for _ in labels] for _ in labels]
@@ -80,9 +115,9 @@ def evaluate_model() -> dict:
 
     return {
         "model_version": MODEL_VERSION,
-        "dataset_type": "synthetic_benchmark_only",
+        "dataset_type": dataset_type,
         "sample_count": len(dataset),
-        "note": "Evaluated on synthetic test fixtures only; field accuracy requires labeled Yogyakarta field photos.",
+        "note": note,
         "labels": labels,
         "confusion_matrix": matrix,
         "per_class": per_class,
@@ -90,4 +125,7 @@ def evaluate_model() -> dict:
 
 
 if __name__ == "__main__":
-    print(json.dumps(evaluate_model(), indent=2))
+    parser = argparse.ArgumentParser(description="Evaluate Lokara CV damage classifier")
+    parser.add_argument("--dataset-dir", help="Optional folder with category subfolders (jalan-berlubang, retakan-jalan, trotoar-rusak)")
+    args = parser.parse_args()
+    print(json.dumps(evaluate_model(args.dataset_dir), indent=2))

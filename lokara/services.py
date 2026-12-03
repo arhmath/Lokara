@@ -1,8 +1,11 @@
 """Core domain services implementing PRD FR-01 through FR-12 and NFR privacy/security rules."""
 
+from datetime import datetime, timedelta, timezone
 import json
+from pathlib import Path
 import re
 import sqlite3
+import time
 import uuid
 
 from lokara.ai_client import AIClient
@@ -17,7 +20,7 @@ from lokara.constants import (
 )
 from lokara.db import utc_now_iso
 from lokara.security import create_access_token, decode_access_token, hash_password, verify_password
-from lokara.storage import validate_and_store_image
+from lokara.storage import resolve_storage_path, validate_and_store_image
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -1070,3 +1073,56 @@ class LokaraService:
             )
         self.conn.commit()
         return self.get_settings()
+
+    # --- Retention & Deletion (NFR 12.3) ---
+
+    def _delete_report_and_files(self, report_id: str) -> int:
+        keys = [
+            r["storage_key"]
+            for r in self.conn.execute("SELECT storage_key FROM report_images WHERE report_id = ?", (report_id,))
+        ]
+        self.conn.execute("UPDATE reports SET duplicate_of_report_id = NULL WHERE duplicate_of_report_id = ?", (report_id,))
+        self.conn.execute("DELETE FROM reports WHERE id = ?", (report_id,))
+        deleted_files = 0
+        for key in keys:
+            try:
+                resolve_storage_path(self.settings.upload_dir, key).unlink(missing_ok=True)
+                deleted_files += 1
+            except (ValueError, FileNotFoundError):
+                pass
+        return deleted_files
+
+    def delete_my_report(self, user_id: str, report_id: str) -> dict:
+        row = self.conn.execute("SELECT id, user_id, status FROM reports WHERE id = ? OR report_code = ?", (report_id, report_id)).fetchone()
+        if not row:
+            raise NotFoundError("Report not found")
+        if row["user_id"] != user_id:
+            raise ForbiddenError("You can only delete your own report")
+        if row["status"] not in ("MENUNGGU_VERIFIKASI", "DITOLAK"):
+            raise ConflictError("Only unverified or rejected reports can be deleted")
+        deleted_files = self._delete_report_and_files(row["id"])
+        self.conn.commit()
+        return {"deleted": True, "id": row["id"], "deleted_files": deleted_files}
+
+    def run_retention_cleanup(self, retention_days: int | None = None) -> dict:
+        days = retention_days if retention_days is not None else int(self._get_setting("retention_days", "365"))
+        if days < 1:
+            raise ValidationError("retention_days must be at least 1")
+        cutoff_iso = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        expired_ids = [
+            r["id"]
+            for r in self.conn.execute("SELECT id FROM reports WHERE created_at < ?", (cutoff_iso,)).fetchall()
+        ]
+        deleted_files = 0
+        for rid in expired_ids:
+            deleted_files += self._delete_report_and_files(rid)
+
+        cur = self.conn.execute("DELETE FROM revoked_tokens WHERE expires_at < ?", (int(time.time()),))
+        self.conn.commit()
+        return {
+            "retention_days": days,
+            "cutoff": cutoff_iso,
+            "deleted_reports": len(expired_ids),
+            "deleted_files": deleted_files,
+            "purged_tokens": cur.rowcount,
+        }

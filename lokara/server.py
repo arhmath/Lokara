@@ -1,6 +1,8 @@
 """REST API HTTP server with RBAC, rate limiting, and multipart/JSON support."""
 
 import base64
+from email.parser import BytesParser
+from email.policy import default as email_policy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import re
@@ -45,12 +47,32 @@ def make_handler(service: LokaraService, limiter: RateLimiter, settings: Setting
                 return forwarded.split(",")[0].strip()
             return self.client_address[0] if self.client_address else "unknown"
 
+        def _cors_origin(self) -> str | None:
+            allowed = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+            if not allowed:
+                return None
+            if "*" in allowed:
+                return "*"
+            req_origin = self.headers.get("Origin")
+            if req_origin and req_origin in allowed:
+                return req_origin
+            return allowed[0]
+
+        def _send_cors_headers(self) -> None:
+            origin = self._cors_origin()
+            if origin:
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+                self.send_header("Access-Control-Max-Age", "3600")
+
         def _send_json(self, status: int, payload: dict, extra_headers: dict | None = None) -> None:
             body = json.dumps(payload).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("X-Content-Type-Options", "nosniff")
+            self._send_cors_headers()
             if extra_headers:
                 for k, v in extra_headers.items():
                     self.send_header(k, str(v))
@@ -62,8 +84,44 @@ def make_handler(service: LokaraService, limiter: RateLimiter, settings: Setting
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("X-Content-Type-Options", "nosniff")
+            self._send_cors_headers()
             self.end_headers()
             self.wfile.write(data)
+
+        def _read_body_and_file(self) -> tuple[dict, bytes | None]:
+            ctype = self.headers.get("Content-Type", "")
+            if ctype.lower().startswith("multipart/form-data"):
+                length = int(self.headers.get("Content-Length", "0"))
+                if length > settings.max_upload_bytes * 2:
+                    raise ValidationError("Request payload too large")
+                raw = self.rfile.read(length) if length > 0 else b""
+                header_bytes = f"Content-Type: {ctype}\r\nMIME-Version: 1.0\r\n\r\n".encode("latin-1")
+                msg = BytesParser(policy=email_policy).parsebytes(header_bytes + raw)
+                if not msg.is_multipart():
+                    raise ValidationError("Invalid multipart/form-data body")
+                fields: dict = {}
+                img_bytes: bytes | None = None
+                for part in msg.iter_parts():
+                    name = part.get_param("name", header="content-disposition")
+                    if not name:
+                        continue
+                    payload = part.get_payload(decode=True) or b""
+                    if part.get_filename() or name in ("image", "file", "photo"):
+                        img_bytes = payload if payload else None
+                    else:
+                        val = payload.decode("utf-8", errors="replace")
+                        if name in ("latitude", "longitude") and val.strip() != "":
+                            try:
+                                fields[name] = float(val)
+                            except ValueError as exc:
+                                raise ValidationError(f"Invalid {name} value") from exc
+                        elif name == "is_public":
+                            fields[name] = _parse_bool(val, True)
+                        else:
+                            fields[name] = val
+                return fields, img_bytes
+            body = self._read_json()
+            return body, _extract_image_bytes(body)
 
         def _read_json(self) -> dict:
             length = int(self.headers.get("Content-Length", "0"))
@@ -189,10 +247,9 @@ def make_handler(service: LokaraService, limiter: RateLimiter, settings: Setting
             # --- AI helper endpoint (FR-03) ---
             if method == "POST" and path == "/api/ai/analyze":
                 self._require_user()
-                body = self._read_json()
-                img_bytes = _extract_image_bytes(body)
+                _, img_bytes = self._read_body_and_file()
                 if not img_bytes:
-                    raise ValidationError("image_base64 is required")
+                    raise ValidationError("image_base64 or multipart image is required")
                 res = service.ai_client.analyze_photo(img_bytes)
                 self._send_json(200, res)
                 return
@@ -240,8 +297,7 @@ def make_handler(service: LokaraService, limiter: RateLimiter, settings: Setting
             if method == "POST" and path == "/api/reports":
                 self._check_rate("report", settings.report_rate_limit)
                 user = self._require_user()
-                body = self._read_json()
-                img_bytes = _extract_image_bytes(body)
+                body, img_bytes = self._read_body_and_file()
                 created = service.create_report(
                     user_id=user["id"],
                     title=body.get("title", ""),
@@ -287,6 +343,10 @@ def make_handler(service: LokaraService, limiter: RateLimiter, settings: Setting
             if method == "GET" and m:
                 user = self._require_user()
                 self._send_json(200, service.get_my_report(user["id"], m.group(1)))
+                return
+            if method == "DELETE" and m:
+                user = self._require_user()
+                self._send_json(200, service.delete_my_report(user["id"], m.group(1)))
                 return
 
             if method == "GET" and path == "/api/notifications":
@@ -379,10 +439,9 @@ def make_handler(service: LokaraService, limiter: RateLimiter, settings: Setting
 
                 m = re.fullmatch(r"/api/admin/reports/([^/]+)/images", path)
                 if m and method == "POST":
-                    body = self._read_json()
-                    img_bytes = _extract_image_bytes(body)
+                    body, img_bytes = self._read_body_and_file()
                     if not img_bytes:
-                        raise ValidationError("image_base64 is required")
+                        raise ValidationError("image_base64 or multipart image is required")
                     img = service.upload_report_image(
                         m.group(1),
                         img_bytes,
@@ -428,6 +487,12 @@ def make_handler(service: LokaraService, limiter: RateLimiter, settings: Setting
                     self._send_json(200, service.update_settings(body))
                     return
 
+                if method == "POST" and path == "/api/admin/maintenance/retention":
+                    body = self._read_json()
+                    days = body.get("retention_days")
+                    self._send_json(200, service.run_retention_cleanup(int(days) if days is not None else None))
+                    return
+
             self._send_json(404, {"error": {"code": "NOT_FOUND", "message": "Endpoint not found"}})
 
         def _handle(self, method: str) -> None:
@@ -448,6 +513,15 @@ def make_handler(service: LokaraService, limiter: RateLimiter, settings: Setting
 
         def do_PATCH(self) -> None:  # noqa: N802
             self._handle("PATCH")
+
+        def do_DELETE(self) -> None:  # noqa: N802
+            self._handle("DELETE")
+
+        def do_OPTIONS(self) -> None:  # noqa: N802
+            self.send_response(204)
+            self._send_cors_headers()
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
     return Handler
 

@@ -19,6 +19,7 @@ class Settings:
     rate_window_seconds: int = int(os.getenv("LOKARA_RATE_WINDOW_SECONDS", "60"))
     host: str = os.getenv("LOKARA_HOST", "127.0.0.1")
     port: int = int(os.getenv("LOKARA_PORT", "8000"))
+    cors_origins: str = os.getenv("LOKARA_CORS_ORIGINS", "*")
 
     def ensure_dirs(self) -> None:
         if self.db_path != ":memory:":

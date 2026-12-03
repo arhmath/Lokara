@@ -124,6 +124,47 @@ class TestReportsAndPrivacy(unittest.TestCase):
         self.service.mark_notification_read(self.citizen["id"], notifs["items"][0]["id"])
         self.assertEqual(self.service.list_notifications(self.citizen["id"])["unread_count"], 0)
 
+    def test_citizen_delete_and_retention_cleanup(self) -> None:
+        from pathlib import Path
+
+        rep_keep = self.service.create_report(
+            self.citizen["id"],
+            "Laporan masih baru",
+            "Deskripsi laporan yang masih baru.",
+            "jalan-berlubang",
+            "Kota Yogyakarta",
+            "Area Kraton",
+            image_bytes=_sample_png(),
+        )
+        rep_del = self.service.create_report(
+            self.citizen["id"],
+            "Laporan salah kirim",
+            "Warga ingin menghapus laporan sebelum diverifikasi.",
+            "jalan-berlubang",
+            "Kota Yogyakarta",
+            "Area Pakualaman",
+            image_bytes=_sample_png(),
+        )
+        del_key = rep_del["images"][0]["storage_key"]
+        self.assertTrue((Path(self.tmp.name) / del_key).is_file())
+
+        res = self.service.delete_my_report(self.citizen["id"], rep_del["id"])
+        self.assertTrue(res["deleted"])
+        self.assertEqual(res["deleted_files"], 1)
+        self.assertFalse((Path(self.tmp.name) / del_key).exists())
+
+        # Backdate remaining report & add expired revoked token for retention purge
+        self.conn.execute("UPDATE reports SET created_at = '2020-01-01T00:00:00+00:00' WHERE id = ?", (rep_keep["id"],))
+        self.conn.execute("INSERT INTO revoked_tokens (jti, expires_at) VALUES ('old-jti', 100)")
+        self.conn.commit()
+
+        keep_key = rep_keep["images"][0]["storage_key"]
+        purge = self.service.run_retention_cleanup(retention_days=365)
+        self.assertEqual(purge["deleted_reports"], 1)
+        self.assertEqual(purge["deleted_files"], 1)
+        self.assertEqual(purge["purged_tokens"], 1)
+        self.assertFalse((Path(self.tmp.name) / keep_key).exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -54,6 +54,21 @@ class TestAIAndFallback(unittest.TestCase):
             self.assertIn("f1_score", report["per_class"][cat])
             self.assertGreater(report["per_class"][cat]["f1_score"], 0.5)
 
+    def test_custom_dataset_dir_evaluation(self) -> None:
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as d:
+            pothole_dir = Path(d) / "jalan-berlubang"
+            pothole_dir.mkdir(parents=True)
+            img = Image.new("RGB", (256, 256), (135, 135, 135))
+            ImageDraw.Draw(img).ellipse((85, 85, 170, 170), fill=(25, 25, 25))
+            img.save(pothole_dir / "sample1.jpg", format="JPEG")
+
+            res = evaluate_model(dataset_dir=d)
+            self.assertEqual(res["dataset_type"], "custom_directory")
+            self.assertEqual(res["sample_count"], 1)
+            self.assertEqual(res["per_class"]["Jalan berlubang"]["recall"], 1.0)
+
     def test_duplicate_candidate_ranking(self) -> None:
         target = {
             "id": "new",

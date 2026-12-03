@@ -8,12 +8,16 @@ Backend REST API, database, security/privacy layer, and AI Computer Vision servi
 # Run all unit and end-to-end HTTP tests
 python3 -m unittest discover -s tests -v
 
-# Run AI heuristic evaluation on synthetic benchmark
+# Run AI heuristic evaluation on synthetic benchmark or real labeled folder
 python3 -m ai_service.evaluate
+python3 -m ai_service.evaluate --dataset-dir path/to/labeled_photos
 
 # Start AI service (port 8001) and Backend API (port 8000)
 python3 -m ai_service.server
 python3 -m lokara.server
+
+# Or run with Docker Compose
+docker compose up --build
 
 # Optional: seed explicitly labeled demo data for DIY regions
 python3 -m lokara.seed
@@ -31,5 +35,6 @@ python3 -m lokara.seed
 - [x] **FR-07, FR-08, FR-09, FR-10 — Dashboard, Pengelolaan Admin, Status & Bukti Tindak Lanjut:** Dashboard ringkasan/distribusi/tren, audit log `ReportStatusHistory`, penegakan bukti terverifikasi sebelum status `SELESAI`, alasan wajib untuk `DITOLAK`/`DUPLIKAT`/`DALAM_PENANGANAN`, moderasi foto, manajemen kategori, dan pencatatan `FollowUp`.
 - [x] **FR-11 & Section 15/21 — Statistik Publik & Data Demo Terlabel:** Endpoint `/api/statistics` membedakan diterima/diverifikasi/selesai dan memisahkan data nyata dengan data demo (`is_demo: true`).
 - [x] **FR-12 — Notifikasi Dalam Aplikasi:** Notifikasi otomatis saat laporan dikirim, status berubah, atau ada catatan tindak lanjut publik (`/api/notifications`).
-- [x] **NFR 12.2 & 12.5 — Keamanan & Reliabilitas:** Scrypt password hashing, rate limiting auth/pelaporan (`429`), kontrol akses file terproteksi (`/api/files/{key}`), dan fallback non-blocking saat layanan AI tidak tersedia.
+- [x] **NFR 12.2, 12.3 & 12.5 — Keamanan, Retensi & Reliabilitas:** Scrypt password hashing, rate limiting auth/pelaporan (`429`), kontrol akses file terproteksi (`/api/files/{key}`), pembersihan retensi data + hapus laporan belum terverifikasi (`DELETE /api/my/reports/{id}`, `POST /api/admin/maintenance/retention`), CORS + `multipart/form-data` upload, dan fallback non-blocking saat layanan AI tidak tersedia.
+- [x] **Deployment Config:** `.env.example`, `requirements.txt`, `Dockerfile`, `docker-compose.yml`, serta CLI evaluasi dataset lapangan `--dataset-dir` di `ai_service/evaluate.py`.
 - [ ] **Frontend (Dikecualikan sesuai instruksi):** Landing page, UI peta 2D, form UI, dashboard UI, dan aset 3D isometric city.
