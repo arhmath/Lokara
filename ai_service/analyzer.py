@@ -1,0 +1,225 @@
+"""Lightweight computer vision heuristics for civic issue photo quality and category suggestion."""
+
+from datetime import datetime
+import io
+import math
+
+import numpy as np
+from PIL import Image
+from rapidfuzz import fuzz
+
+from lokara.storage import compute_dhash, hamming_distance_hex
+
+MODEL_VERSION = "lokara-cv-heuristic-v1"
+SUPPORTED_CATEGORIES = (
+    "Jalan berlubang",
+    "Retakan atau kerusakan permukaan jalan",
+    "Trotoar atau jalur pedestrian rusak",
+)
+
+
+def _laplacian_variance(gray: np.ndarray) -> float:
+    padded = np.pad(gray, 1, mode="edge")
+    lap = (
+        padded[:-2, 1:-1]
+        + padded[2:, 1:-1]
+        + padded[1:-1, :-2]
+        + padded[1:-1, 2:]
+        - 4.0 * padded[1:-1, 1:-1]
+    )
+    return float(np.var(lap))
+
+
+def check_image_quality(image_bytes: bytes) -> dict:
+    """Assess brightness, blurriness, resolution, and flatness of an uploaded image."""
+    with Image.open(io.BytesIO(image_bytes)) as raw:
+        width, height = raw.size
+        rgb = raw.convert("RGB")
+        resized = rgb.resize((256, 256), Image.Resampling.BILINEAR)
+
+    arr = np.asarray(resized, dtype=np.float32)
+    gray = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
+
+    brightness = float(np.mean(gray))
+    contrast = float(np.std(gray))
+    sharpness = _laplacian_variance(gray)
+
+    issues = []
+    if width < 200 or height < 200:
+        issues.append("LOW_RESOLUTION")
+    if brightness < 35.0:
+        issues.append("TOO_DARK")
+    elif brightness > 235.0:
+        issues.append("OVEREXPOSED")
+    if contrast < 10.0:
+        issues.append("BLANK_OR_IRRELEVANT")
+    elif sharpness < 35.0:
+        issues.append("BLURRY")
+
+    return {
+        "status": "OK" if not issues else "WARN",
+        "issues": issues,
+        "metrics": {
+            "width": width,
+            "height": height,
+            "brightness": round(brightness, 2),
+            "contrast": round(contrast, 2),
+            "sharpness": round(sharpness, 2),
+        },
+    }
+
+
+def classify_damage(image_bytes: bytes) -> dict:
+    """Suggest initial damage category among supported priority road/sidewalk classes."""
+    with Image.open(io.BytesIO(image_bytes)) as raw:
+        rgb = raw.convert("RGB").resize((256, 256), Image.Resampling.BILINEAR)
+
+    arr = np.asarray(rgb, dtype=np.float32)
+    gray = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
+
+    # Feature 1: dark localized center vs brighter surrounding road (pothole cavity)
+    center = gray[64:192, 64:192]
+    border_mean = float((np.mean(gray) * 4 - np.mean(center)) / 3.0)
+    dark_cavity_ratio = float(np.mean(center < max(35.0, border_mean - 30.0)))
+
+    # Feature 2: high-frequency thin edge network (surface cracks)
+    gx = np.abs(np.diff(gray, axis=1))
+    gy = np.abs(np.diff(gray, axis=0))
+    edge_density = float((np.mean(gx > 22.0) + np.mean(gy > 22.0)) / 2.0)
+
+    # Feature 3: warm/terracotta/red-brown or regular grid paving vs neutral gray asphalt (sidewalk)
+    r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+    warm_ratio = float(np.mean((r - b) > 15.0))
+    color_sat = float(np.mean(np.max(arr, axis=2) - np.min(arr, axis=2)))
+    grid_energy = float(np.mean(np.abs(np.diff(gray[::16, :], axis=1))))
+
+    pothole_score = min(1.0, dark_cavity_ratio * 2.1 + (0.2 if border_mean > 80 and dark_cavity_ratio > 0.15 else 0.0))
+    crack_score = min(1.0, edge_density * 3.5 + (0.3 if dark_cavity_ratio < 0.12 and edge_density > 0.03 and color_sat < 18.0 else 0.0))
+    sidewalk_score = min(1.0, warm_ratio * 1.4 + min(0.4, max(0.0, color_sat - 12.0) / 60.0) + (min(0.25, grid_energy / 40.0) if color_sat > 12.0 else 0.0))
+
+    scores = {
+        "Jalan berlubang": pothole_score,
+        "Retakan atau kerusakan permukaan jalan": crack_score,
+        "Trotoar atau jalur pedestrian rusak": sidewalk_score,
+    }
+    best_cat = max(scores, key=scores.get)
+    raw_best = scores[best_cat]
+    total = sum(scores.values()) + 1e-6
+    confidence = round(max(0.34, min(0.95, 0.35 + 0.6 * (raw_best / total))), 3)
+
+    return {
+        "suggested_category": best_cat,
+        "confidence": confidence,
+        "is_supported": True,
+        "model_version": MODEL_VERSION,
+        "disclaimer": "Rekomendasi awal AI; verifikasi manusia tetap diperlukan dan confidence bukan bukti validitas.",
+    }
+
+
+def analyze_image(image_bytes: bytes) -> dict:
+    with Image.open(io.BytesIO(image_bytes)) as img:
+        phash = compute_dhash(img.convert("RGB"))
+    quality = check_image_quality(image_bytes)
+    prediction = classify_damage(image_bytes)
+    return {
+        **prediction,
+        "image_quality_result": quality,
+        "phash": phash,
+    }
+
+
+def haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+
+
+def find_duplicate_candidates(
+    target: dict,
+    existing_reports: list[dict],
+    max_distance_m: float = 200.0,
+    max_days: int = 14,
+) -> list[dict]:
+    """Rank existing reports that may duplicate the target report across location, category, time, text, and photo."""
+    candidates = []
+    target_text = f"{target.get('title', '')} {target.get('description', '')}".strip()
+    target_time = _parse_iso(target.get("created_at"))
+
+    for item in existing_reports:
+        if item.get("id") == target.get("id"):
+            continue
+        if item.get("status") in ("DITOLAK", "DUPLIKAT"):
+            continue
+
+        score = 0.0
+        reasons = []
+
+        # Category match
+        if item.get("category_id") == target.get("category_id"):
+            score += 0.25
+            reasons.append("same_category")
+
+        # Location proximity
+        t_lat, t_lon = target.get("latitude"), target.get("longitude")
+        i_lat, i_lon = item.get("latitude"), item.get("longitude")
+        dist_m = None
+        if None not in (t_lat, t_lon, i_lat, i_lon):
+            dist_m = haversine_meters(t_lat, t_lon, i_lat, i_lon)
+            if dist_m <= max_distance_m:
+                loc_score = 0.35 * max(0.0, 1.0 - dist_m / max_distance_m)
+                score += loc_score
+                reasons.append(f"nearby_{int(dist_m)}m")
+            elif dist_m > 1000:
+                continue
+
+        # Time window
+        i_time = _parse_iso(item.get("created_at"))
+        if target_time and i_time:
+            delta_days = abs((target_time - i_time).total_seconds()) / 86400.0
+            if delta_days <= max_days:
+                score += 0.1 * max(0.0, 1.0 - delta_days / max_days)
+                reasons.append("recent")
+
+        # Text similarity
+        item_text = f"{item.get('title', '')} {item.get('description', '')}".strip()
+        if target_text and item_text:
+            text_sim = fuzz.token_set_ratio(target_text, item_text) / 100.0
+            if text_sim >= 0.55:
+                score += 0.2 * text_sim
+                reasons.append(f"text_sim_{text_sim:.2f}")
+
+        # Image perceptual hash similarity
+        t_phash = target.get("phash")
+        i_phash = item.get("phash")
+        dist_bits = hamming_distance_hex(t_phash, i_phash)
+        if dist_bits is not None and dist_bits <= 12:
+            img_sim = 1.0 - (dist_bits / 64.0)
+            score += 0.25 * img_sim
+            reasons.append(f"image_sim_{img_sim:.2f}")
+
+        if score >= 0.45:
+            candidates.append(
+                {
+                    "report_id": item["id"],
+                    "report_code": item["report_code"],
+                    "title": item["title"],
+                    "score": round(min(1.0, score), 3),
+                    "distance_meters": round(dist_m, 1) if dist_m is not None else None,
+                    "reasons": reasons,
+                }
+            )
+
+    candidates.sort(key=lambda c: c["score"], reverse=True)
+    return candidates[:5]
+
+
+def _parse_iso(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        return None

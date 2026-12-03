@@ -1,0 +1,128 @@
+"""Tests for FR-03 AI Computer Vision, evaluation metrics, duplicate detection, and fallback."""
+
+import io
+import tempfile
+import unittest
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+from ai_service.analyzer import analyze_image, check_image_quality, find_duplicate_candidates
+from ai_service.evaluate import evaluate_model
+from lokara.ai_client import AIClient
+from lokara.config import Settings
+from lokara.db import create_connection, init_db
+from lokara.services import LokaraService
+
+
+def _img_bytes(arr: np.ndarray) -> bytes:
+    buf = io.BytesIO()
+    Image.fromarray(arr.astype(np.uint8)).save(buf, format="JPEG")
+    return buf.getvalue()
+
+
+class TestAIAndFallback(unittest.TestCase):
+    def test_image_quality_checks(self) -> None:
+        dark = _img_bytes(np.full((256, 256, 3), 10, dtype=np.uint8))
+        q_dark = check_image_quality(dark)
+        self.assertEqual(q_dark["status"], "WARN")
+        self.assertIn("TOO_DARK", q_dark["issues"])
+
+        bright = _img_bytes(np.full((256, 256, 3), 250, dtype=np.uint8))
+        q_bright = check_image_quality(bright)
+        self.assertIn("OVEREXPOSED", q_bright["issues"])
+
+        small = _img_bytes(np.random.default_rng(1).integers(40, 200, (100, 100, 3)))
+        q_small = check_image_quality(small)
+        self.assertIn("LOW_RESOLUTION", q_small["issues"])
+
+        # Sharp patterned road image passes quality check
+        img = Image.new("RGB", (320, 320), (130, 130, 130))
+        draw = ImageDraw.Draw(img)
+        draw.ellipse((100, 100, 210, 210), fill=(30, 30, 30))
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG")
+        res = analyze_image(buf.getvalue())
+        self.assertEqual(res["image_quality_result"]["status"], "OK")
+        self.assertEqual(res["suggested_category"], "Jalan berlubang")
+
+    def test_evaluation_metrics_shape(self) -> None:
+        report = evaluate_model()
+        self.assertEqual(report["dataset_type"], "synthetic_benchmark_only")
+        self.assertEqual(len(report["confusion_matrix"]), 3)
+        for cat in report["labels"]:
+            self.assertIn("f1_score", report["per_class"][cat])
+            self.assertGreater(report["per_class"][cat]["f1_score"], 0.5)
+
+    def test_duplicate_candidate_ranking(self) -> None:
+        target = {
+            "id": "new",
+            "title": "Jalan berlubang besar depan kampus",
+            "description": "Lubang di jalan utama depan kampus sangat berbahaya.",
+            "category_id": "cat-1",
+            "latitude": -7.7700,
+            "longitude": 110.3770,
+            "created_at": "2026-12-03T10:00:00+00:00",
+            "phash": "ffff0000ffff0000",
+        }
+        existing = [
+            {
+                "id": "old-1",
+                "report_code": "LKR-20261202-AAAAAA",
+                "title": "Jalan berlubang di depan kampus",
+                "description": "Ada lubang besar di jalan utama depan kampus.",
+                "category_id": "cat-1",
+                "status": "TERVERIFIKASI",
+                "latitude": -7.7702,
+                "longitude": 110.3771,
+                "created_at": "2026-12-02T10:00:00+00:00",
+                "phash": "ffff0000ffff0001",
+            },
+            {
+                "id": "far-1",
+                "report_code": "LKR-20261202-BBBBBB",
+                "title": "Lampu mati jauh",
+                "description": "Berbeda lokasi dan kategori.",
+                "category_id": "cat-4",
+                "status": "TERVERIFIKASI",
+                "latitude": -7.9600,
+                "longitude": 110.6000,
+                "created_at": "2026-12-02T10:00:00+00:00",
+                "phash": "0000ffff0000ffff",
+            },
+        ]
+        cands = find_duplicate_candidates(target, existing)
+        self.assertEqual(len(cands), 1)
+        self.assertEqual(cands[0]["report_id"], "old-1")
+
+    def test_report_succeeds_when_ai_service_unreachable(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        try:
+            settings = Settings(db_path=":memory:", upload_dir=tmp.name, ai_service_url="http://127.0.0.1:59998", ai_timeout_seconds=0.2)
+            conn = create_connection(":memory:")
+            init_db(conn)
+            svc = LokaraService(conn, settings, AIClient(settings.ai_service_url, timeout=0.2, enabled=True))
+            user = svc.register("Tono", "tono@example.com", "Password123")["user"]
+            img = Image.new("RGB", (256, 256), (120, 120, 120))
+            buf = io.BytesIO()
+            img.save(buf, format="JPEG")
+            rep = svc.create_report(
+                user["id"],
+                "Lubang jalan tetap terkirim",
+                "Walaupun layanan AI mati, laporan manual harus berhasil.",
+                "jalan-berlubang",
+                "Kota Yogyakarta",
+                "Jalan Magelang",
+                latitude=-7.77,
+                longitude=110.36,
+                image_bytes=buf.getvalue(),
+            )
+            self.assertEqual(rep["ai_analysis"]["status"], "UNAVAILABLE")
+            self.assertEqual(rep["status"], "MENUNGGU_VERIFIKASI")
+            conn.close()
+        finally:
+            tmp.cleanup()
+
+
+if __name__ == "__main__":
+    unittest.main()

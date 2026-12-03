@@ -1,0 +1,67 @@
+"""Password hashing, JWT auth, token revocation, and sliding-window rate limiting."""
+
+from collections import defaultdict, deque
+import hashlib
+import hmac
+import os
+import threading
+import time
+import uuid
+
+import jwt
+
+
+def hash_password(password: str) -> str:
+    salt = os.urandom(16)
+    dk = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=16384, r=8, p=1, dklen=32)
+    return f"scrypt${salt.hex()}${dk.hex()}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        algo, salt_hex, dk_hex = stored_hash.split("$", 2)
+        if algo != "scrypt":
+            return False
+        salt = bytes.fromhex(salt_hex)
+        expected = bytes.fromhex(dk_hex)
+        actual = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=16384, r=8, p=1, dklen=32)
+        return hmac.compare_digest(actual, expected)
+    except (ValueError, TypeError):
+        return False
+
+
+def create_access_token(user_id: str, role: str, secret: str, exp_seconds: int) -> str:
+    now = int(time.time())
+    payload = {
+        "sub": user_id,
+        "role": role,
+        "jti": str(uuid.uuid4()),
+        "iat": now,
+        "exp": now + exp_seconds,
+    }
+    return jwt.encode(payload, secret, algorithm="HS256")
+
+
+def decode_access_token(token: str, secret: str) -> dict:
+    return jwt.decode(token, secret, algorithms=["HS256"])
+
+
+class RateLimiter:
+    """Thread-safe in-memory sliding window rate limiter."""
+
+    def __init__(self) -> None:
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def allow(self, key: str, limit: int, window_seconds: int) -> tuple[bool, int]:
+        now = time.monotonic()
+        cutoff = now - window_seconds
+        with self._lock:
+            q = self._hits[key]
+            while q and q[0] <= cutoff:
+                q.popleft()
+            if len(q) >= limit:
+                retry_after = max(1, int(window_seconds - (now - q[0])) + 1)
+                return False, retry_after
+            q.append(now)
+            return True, 0
