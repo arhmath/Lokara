@@ -1,0 +1,181 @@
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { useEffect, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'motion/react'
+import { SplitWords } from './fx'
+import { flow, statusHex, statusTone, toneClass, type Status, type Tone } from '../data'
+import { useAuth } from '../lib/auth'
+
+export const card = 'rounded-2xl border border-line bg-white shadow-soft'
+export const btnPrimary = 'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-civic px-6 py-3 font-semibold text-white shadow-soft transition duration-200 hover:-translate-y-0.5 hover:bg-civic-deep hover:shadow-lift disabled:opacity-50'
+export const btnGhost = 'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-white px-6 py-3 font-semibold text-navy shadow-soft transition duration-200 hover:-translate-y-0.5 hover:border-civic hover:text-civic'
+export const inputCls = 'w-full min-h-11 rounded-xl border border-line bg-white px-4 py-3 text-navy shadow-sm transition-colors placeholder:text-muted/70 hover:border-civic/40 focus:border-civic'
+
+export function Wordmark({ light = false }: { light?: boolean }) {
+  return (
+    <Link to="/" className="inline-flex items-center gap-2" aria-label="LOKARA, ke beranda">
+      <motion.svg viewBox="0 0 24 24" className="size-7" aria-hidden="true" whileHover={{ rotate: [0, -14, 10, 0], y: -2 }} transition={{ duration: 0.5 }}>
+        <path d="M12 2C7.6 2 4.5 5.2 4.5 9.4 4.5 14.6 12 22 12 22s7.5-7.4 7.5-12.6C19.5 5.2 16.4 2 12 2z" fill="#2563eb" />
+        <path d="M8.2 10.2h2.1l1.1 2.4 1.5-5 1.2 2.6h1.7" stroke="#35b779" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </motion.svg>
+      <span className={`font-display text-xl font-extrabold tracking-tight ${light ? 'text-white' : 'text-navy'}`}>LOKARA</span>
+    </Link>
+  )
+}
+
+export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return <span className={`inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${toneClass[tone]}`}>{children}</span>
+}
+export const StatusBadge = ({ status }: { status: Status }) => <Badge tone={statusTone[status]}>{status}</Badge>
+
+const navLink = ({ isActive }: { isActive: boolean }) =>
+  `block rounded-xl px-4 py-3 font-semibold transition-colors ${isActive ? 'bg-haze text-civic' : 'text-navy hover:bg-haze'}`
+
+function NavItem({ to, end, children }: { to: string; end?: boolean; children: ReactNode }) {
+  return (
+    <NavLink to={to} end={end} className="relative rounded-full px-4 py-2 transition-colors hover:text-civic">
+      {({ isActive }) => (
+        <>
+          {isActive && <motion.span layoutId="nav-pill" className="absolute inset-0 -z-10 rounded-full bg-civic/10" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
+          <span className={isActive ? 'text-civic' : ''}>{children}</span>
+        </>
+      )}
+    </NavLink>
+  )
+}
+
+/** Header melayang berbentuk kapsul. Di layar kecil, menu tautan dilipat ke tombol hamburger. */
+export function Header() {
+  const { user, signOut } = useAuth()
+  const { pathname } = useLocation()
+  const { scrollY } = useScroll()
+  const [hide, setHide] = useState(false)
+  const [open, setOpen] = useState(false)
+  useMotionValueEvent(scrollY, 'change', (y) => setHide(!open && y > (scrollY.getPrevious() ?? 0) && y > 120))
+  useEffect(() => { setOpen(false) }, [pathname])
+  return (
+    <motion.header animate={{ y: hide ? -100 : 0 }} transition={{ duration: 0.3, ease: 'easeOut' }} className="sticky top-3 z-40 px-3">
+      <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-2xl border border-white/80 bg-white/85 px-4 py-2 shadow-soft backdrop-blur-xl" aria-label="Navigasi utama">
+        <Wordmark />
+        <ul className="hidden items-center gap-1 text-sm font-medium text-muted md:flex">
+          <li><NavItem to="/map">Peta</NavItem></li>
+          <li><NavItem to="/reports" end>Laporan</NavItem></li>
+          {user && <li><NavItem to="/dashboard">Dashboard</NavItem></li>}
+        </ul>
+        <div className="flex items-center gap-1 text-sm">
+          {user ? (
+            <button onClick={signOut} className="hidden min-h-11 cursor-pointer px-3 font-semibold text-navy transition-colors hover:text-civic md:block">Keluar</button>
+          ) : (
+            <Link to="/login" className="hidden min-h-11 items-center px-3 font-semibold text-navy transition-colors hover:text-civic md:inline-flex">Masuk</Link>
+          )}
+          <motion.span whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }}>
+            <Link to="/dashboard/reports/create" className={`${btnPrimary} !px-4 !py-2`}>Buat laporan</Link>
+          </motion.span>
+          <button
+            type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="menu-mobile" aria-label={open ? 'Tutup menu' : 'Buka menu'}
+            className="grid size-11 cursor-pointer place-items-center rounded-xl text-navy transition-colors hover:bg-haze md:hidden"
+          >
+            <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              {open ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+            </svg>
+          </button>
+        </div>
+      </nav>
+      <AnimatePresence>
+        {open && (
+          <motion.div id="menu-mobile" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }} className="absolute inset-x-3 top-full mt-2 rounded-2xl border border-line bg-white p-2 shadow-lift md:hidden">
+            <NavLink to="/map" className={navLink}>Peta</NavLink>
+            <NavLink to="/reports" end className={navLink}>Laporan</NavLink>
+            {user && <NavLink to="/dashboard" className={navLink}>Dashboard</NavLink>}
+            {user ? (
+              <button onClick={signOut} className="block w-full cursor-pointer rounded-xl px-4 py-3 text-left font-semibold text-navy transition-colors hover:bg-haze">Keluar</button>
+            ) : (
+              <NavLink to="/login" className={navLink}>Masuk</NavLink>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.header>
+  )
+}
+
+export function Footer() {
+  return (
+    <footer className="border-t border-line bg-white">
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-10 text-sm text-muted md:flex-row md:items-center md:justify-between">
+        <Wordmark />
+        <p className="max-w-xl leading-relaxed">
+          LOKARA bukan kanal pengaduan resmi pemerintah. Untuk keadaan darurat atau ancaman langsung, hubungi layanan darurat atau otoritas yang berwenang.
+        </p>
+      </div>
+    </footer>
+  )
+}
+
+export function Page({ title, intro, children, wide = false }: { title: string; intro?: string; children: ReactNode; wide?: boolean }) {
+  return (
+    <>
+      <Header />
+      <main className={`mx-auto px-6 pb-16 pt-8 ${wide ? 'max-w-6xl' : 'max-w-2xl'}`}>
+        <SplitWords as="h1" delay={0.1} text={title} className="font-display text-3xl font-extrabold tracking-tight sm:text-5xl" />
+        {intro && (
+          <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="mt-3 max-w-xl leading-relaxed text-muted">
+            {intro}
+          </motion.p>
+        )}
+        <div className="mt-8">{children}</div>
+      </main>
+      <Footer />
+    </>
+  )
+}
+
+/** Lima tahap penanganan dalam satu pandangan, supaya warga langsung tahu laporannya sudah sampai mana. */
+export function Stepper({ status }: { status: Status }) {
+  const idx = flow.findIndex((f) => f.name === status)
+  if (idx < 0)
+    return (
+      <div className={`${card} flex flex-wrap items-center gap-3 p-5 text-sm`}>
+        <StatusBadge status={status} />
+        <span className="text-muted">Laporan ini tidak masuk ke tahap penanganan. Lihat catatan pada riwayat status.</span>
+      </div>
+    )
+  return (
+    <div className={`${card} p-5`}>
+      <ol className="grid grid-cols-5" aria-label="Tahapan laporan">
+        {flow.map((s, i) => {
+          const done = i < idx, cur = i === idx
+          const final = cur && i === flow.length - 1
+          return (
+            <li key={s.name} aria-current={cur ? 'step' : undefined} className="relative flex flex-col items-center px-1 text-center">
+              {i > 0 && <span aria-hidden="true" className={`absolute right-1/2 top-3.5 h-0.5 w-full -translate-y-1/2 transition-colors duration-500 ${i <= idx ? 'bg-civic' : 'bg-line'}`} />}
+              <span className={`relative z-10 grid size-7 place-items-center rounded-full border-2 text-xs font-bold transition-colors duration-300 ${done ? 'border-civic bg-civic text-white' : final ? 'border-progress bg-progress text-white ring-4 ring-progress/20' : cur ? 'border-civic bg-white text-civic ring-4 ring-civic/15' : 'border-line bg-white text-muted'}`}>
+                {done || final ? (
+                  <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
+                ) : i + 1}
+              </span>
+              <span className={`mt-2 text-[11px] font-semibold leading-tight sm:text-xs ${cur ? 'text-navy' : 'text-muted'}`}>{s.name}</span>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
+/** Keterangan warna titik pada peta. */
+export function Legend() {
+  const items: [string, Status][] = [
+    ['Menunggu', 'Menunggu Verifikasi'], ['Terverifikasi', 'Terverifikasi'], ['Diproses', 'Dalam Koordinasi'],
+    ['Selesai', 'Selesai'], ['Ditolak', 'Ditolak'], ['Duplikat', 'Duplikat'],
+  ]
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium text-muted" aria-label="Keterangan warna titik">
+      {items.map(([label, s]) => (
+        <li key={label} className="inline-flex items-center gap-1.5">
+          <span className="size-2.5 rounded-full" style={{ background: statusHex[s] }} aria-hidden="true" />
+          {label}
+        </li>
+      ))}
+    </ul>
+  )
+}

@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+/* Sistem desain LOKARA: terang, lapang, kartu membulat, satu keluarga font sans-serif. */
+@theme {
+  --color-navy: #172b4d;
+  --color-civic: #2563eb;
+  --color-civic-deep: #1d4ed8;
+  --color-progress: #35b779;
+  --color-progress-deep: #1b7f4f;
+  --color-cloud: #f4f7fb;
+  --color-haze: #eaf1ff;
+  --color-muted: #475569;
+  --color-line: #dbe4f0;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --shadow-soft: 0 1px 2px rgb(23 43 77 / 0.04), 0 8px 24px -12px rgb(23 43 77 / 0.14);
+  --shadow-lift: 0 2px 4px rgb(23 43 77 / 0.05), 0 18px 40px -16px rgb(37 99 235 / 0.28);
+}
+
+html { scroll-behavior: smooth; }
+body {
+  background: radial-gradient(900px 420px at 88% -8%, #dfeaff 0%, transparent 70%), var(--color-cloud);
+  color: var(--color-navy);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 { text-wrap: balance; }
+:focus-visible { outline: 3px solid var(--color-civic); outline-offset: 3px; border-radius: 6px; }
+
+/* Kisi tipis di belakang hero, memudar ke pinggir. */
+.bg-grid {
+  background-image:
+    linear-gradient(to right, rgb(37 99 235 / 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(37 99 235 / 0.07) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 70% 70% at 70% 35%, #000 25%, transparent 78%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { transition-duration: 0.01ms !important; }
+}
+
+@keyframes pop { from { transform: scale(0) translateY(-16px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+.leaflet-container { font-family: var(--font-sans); }
+.leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: var(--shadow-lift); }
+.leaflet-popup-content { margin: 12px 16px; line-height: 1.5; }
