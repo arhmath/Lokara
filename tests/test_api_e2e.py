@@ -148,10 +148,15 @@ class TestApiEndToEnd(unittest.TestCase):
         )
         self.assertEqual(status, 200)
 
-        # 5. Public map, detail, and statistics reflect verified completion without PII
+        # 5. Public map, geospatial radius query, detail, and statistics reflect verified completion without PII
         status, pub_map = _http_json("GET", f"{self.base_url}/api/map/reports")
         self.assertEqual(status, 200)
         self.assertEqual(pub_map["total"], 1)
+
+        status, near_map = _http_json("GET", f"{self.base_url}/api/map/reports?near_lat=-7.7686&near_lng=110.3896&radius_m=500")
+        self.assertEqual(status, 200)
+        self.assertEqual(near_map["total"], 1)
+        self.assertIn("distance_meters", near_map["items"][0])
 
         status, pub_detail = _http_json("GET", f"{self.base_url}/api/reports/{created['report_code']}")
         self.assertEqual(status, 200)

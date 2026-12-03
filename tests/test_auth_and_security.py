@@ -13,6 +13,7 @@ from lokara.db import create_connection, init_db, translate_qmark_to_pyformat
 from lokara.security import PersistentRateLimiter, RateLimiter
 from lokara.seed import ensure_user
 from lokara.services import ForbiddenError, LokaraService, UnauthorizedError, ValidationError
+from lokara.storage import SupabaseObjectStorage
 
 
 def _make_jpeg_bytes(color=(120, 120, 120), size=(320, 240)) -> bytes:
@@ -175,9 +176,112 @@ class TestAuthAndSecurity(unittest.TestCase):
         self.assertEqual(pg.dialect, "postgres")
         init_db(pg)
         self.assertTrue(any("INSERT INTO categories" in q and "%s" in q for q, _ in executed))
+        self.assertTrue(any("CREATE EXTENSION IF NOT EXISTS postgis" in q for q, _ in executed))
+        self.assertTrue(any("idx_reports_geog" in q for q, _ in executed))
         row = pg.execute("SELECT COUNT(*) AS cnt FROM reports WHERE is_demo = ?", (0,)).fetchone()
         self.assertEqual(row["cnt"], 3)
         self.assertEqual(row[1], 3)
+
+    def test_postgres_auto_reconnect_on_dropped_connection(self) -> None:
+        class _OperationalError(Exception):
+            pass
+
+        attempts = {"count": 0}
+
+        class _FlakyConn:
+            def __init__(self, fail_first: bool) -> None:
+                self.fail_first = fail_first
+
+            def execute(self, q, params=()):
+                if self.fail_first:
+                    self.fail_first = False
+                    raise _OperationalError("SSL connection has been closed unexpectedly")
+
+                class _Cur:
+                    rowcount = 1
+
+                    def fetchone(self):
+                        return {"ok": 1}
+
+                    def fetchall(self):
+                        return [{"ok": 1}]
+
+                return _Cur()
+
+            def close(self):
+                pass
+
+        def _connect(_dsn):
+            attempts["count"] += 1
+            return _FlakyConn(fail_first=(attempts["count"] == 1))
+
+        pg = create_connection("postgresql://user:pass@pooler.supabase.com:6543/postgres", pg_connect=_connect)
+        res = pg.execute("SELECT 1 AS ok").fetchone()
+        self.assertEqual(res["ok"], 1)
+        self.assertEqual(attempts["count"], 2)
+
+    def test_supabase_object_storage_put_get_delete(self) -> None:
+        import urllib.error
+
+        objects: dict[str, bytes] = {}
+
+        class _FakeResp:
+            def __init__(self, payload: bytes = b"") -> None:
+                self._payload = payload
+
+            def read(self) -> bytes:
+                return self._payload
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def _fake_urlopen(req, timeout=10.0):  # noqa: ARG001
+            key = req.full_url.rsplit("/", 1)[-1]
+            self.assertEqual(req.headers.get("Apikey"), "srv-key")
+            if req.get_method() == "POST":
+                objects[key] = req.data
+                return _FakeResp(b'{"Key":"ok"}')
+            if req.get_method() == "GET":
+                if key not in objects:
+                    raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
+                return _FakeResp(objects[key])
+            if req.get_method() == "DELETE":
+                if key not in objects:
+                    raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
+                del objects[key]
+                return _FakeResp(b"{}")
+            raise AssertionError("Unexpected method")
+
+        storage = SupabaseObjectStorage(
+            "https://demo.supabase.co",
+            "srv-key",
+            bucket="lokara-evidence",
+            opener=_fake_urlopen,
+        )
+        svc = LokaraService(self.conn, self.settings, AIClient(self.settings.ai_service_url, enabled=False), storage=storage)
+        citizen = svc.register("Warga Cloud", "cloud@example.com", "Password123")["user"]
+        rep = svc.create_report(
+            citizen["id"],
+            "Jalan rusak tersimpan di Supabase",
+            "Foto diupload lewat SupabaseObjectStorage.",
+            "jalan-berlubang",
+            "Kota Yogyakarta",
+            "Area Tugu",
+            image_bytes=_make_jpeg_bytes(),
+        )
+        key = rep["images"][0]["storage_key"]
+        self.assertIn(key, objects)
+        data, mime = svc.read_authorized_file(key, citizen)
+        self.assertEqual(mime, "image/jpeg")
+        self.assertEqual(data, objects[key])
+
+        svc.delete_my_report(citizen["id"], rep["id"])
+        self.assertNotIn(key, objects)
+        with self.assertRaises(FileNotFoundError):
+            storage.get_bytes(key)
 
 
 if __name__ == "__main__":

@@ -2,12 +2,14 @@
 
 from datetime import datetime, timedelta, timezone
 import json
+import math
 from pathlib import Path
 import re
 import sqlite3
 import time
 import uuid
 
+from ai_service.analyzer import haversine_meters
 from lokara.ai_client import AIClient
 from lokara.config import Settings
 from lokara.constants import (
@@ -20,7 +22,7 @@ from lokara.constants import (
 )
 from lokara.db import utc_now_iso
 from lokara.security import create_access_token, decode_access_token, hash_password, verify_password
-from lokara.storage import resolve_storage_path, validate_and_store_image
+from lokara.storage import create_object_storage, validate_and_store_image
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -77,10 +79,11 @@ def _generalize_coord(val: float | None, generalized: bool) -> float | None:
 
 
 class LokaraService:
-    def __init__(self, conn: sqlite3.Connection, settings: Settings, ai_client: AIClient | None = None) -> None:
+    def __init__(self, conn, settings: Settings, ai_client: AIClient | None = None, storage=None) -> None:
         self.conn = conn
         self.settings = settings
         self.ai_client = ai_client or AIClient(settings.ai_service_url, settings.ai_timeout_seconds)
+        self.storage = storage or create_object_storage(settings)
 
     # --- Auth & Profile (FR-01) ---
 
@@ -343,6 +346,7 @@ class LokaraService:
                     image_bytes,
                     self.settings.upload_dir,
                     self.settings.max_upload_bytes,
+                    storage=self.storage,
                 )
             except ValueError as exc:
                 raise ValidationError(str(exc)) from exc
@@ -484,6 +488,53 @@ class LokaraService:
                 data["reporter"] = {"id": row["user_id"], "name": row["reporter_name"], "email": row["reporter_email"]}
         return data
 
+    def _parse_geo_bounds(
+        self,
+        bbox: str | None,
+        near_lat: float | str | None,
+        near_lng: float | str | None,
+        radius_m: float | str | None,
+    ) -> tuple[tuple[float, float, float, float] | None, tuple[float, float, float] | None]:
+        bounds = None
+        proximity = None
+        if bbox:
+            try:
+                parts = [float(x.strip()) for x in bbox.split(",")]
+                if len(parts) != 4:
+                    raise ValueError
+                min_lat, min_lng, max_lat, max_lng = parts
+                if min_lat > max_lat or min_lng > max_lng:
+                    raise ValueError
+                bounds = (min_lat, min_lng, max_lat, max_lng)
+            except ValueError as exc:
+                raise ValidationError("bbox must be 'min_lat,min_lng,max_lat,max_lng'") from exc
+
+        if any(v is not None for v in (near_lat, near_lng, radius_m)):
+            if near_lat is None or near_lng is None:
+                raise ValidationError("near_lat and near_lng are required together")
+            try:
+                lat = float(near_lat)
+                lng = float(near_lng)
+                rad = float(radius_m) if radius_m is not None else 2000.0
+            except (TypeError, ValueError) as exc:
+                raise ValidationError("Invalid near_lat, near_lng, or radius_m") from exc
+            if not (-90.0 <= lat <= 90.0) or not (-180.0 <= lng <= 180.0) or not (1.0 <= rad <= 50000.0):
+                raise ValidationError("Invalid proximity coordinates or radius_m (1..50000)")
+            dlat = rad / 111000.0
+            dlng = rad / (111000.0 * max(0.1, math.cos(math.radians(lat))))
+            p_bounds = (lat - dlat, lng - dlng, lat + dlat, lng + dlng)
+            if bounds:
+                bounds = (
+                    max(bounds[0], p_bounds[0]),
+                    max(bounds[1], p_bounds[1]),
+                    min(bounds[2], p_bounds[2]),
+                    min(bounds[3], p_bounds[3]),
+                )
+            else:
+                bounds = p_bounds
+            proximity = (lat, lng, rad)
+        return bounds, proximity
+
     def _build_report_filter_sql(
         self,
         category_id: str | None = None,
@@ -494,13 +545,17 @@ class LokaraService:
         public_only: bool = True,
         require_coords: bool = False,
         user_id: str | None = None,
+        bounds: tuple[float, float, float, float] | None = None,
     ) -> tuple[str, list]:
         clauses = []
         params: list = []
         if public_only:
             clauses.append("r.visibility != 'RESTRICTED'")
-        if require_coords:
+        if require_coords or bounds is not None:
             clauses.append("r.latitude IS NOT NULL AND r.longitude IS NOT NULL")
+        if bounds is not None:
+            clauses.append("r.latitude BETWEEN ? AND ? AND r.longitude BETWEEN ? AND ?")
+            params.extend([bounds[0], bounds[2], bounds[1], bounds[3]])
         if not include_demo:
             clauses.append("r.is_demo = 0")
         if user_id:
@@ -526,15 +581,51 @@ class LokaraService:
         limit = min(100, max(1, int(kwargs.pop("limit", 20))))
         offset = max(0, int(kwargs.pop("offset", 0)))
         include_private = bool(kwargs.pop("include_private", False))
-        where, params = self._build_report_filter_sql(**kwargs)
+        bounds, proximity = self._parse_geo_bounds(
+            kwargs.pop("bbox", None),
+            kwargs.pop("near_lat", None),
+            kwargs.pop("near_lng", None),
+            kwargs.pop("radius_m", None),
+        )
+        where, params = self._build_report_filter_sql(bounds=bounds, **kwargs)
+
+        extra_cols = ", u.name AS reporter_name, u.email AS reporter_email" if include_private else ""
+        extra_join = "JOIN users u ON u.id = r.user_id" if include_private else ""
+
+        if proximity is not None:
+            # Exact Haversine refinement after SQL bounding-box prefilter (respecting generalized coords)
+            rows = self.conn.execute(
+                f"""
+                SELECT r.*, c.name AS category_name {extra_cols}
+                FROM reports r
+                JOIN categories c ON c.id = r.category_id
+                {extra_join}
+                {where}
+                ORDER BY r.created_at DESC
+                """,
+                params,
+            ).fetchall()
+            lat0, lng0, rad = proximity
+            matched = []
+            for r in rows:
+                item = self._serialize_report_summary(r, include_private=include_private)
+                dist = haversine_meters(lat0, lng0, item["latitude"], item["longitude"])
+                if dist <= rad:
+                    item["distance_meters"] = round(dist, 1)
+                    matched.append(item)
+            matched.sort(key=lambda x: x["distance_meters"])
+            return {
+                "total": len(matched),
+                "limit": limit,
+                "offset": offset,
+                "items": matched[offset : offset + limit],
+            }
 
         total = self.conn.execute(
             f"SELECT COUNT(*) AS cnt FROM reports r JOIN categories c ON c.id = r.category_id {where}",
             params,
         ).fetchone()["cnt"]
 
-        extra_cols = ", u.name AS reporter_name, u.email AS reporter_email" if include_private else ""
-        extra_join = "JOIN users u ON u.id = r.user_id" if include_private else ""
         rows = self.conn.execute(
             f"""
             SELECT r.*, c.name AS category_name {extra_cols}
@@ -848,7 +939,12 @@ class LokaraService:
         if not report:
             raise NotFoundError("Report not found")
         try:
-            stored = validate_and_store_image(image_bytes, self.settings.upload_dir, self.settings.max_upload_bytes)
+            stored = validate_and_store_image(
+                image_bytes,
+                self.settings.upload_dir,
+                self.settings.max_upload_bytes,
+                storage=self.storage,
+            )
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
 
@@ -914,6 +1010,14 @@ class LokaraService:
             if row["visibility"] == "RESTRICTED" or row["moderation_status"] != "APPROVED":
                 raise ForbiddenError("Access to this file is restricted")
         return row["mime_type"]
+
+    def read_authorized_file(self, storage_key: str, user: dict | None) -> tuple[bytes, str]:
+        mime = self.authorize_file_access(storage_key, user)
+        try:
+            data = self.storage.get_bytes(storage_key)
+        except (FileNotFoundError, ValueError) as exc:
+            raise NotFoundError("File not found") from exc
+        return data, mime
 
     # --- Statistics & Dashboard (FR-07, FR-11) ---
 
@@ -1085,11 +1189,8 @@ class LokaraService:
         self.conn.execute("DELETE FROM reports WHERE id = ?", (report_id,))
         deleted_files = 0
         for key in keys:
-            try:
-                resolve_storage_path(self.settings.upload_dir, key).unlink(missing_ok=True)
+            if self.storage.delete(key):
                 deleted_files += 1
-            except (ValueError, FileNotFoundError):
-                pass
         return deleted_files
 
     def delete_my_report(self, user_id: str, report_id: str) -> dict:

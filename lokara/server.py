@@ -14,7 +14,6 @@ from lokara.constants import DIY_REGIONS, PRIORITIES, REPORT_STATUSES
 from lokara.db import create_connection, init_db
 from lokara.security import PersistentRateLimiter, RateLimiter
 from lokara.services import AppError, ForbiddenError, LokaraService, ValidationError
-from lokara.storage import resolve_storage_path
 
 
 def _parse_bool(value: str | None, default: bool) -> bool:
@@ -259,9 +258,8 @@ def make_handler(service: LokaraService, limiter: RateLimiter, settings: Setting
             if method == "GET" and m:
                 key = m.group(1)
                 user = self._optional_user()
-                mime = service.authorize_file_access(key, user)
-                file_path = resolve_storage_path(settings.upload_dir, key)
-                self._send_bytes(200, file_path.read_bytes(), mime)
+                data, mime = service.read_authorized_file(key, user)
+                self._send_bytes(200, data, mime)
                 return
 
             # --- Public Map, Reports, Statistics (FR-04, FR-06, FR-11) ---
@@ -271,6 +269,10 @@ def make_handler(service: LokaraService, limiter: RateLimiter, settings: Setting
                     status=q1("status"),
                     region=q1("region"),
                     q=q1("q"),
+                    bbox=q1("bbox"),
+                    near_lat=q1("near_lat"),
+                    near_lng=q1("near_lng"),
+                    radius_m=q1("radius_m"),
                     include_demo=_parse_bool(q1("include_demo"), True),
                     public_only=True,
                     require_coords=True,
@@ -286,6 +288,10 @@ def make_handler(service: LokaraService, limiter: RateLimiter, settings: Setting
                     status=q1("status"),
                     region=q1("region"),
                     q=q1("q"),
+                    bbox=q1("bbox"),
+                    near_lat=q1("near_lat"),
+                    near_lng=q1("near_lng"),
+                    radius_m=q1("radius_m"),
                     include_demo=_parse_bool(q1("include_demo"), True),
                     public_only=True,
                     limit=q1("limit", "20"),
@@ -534,7 +540,7 @@ def create_app_server(settings: Settings | None = None, ai_client: AIClient | No
     settings = settings or Settings()
     settings.ensure_dirs()
     conn = create_connection(settings.effective_dsn())
-    init_db(conn)
+    init_db(conn, enable_postgis=settings.enable_postgis)
     service = LokaraService(conn, settings, ai_client=ai_client)
     limiter = PersistentRateLimiter(conn)
     handler = make_handler(service, limiter, settings)

@@ -68,6 +68,8 @@ CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status);
 CREATE INDEX IF NOT EXISTS idx_reports_category ON reports(category_id);
 CREATE INDEX IF NOT EXISTS idx_reports_region ON reports(region);
 CREATE INDEX IF NOT EXISTS idx_reports_user ON reports(user_id);
+CREATE INDEX IF NOT EXISTS idx_reports_coords ON reports(latitude, longitude);
+CREATE INDEX IF NOT EXISTS idx_reports_duplicate_of ON reports(duplicate_of_report_id);
 
 CREATE TABLE IF NOT EXISTS report_images (
     id TEXT PRIMARY KEY,
@@ -81,6 +83,7 @@ CREATE TABLE IF NOT EXISTS report_images (
     phash TEXT,
     created_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_report_images_report ON report_images(report_id);
 
 CREATE TABLE IF NOT EXISTS report_status_history (
     id TEXT PRIMARY KEY,
@@ -91,6 +94,8 @@ CREATE TABLE IF NOT EXISTS report_status_history (
     note TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_status_history_report ON report_status_history(report_id);
+CREATE INDEX IF NOT EXISTS idx_status_history_actor ON report_status_history(actor_user_id);
 
 CREATE TABLE IF NOT EXISTS follow_ups (
     id TEXT PRIMARY KEY,
@@ -104,6 +109,8 @@ CREATE TABLE IF NOT EXISTS follow_ups (
     created_by TEXT NOT NULL REFERENCES users(id),
     created_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_follow_ups_report ON follow_ups(report_id);
+CREATE INDEX IF NOT EXISTS idx_follow_ups_created_by ON follow_ups(created_by);
 
 CREATE TABLE IF NOT EXISTS ai_analyses (
     id TEXT PRIMARY KEY,
@@ -116,6 +123,7 @@ CREATE TABLE IF NOT EXISTS ai_analyses (
     status TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_ai_analyses_report ON ai_analyses(report_id);
 
 CREATE TABLE IF NOT EXISTS notifications (
     id TEXT PRIMARY KEY,
@@ -127,6 +135,8 @@ CREATE TABLE IF NOT EXISTS notifications (
     is_read INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_report ON notifications(report_id);
 
 CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
@@ -227,19 +237,35 @@ class ThreadSafeSQLiteConnection:
 
 
 class PostgresConnection:
-    """Thread-safe psycopg v3 wrapper translating '?' placeholders to '%s'."""
+    """Thread-safe psycopg v3 wrapper with '?'->'%s' translation and auto-reconnect."""
 
     dialect = "postgres"
 
-    def __init__(self, raw_conn) -> None:
+    def __init__(self, raw_conn, reconnect_fn=None) -> None:
         self._conn = raw_conn
+        self._reconnect_fn = reconnect_fn
         self._lock = threading.RLock()
+
+    def _is_conn_error(self, exc: Exception) -> bool:
+        name = type(exc).__name__
+        return name in ("OperationalError", "InterfaceError") or "closed" in str(exc).lower()
 
     def execute(self, sql: str, params=()):
         pg_sql = translate_qmark_to_pyformat(sql)
         with self._lock:
-            cur = self._conn.execute(pg_sql, params)
-            return _CursorWrapper(cur)
+            try:
+                cur = self._conn.execute(pg_sql, params)
+                return _CursorWrapper(cur)
+            except Exception as exc:
+                if self._reconnect_fn is not None and self._is_conn_error(exc):
+                    try:
+                        self._conn.close()
+                    except Exception:
+                        pass
+                    self._conn = self._reconnect_fn()
+                    cur = self._conn.execute(pg_sql, params)
+                    return _CursorWrapper(cur)
+                raise
 
     def executescript(self, sql: str) -> None:
         with self._lock:
@@ -264,14 +290,18 @@ class PostgresConnection:
 def create_connection(dsn_or_path: str, pg_connect=None):
     if dsn_or_path.startswith(("postgres://", "postgresql://")):
         if pg_connect is not None:
-            return PostgresConnection(pg_connect(dsn_or_path))
+            return PostgresConnection(pg_connect(dsn_or_path), reconnect_fn=lambda: pg_connect(dsn_or_path))
         try:
             import psycopg
             from psycopg.rows import dict_row
         except ImportError as exc:
             raise RuntimeError("psycopg package is required for PostgreSQL connections") from exc
-        raw = psycopg.connect(dsn_or_path, row_factory=dict_row)
-        return PostgresConnection(raw)
+
+        # prepare_threshold=None disables server-side prepared statements for Supabase Supavisor (port 6543)
+        def _connect():
+            return psycopg.connect(dsn_or_path, row_factory=dict_row, prepare_threshold=None)
+
+        return PostgresConnection(_connect(), reconnect_fn=_connect)
 
     conn = sqlite3.connect(dsn_or_path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
@@ -279,7 +309,44 @@ def create_connection(dsn_or_path: str, pg_connect=None):
     return ThreadSafeSQLiteConnection(conn)
 
 
-def init_db(conn) -> None:
+def init_postgis(conn) -> bool:
+    """Enable PostGIS extension and geospatial GIST index when running on PostgreSQL/Supabase."""
+    if getattr(conn, "dialect", "sqlite") != "postgres":
+        return False
+    try:
+        conn.execute("CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA extensions")
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_reports_geog
+            ON reports USING GIST (
+                (extensions.ST_SetSRID(extensions.ST_MakePoint(longitude, latitude), 4326)::extensions.geography)
+            )
+            WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+            """
+        )
+        conn.commit()
+        return True
+    except Exception:
+        conn.rollback()
+        try:
+            conn.execute("CREATE EXTENSION IF NOT EXISTS postgis")
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_reports_geog
+                ON reports USING GIST (
+                    (ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography)
+                )
+                WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+                """
+            )
+            conn.commit()
+            return True
+        except Exception:
+            conn.rollback()
+            return False
+
+
+def init_db(conn, enable_postgis: bool = True) -> None:
     conn.executescript(SCHEMA_SQL)
     now = utc_now_iso()
     for slug, name, desc, is_ai in INITIAL_CATEGORIES:
@@ -303,3 +370,5 @@ def init_db(conn) -> None:
             (k, v, now),
         )
     conn.commit()
+    if enable_postgis:
+        init_postgis(conn)

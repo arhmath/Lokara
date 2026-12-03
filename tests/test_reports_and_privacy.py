@@ -165,6 +165,39 @@ class TestReportsAndPrivacy(unittest.TestCase):
         self.assertEqual(purge["purged_tokens"], 1)
         self.assertFalse((Path(self.tmp.name) / keep_key).exists())
 
+    def test_geospatial_bbox_and_radius_filtering(self) -> None:
+        r_near = self.service.create_report(
+            self.citizen["id"],
+            "Lubang dekat Tugu",
+            "Dekat titik pencarian Tugu Yogyakarta.",
+            "jalan-berlubang",
+            "Kota Yogyakarta",
+            "Sekitar Tugu",
+            latitude=-7.7829,
+            longitude=110.3670,
+        )
+        self.service.create_report(
+            self.citizen["id"],
+            "Lampu mati di Wonosari",
+            "Jauh di luar radius Kota Yogyakarta.",
+            "lampu-jalan-mati",
+            "Kabupaten Gunungkidul",
+            "Wonosari",
+            latitude=-7.9667,
+            longitude=110.6025,
+        )
+
+        # Bounding box around Kota Yogyakarta
+        bbox_res = self.service.list_reports(public_only=True, bbox="-7.85,110.30,-7.75,110.42")
+        self.assertEqual(bbox_res["total"], 1)
+        self.assertEqual(bbox_res["items"][0]["id"], r_near["id"])
+
+        # Radius search within 1km of Tugu
+        near_res = self.service.list_reports(public_only=True, near_lat=-7.7830, near_lng=110.3671, radius_m=1000)
+        self.assertEqual(near_res["total"], 1)
+        self.assertEqual(near_res["items"][0]["id"], r_near["id"])
+        self.assertLess(near_res["items"][0]["distance_meters"], 50.0)
+
 
 if __name__ == "__main__":
     unittest.main()
