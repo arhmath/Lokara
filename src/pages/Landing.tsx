@@ -9,6 +9,7 @@ import { Badge, Footer, Header, btnGhost, btnPrimary, card } from '../components
 const CityScene = lazy(() => import('../components/CityScene'))
 const CityJourney = lazy(() => import('../components/CityJourney'))
 const CategoryShelf = lazy(() => import('../components/CategoryShelf'))
+const LokaraDispatchRig = lazy(() => import('../components/anatomy/LokaraDispatchRig'))
 import { categories, flow } from '../data'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -95,7 +96,7 @@ export default function Landing() {
             <div className="lg:col-span-6">
               <p className="hero-in inline-flex items-center gap-2 rounded-full border border-civic/15 bg-white px-3 py-1 text-xs font-semibold text-civic shadow-soft">
                 <span className="size-2 rounded-full bg-progress" aria-hidden="true" />
-                Pelaporan fasilitas publik di Yogyakarta
+                Pelaporan fasilitas publik di Kota Palu, Sulteng
               </p>
               <SplitWords as="h1" delay={0.15} className="mt-5 font-display text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.4rem]" text="Suara warga, tepat di titik masalahnya." />
               <p className="hero-in mt-5 max-w-md text-lg leading-relaxed text-muted">
@@ -160,6 +161,11 @@ export default function Landing() {
             </p>
           </div>
           <div className="lg:col-span-8">
+            <div className="mb-10">
+              <Suspense fallback={<div className="h-[340px] rounded-2xl border border-line bg-white" />}>
+                <LokaraDispatchRig />
+              </Suspense>
+            </div>
             <ol id="alur-list" className="pl-12">
               {flow.map((s, i) => (
                 <li key={s.name} className="tl-step group relative pb-4 last:pb-0">

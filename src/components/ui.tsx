@@ -60,6 +60,7 @@ export function Header() {
           <li><NavItem to="/map">Peta</NavItem></li>
           <li><NavItem to="/reports" end>Laporan</NavItem></li>
           {user && <li><NavItem to="/dashboard">Dashboard</NavItem></li>}
+          {user && <li><NavItem to="/admin">Admin</NavItem></li>}
         </ul>
         <div className="flex items-center gap-1 text-sm">
           {user ? (
@@ -86,6 +87,7 @@ export function Header() {
             <NavLink to="/map" className={navLink}>Peta</NavLink>
             <NavLink to="/reports" end className={navLink}>Laporan</NavLink>
             {user && <NavLink to="/dashboard" className={navLink}>Dashboard</NavLink>}
+            {user && <NavLink to="/admin" className={navLink}>Admin</NavLink>}
             {user ? (
               <button onClick={signOut} className="block w-full cursor-pointer rounded-xl px-4 py-3 text-left font-semibold text-navy transition-colors hover:bg-haze">Keluar</button>
             ) : (

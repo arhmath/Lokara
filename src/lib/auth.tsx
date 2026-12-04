@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 
-export type User = { name: string; email: string; role: 'CITIZEN' }
+export type Role = 'CITIZEN' | 'ADMIN'
+export type User = { name: string; email: string; role: Role }
 type Ctx = { user: User | null; signIn: (u: User) => void; signOut: () => void }
 const AuthCtx = createContext<Ctx>({ user: null, signIn: () => {}, signOut: () => {} })
 const KEY = 'lokara.user.v1'

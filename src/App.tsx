@@ -8,6 +8,7 @@ const Auth = lazy(() => import('./pages/Auth'))
 const Detail = lazy(() => import('./pages/Detail'))
 const Create = lazy(() => import('./pages/Create'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'))
 const ReportsPage = lazy(() => import('./pages/Browse').then((m) => ({ default: m.ReportsPage })))
 const MapPage = lazy(() => import('./pages/Browse').then((m) => ({ default: m.MapPage })))
 
@@ -19,7 +20,7 @@ function Guard({ children }: { children: ReactNode }) {
 
 const TITLES: [RegExp, string][] = [
   [/^\/$/, 'Beranda'], [/^\/map$/, 'Peta laporan'], [/^\/reports$/, 'Laporan'], [/^\/reports\//, 'Detail laporan'],
-  [/^\/login$/, 'Masuk'], [/^\/register$/, 'Daftar'], [/^\/dashboard$/, 'Dashboard'],
+  [/^\/login$/, 'Masuk'], [/^\/register$/, 'Daftar'], [/^\/dashboard$/, 'Dashboard'], [/^\/admin$/, 'Dashboard Admin'],
   [/^\/dashboard\/reports$/, 'Laporan saya'], [/^\/dashboard\/reports\/create$/, 'Buat laporan'], [/^\/dashboard\/reports\//, 'Detail laporan'],
 ]
 const titleOf = (path: string) => TITLES.find(([r]) => r.test(path))?.[1] ?? 'LOKARA'
@@ -56,6 +57,7 @@ function Shell() {
           <Route path="/login" element={<Auth mode="login" />} />
           <Route path="/register" element={<Auth mode="register" />} />
           <Route path="/dashboard" element={<Guard><Dashboard /></Guard>} />
+          <Route path="/admin" element={<Guard><AdminDashboard /></Guard>} />
           <Route path="/dashboard/reports" element={<Guard><ReportsPage mine /></Guard>} />
           <Route path="/dashboard/reports/create" element={<Guard><Create /></Guard>} />
           <Route path="/dashboard/reports/:id" element={<Guard><Detail /></Guard>} />

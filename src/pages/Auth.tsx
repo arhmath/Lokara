@@ -21,6 +21,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
   const { signIn } = useAuth()
   const nav = useNavigate()
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/dashboard'
+  const [role, setRole] = useState<'CITIZEN' | 'ADMIN'>('CITIZEN')
   const [err, setErr] = useState('')
   const [pw, setPw] = useState('')
   const [show, setShow] = useState(false)
@@ -45,8 +46,8 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
     setSpot('done')
     // Beri waktu kamera mendekat ke titik, lalu masuk.
     timer.current = window.setTimeout(() => {
-      signIn({ name: name || email.split('@')[0], email, role: 'CITIZEN' })
-      nav(from, { replace: true })
+      signIn({ name: name || email.split('@')[0], email, role })
+      nav(role === 'ADMIN' && from === '/dashboard' ? '/admin' : from, { replace: true })
     }, 1100)
   }
 
@@ -75,6 +76,27 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
               </div>
               {reg && <p id="pw-hint" className={`mt-1.5 text-xs ${pw.length >= 8 ? 'text-progress-deep' : 'text-muted'}`}>{pw.length >= 8 ? 'Panjang kata sandi sudah cukup.' : `Minimal 8 karakter (${pw.length}/8).`}</p>}
             </div>
+            <div>
+              <span className="mb-1.5 block text-sm font-semibold">Peran akun (demo)</span>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Pilih peran akun">
+                {([
+                  ['CITIZEN', 'Warga Pelapor'],
+                  ['ADMIN', 'Admin Kota Palu'],
+                ] as const).map(([v, label]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="radio"
+                    aria-checked={role === v}
+                    disabled={done}
+                    onClick={() => setRole(v)}
+                    className={`min-h-11 cursor-pointer rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${role === v ? 'border-civic bg-haze text-civic' : 'border-line bg-white text-muted hover:text-navy'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <AnimatePresence>
               {err && <motion.p key={err} role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{err}</motion.p>}
             </AnimatePresence>
@@ -96,7 +118,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
           <div className="absolute inset-0" role="img" aria-label="Mobil tiga dimensi melaju mengelilingi miniatur kota">
             {gl && <Suspense fallback={null}><AuthDrive spot={spot} /></Suspense>}
           </div>
-          <p className="absolute bottom-3 left-3 rounded-full border border-white bg-white/85 px-3 py-1 text-xs font-medium text-muted backdrop-blur">Kota Yogyakarta (simulasi)</p>
+          <p className="absolute bottom-3 left-3 rounded-full border border-white bg-white/85 px-3 py-1 text-xs font-medium text-muted backdrop-blur">Kota Palu, Sulteng (simulasi)</p>
         </div>
       </aside>
     </div>

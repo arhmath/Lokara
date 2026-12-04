@@ -40,4 +40,13 @@ export const statusHex: Record<Status, string> = {
   'Dalam Penanganan': '#6366f1', Selesai: '#35b779', Ditolak: '#dc2626', Duplikat: '#64748b',
 }
 export const allStatuses = Object.keys(statusTone) as Status[]
-export const regions = ['Kota Yogyakarta', 'Sleman', 'Bantul', 'Kulon Progo', 'Gunungkidul']
+export const regions = [
+  'Palu Timur',
+  'Palu Barat',
+  'Palu Selatan',
+  'Palu Utara',
+  'Mantikulore',
+  'Tatanga',
+  'Ulujadi',
+  'Tawaeli',
+]
