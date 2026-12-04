@@ -19,7 +19,7 @@ export default function Detail() {
   return (
     <Page wide title={r.title} intro={`${r.code} · ${r.category} · ${r.area} · ${fmt(r.createdAt)}`}>
       {created && (
-        <motion.div role="status" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="mb-8 grid overflow-hidden rounded-3xl border border-white bg-gradient-to-br from-white to-[#dce8ff] shadow-soft sm:grid-cols-2">
+        <motion.div role="status" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="mb-8 grid overflow-hidden rounded-3xl border border-white bg-gradient-to-br from-white to-[#dce8ff] shadow-soft dark:border-slate-800 dark:from-slate-900 dark:to-slate-800 sm:grid-cols-2">
           <div className="p-8 sm:p-10">
             <p className="text-sm font-semibold text-muted">Laporan terkirim</p>
             <p className="mt-1 font-display text-4xl font-extrabold tracking-tight text-progress-deep sm:text-5xl">{r.code}</p>
@@ -43,7 +43,7 @@ export default function Detail() {
           <ol className="relative mt-5 space-y-6 border-l-2 border-line pl-6">
             {r.history.map((h, i) => (
               <motion.li key={i} initial={{ opacity: 0, x: -16 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1 }} className="relative">
-                <span className={`absolute -left-[33px] top-1 size-4 rounded-full border-2 border-white ${i === r.history.length - 1 ? 'bg-progress ring-4 ring-progress/20' : 'bg-civic'}`} aria-hidden="true" />
+                <span className={`absolute -left-[33px] top-1 size-4 rounded-full border-2 border-white dark:border-slate-900 ${i === r.history.length - 1 ? 'bg-progress ring-4 ring-progress/20' : 'bg-civic'}`} aria-hidden="true" />
                 <StatusBadge status={h.status} />
                 <p className="mt-1 text-sm">{h.note}</p>
                 <p className="text-xs text-muted">{fmt(h.at)}</p>

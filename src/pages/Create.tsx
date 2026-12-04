@@ -62,7 +62,7 @@ export default function Create() {
   if (review)
     return (
       <Page title="Tinjau laporan" intro="Periksa sekali lagi sebelum dikirim.">
-        <div className="space-y-4 rounded-2xl border border-line bg-white p-6 shadow-soft">
+        <div className="space-y-4 rounded-2xl border border-line bg-white p-6 shadow-soft dark:bg-slate-900">
           <img src={photo} alt="Pratinjau foto bukti" className="max-h-64 w-full rounded-xl object-cover" />
           <h2 className="font-display text-2xl font-extrabold">{f.title}</h2>
           <p className="text-sm text-muted">{f.category} · {f.area}</p>
@@ -79,7 +79,7 @@ export default function Create() {
   return (
     <Page wide title="Buat laporan" intro="Foto, tandai lokasinya, dan ceritakan singkat masalahnya.">
       <div className="grid gap-10 lg:grid-cols-12">
-      <form onSubmit={toReview} className="space-y-6 rounded-2xl border border-line bg-white p-6 shadow-soft lg:col-span-7" noValidate>
+      <form onSubmit={toReview} className="space-y-6 rounded-2xl border border-line bg-white p-6 shadow-soft dark:bg-slate-900 lg:col-span-7" noValidate>
         <div>
           <label htmlFor="photo" className="mb-1 block text-sm font-semibold">Foto bukti</label>
           <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => onPhoto(e.target.files?.[0])} className={`${inputCls} cursor-pointer file:mr-4 file:cursor-pointer file:rounded-lg file:border-0 file:bg-civic/10 file:px-4 file:py-1.5 file:font-semibold file:text-civic`} />
@@ -116,8 +116,8 @@ export default function Create() {
         <div className="lg:sticky lg:top-28">
           <div className="mb-2 flex items-center justify-between text-sm font-semibold"><span>Kelengkapan</span><span>{done}/6</span></div>
           <div className="h-2 overflow-hidden rounded-full bg-line"><motion.div className="h-full rounded-full bg-progress" animate={{ width: `${(done / 6) * 100}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} /></div>
-          <Tilt className="mt-6 overflow-hidden rounded-3xl border border-line bg-white shadow-lift">
-            <div className="grid h-44 place-items-center bg-gradient-to-br from-[#e3edff] to-[#cfe0ff]">
+          <Tilt className="mt-6 overflow-hidden rounded-3xl border border-line bg-white shadow-lift dark:bg-slate-900">
+            <div className="grid h-44 place-items-center bg-gradient-to-br from-[#e3edff] to-[#cfe0ff] dark:from-slate-800 dark:to-slate-900">
               {photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : <svg viewBox="0 0 24 24" className="size-14 text-progress" aria-hidden="true"><path fill="currentColor" d="M12 2C7.6 2 4.5 5.2 4.5 9.4 4.5 14.6 12 22 12 22s7.5-7.4 7.5-12.6C19.5 5.2 16.4 2 12 2z" /></svg>}
             </div>
             <div className="space-y-2 p-5">

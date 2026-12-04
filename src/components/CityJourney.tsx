@@ -96,7 +96,7 @@ export default function CityJourney() {
   const c = CHAPTERS[stage]
   return (
     <section ref={wrap} id="cara" aria-label="Cara kerja LOKARA di miniatur kota" className="relative h-[400vh] scroll-mt-0">
-      <div className="sticky top-0 h-[100svh] overflow-hidden bg-gradient-to-b from-[#d6e5ff] via-[#e9f1ff] to-cloud">
+      <div className="sticky top-0 h-[100svh] overflow-hidden bg-gradient-to-b from-[#d6e5ff] via-[#e9f1ff] to-cloud dark:from-slate-950 dark:via-slate-900 dark:to-cloud">
         <div className="bg-grid pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" />
         <div className="absolute inset-0" role="img" aria-label="Miniatur kota isometrik: pin laporan berpindah tahap dari menunggu verifikasi sampai selesai">
           <Canvas orthographic dpr={[1, 1.75]} shadows frameloop={live ? 'always' : 'never'} camera={{ position: [12, 11, 12], near: 0.1, far: 100 }} gl={{ antialias: true, alpha: true }}>
@@ -106,7 +106,7 @@ export default function CityJourney() {
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-4 pb-8 sm:px-6 lg:inset-y-0 lg:flex lg:items-center lg:pb-0">
           <div className="mx-auto w-full max-w-6xl">
-            <div className="pointer-events-auto max-w-sm rounded-3xl border border-white bg-white/90 p-6 shadow-lift backdrop-blur">
+            <div className="pointer-events-auto max-w-sm rounded-3xl border border-white bg-white/90 p-6 shadow-lift backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
               <div className="flex items-center justify-between">
                 <span className="font-display text-sm font-bold text-muted">0{stage + 1} / 0{CHAPTERS.length}</span>
                 <Badge tone={c.status.tone}>{c.status.name}</Badge>

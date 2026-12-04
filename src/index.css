@@ -1,20 +1,48 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
-/* Sistem desain LOKARA: terang, lapang, kartu membulat, satu keluarga font sans-serif. */
+/* Sistem desain LOKARA: terang & gelap, Space Grotesk untuk display/angka + Plus Jakarta Sans untuk UI. */
 @theme {
   --color-navy: #172b4d;
   --color-civic: #2563eb;
   --color-civic-deep: #1d4ed8;
   --color-progress: #35b779;
   --color-progress-deep: #1b7f4f;
+  --color-amber: #f59e0b;
+  --color-amber-deep: #d97706;
+  --color-coral: #f97316;
   --color-cloud: #f4f7fb;
   --color-haze: #eaf1ff;
   --color-muted: #475569;
   --color-line: #dbe4f0;
-  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --color-background: #ffffff;
+  --color-foreground: #172b4d;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #172b4d;
+  --color-muted-foreground: #475569;
+  --color-border: #dbe4f0;
+  --font-display: "Space Grotesk", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --shadow-soft: 0 1px 2px rgb(23 43 77 / 0.04), 0 8px 24px -12px rgb(23 43 77 / 0.14);
   --shadow-lift: 0 2px 4px rgb(23 43 77 / 0.05), 0 18px 40px -16px rgb(37 99 235 / 0.28);
+}
+
+.dark {
+  --color-navy: #f1f5f9;
+  --color-cloud: #0b1120;
+  --color-haze: #17233b;
+  --color-muted: #94a3b8;
+  --color-line: #1e293b;
+  --color-background: #0f172a;
+  --color-foreground: #f1f5f9;
+  --color-popover: #0f172a;
+  --color-popover-foreground: #f1f5f9;
+  --color-muted-foreground: #94a3b8;
+  --color-border: #1e293b;
+  --color-progress-deep: #4ade80;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.25), 0 10px 28px -12px rgb(0 0 0 / 0.5);
+  --shadow-lift: 0 2px 6px rgb(0 0 0 / 0.35), 0 18px 40px -16px rgb(37 99 235 / 0.35);
 }
 
 html { scroll-behavior: smooth; }
@@ -24,6 +52,10 @@ body {
   font-family: var(--font-sans);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+.dark body {
+  background: radial-gradient(900px 420px at 88% -8%, rgb(37 99 235 / 0.14) 0%, transparent 70%), var(--color-cloud);
 }
 h1, h2, h3 { text-wrap: balance; }
 :focus-visible { outline: 3px solid var(--color-civic); outline-offset: 3px; border-radius: 6px; }
@@ -45,3 +77,24 @@ h1, h2, h3 { text-wrap: balance; }
 @keyframes pop { from { transform: scale(0) translateY(-16px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
 .maplibregl-map { font-family: var(--font-sans); }
 .maplibregl-popup-content { border-radius: 14px; box-shadow: var(--shadow-lift); padding: 12px 16px; line-height: 1.5; }
+
+@layer base {
+  .maplibregl-popup-content {
+    @apply bg-transparent! shadow-none! p-0! rounded-none!;
+  }
+  .maplibregl-popup-tip {
+    @apply hidden!;
+  }
+  .maplibregl-ctrl-attrib {
+    @apply bg-background! text-muted-foreground! border-border! rounded-md! border! shadow-sm!;
+  }
+  .maplibregl-ctrl-attrib a {
+    @apply text-muted-foreground!;
+  }
+  .maplibregl-ctrl-attrib a:hover {
+    @apply text-foreground!;
+  }
+  .maplibregl-ctrl-attrib-button {
+    @apply bg-transparent! dark:invert;
+  }
+}

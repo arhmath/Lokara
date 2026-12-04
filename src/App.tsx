@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'rea
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { AuthProvider, useAuth } from './lib/auth'
+import { ThemeProvider } from './lib/theme'
 import Landing from './pages/Landing'
 
 const Auth = lazy(() => import('./pages/Auth'))
@@ -71,10 +72,10 @@ function Shell() {
           onAnimationComplete={() => {
             if (into) { setShown(latest.current); window.scrollTo(0, 0); setPhase('out') } else setPhase('idle')
           }}
-          className="fixed inset-0 z-[100] grid place-items-center bg-navy text-white"
+          className="fixed inset-0 z-[100] grid place-items-center bg-[#172b4d] text-white dark:bg-slate-950"
         >
           {/* tepi depan melengkung: di atas saat naik masuk, di bawah saat naik keluar */}
-          <div aria-hidden="true" className={`absolute inset-x-0 h-[7vw] bg-navy ${into ? '-top-[7vw] rounded-t-[100%]' : '-bottom-[7vw] rounded-b-[100%]'}`} />
+          <div aria-hidden="true" className={`absolute inset-x-0 h-[7vw] bg-[#172b4d] dark:bg-slate-950 ${into ? '-top-[7vw] rounded-t-[100%]' : '-bottom-[7vw] rounded-b-[100%]'}`} />
           <div className="px-6 text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/60">Menuju</p>
             <p className="mt-2 font-display text-4xl font-extrabold tracking-tight sm:text-6xl">{label}</p>
@@ -89,11 +90,13 @@ function Shell() {
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <AuthProvider>
-        <BrowserRouter>
-          <Shell />
-        </BrowserRouter>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <Shell />
+          </BrowserRouter>
+        </AuthProvider>
+      </ThemeProvider>
     </MotionConfig>
   )
 }

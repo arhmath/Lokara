@@ -1,15 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import '../../lib/anatomy/iso.css'
 import {
-  coil,
   cylinder,
   fitProjection,
   iso,
-  knurl,
   pathOf,
-  radialTicks,
   slabOf,
-  topTicks,
   type Flat,
   type LegendKey,
   type Point3,
@@ -17,102 +13,112 @@ import {
 } from '../../lib/anatomy/iso-kit'
 import { Dots, IsoFigure, Line, Plate, Solid } from '../../lib/anatomy/react/draw'
 import { follow, useInView, useLoop, useStillness } from '../../lib/anatomy/react/live'
+import { useTheme } from '../../lib/theme'
 import { flow } from '../../data'
 
 const W = 720
 const H = 420
 
 const STAGE_PCT = [15, 35, 60, 85, 100]
-const STAGE_X = [-110, -55, 0, 55, 110]
 
-const LEGEND: LegendKey[] = [
-  { mark: 'raised', label: 'Pelat & rangka aluminium' },
-  { mark: 'lit', label: 'Unit aktif (scanner & tahap terpilih)' },
-  { mark: 'dim', label: 'Rel pemandu & dial kalibrasi' },
+// 5 titik distrik Kota Palu yang merepresentasikan alur 5 tahap laporan
+const DISTRICTS: { x: number; y: number; w: number; d: number; h: number }[] = [
+  { x: -115, y: 48, w: 46, d: 42, h: 28 },
+  { x: -58, y: -26, w: 44, d: 44, h: 42 },
+  { x: 0, y: 42, w: 50, d: 44, h: 52 },
+  { x: 58, y: -24, w: 46, d: 42, h: 38 },
+  { x: 115, y: 38, w: 50, d: 46, h: 58 },
 ]
 
-function buildStatic(P: Projection) {
-  // 1. Alas utama + 4 kaki sudut + pelat label
-  const base = slabOf({ x: -175, y: -115, w: 350, d: 230, r: 16 }, 0, 18, P)
+const LEGEND: LegendKey[] = [
+  { mark: 'raised', label: 'Kawasan & gedung Kota Palu' },
+  { mark: 'lit', label: 'Distrik aktif & unit tindak lanjut' },
+  { mark: 'blue', label: 'Jalur koordinasi & Teluk Palu' },
+]
+
+function buildCity(P: Projection) {
+  // Alas Lembah Palu + 4 kaki sudut
+  const base = slabOf({ x: -175, y: -115, w: 350, d: 230, r: 18 }, 0, 16, P)
   const feet: [number, number][] = [
     [-154, -94],
     [154, -94],
     [-154, 94],
     [154, 94],
   ]
-  const footCyls = feet.map(([fx, fy]) => cylinder(fx, fy, 13, -10, 10, P, 24))
+  const footCyls = feet.map(([fx, fy]) => cylinder(fx, fy, 12, -10, 10, P, 24))
   const screws: Flat[] = [
-    iso([-160, -100, 18.2], P),
-    iso([160, -100, 18.2], P),
-    iso([-160, 100, 18.2], P),
-    iso([160, 100, 18.2], P),
+    iso([-162, -102, 16.2], P),
+    iso([162, -102, 16.2], P),
+    iso([-162, 102, 16.2], P),
+    iso([162, 102, 16.2], P),
   ]
 
-  // Pelat label depan & penggaris skala
-  const labelPlate = slabOf({ x: -160, y: 78, w: 120, d: 24, r: 4 }, 18, 4, P)
-  const rulerStrip = slabOf({ x: -130, y: 36, w: 260, d: 18, r: 3 }, 18, 3, P)
-  const rulerTicks = topTicks(-110, 110, 11, 5, 45, 21.2, [3, 6], P, 'x')
+  // Teluk Palu (utara) & Sungai Palu (tengah)
+  const bay = slabOf({ x: -165, y: -108, w: 330, d: 44, r: 10 }, 16, 3, P)
+  const river = slabOf({ x: -20, y: -68, w: 28, d: 170, r: 6 }, 16, 3, P)
 
-  // 2. Blok penahan rel kiri & kanan + rel baja kembar
-  const leftBlock = slabOf({ x: -162, y: -34, w: 26, d: 68, r: 6 }, 18, 38, P)
-  const rightBlock = slabOf({ x: 136, y: -34, w: 26, d: 68, r: 6 }, 18, 38, P)
-  const railFront = slabOf({ x: -138, y: 12, w: 276, d: 8, r: 3 }, 34, 8, P)
-  const railBack = slabOf({ x: -138, y: -20, w: 276, d: 8, r: 3 }, 34, 8, P)
+  // Jembatan Lengkung Palu di atas Sungai Palu
+  const bridgeDeck = slabOf({ x: -34, y: -48, w: 56, d: 14, r: 3 }, 22, 5, P)
+  const bridgePillarL = cylinder(-24, -41, 4, 16, 16, P, 16)
+  const bridgePillarR = cylinder(12, -41, 4, 16, 16, P, 16)
 
-  // 3. Manifold routing Kota Palu (belakang) + 5 soket tahap
-  const manifold = slabOf({ x: -145, y: -96, w: 230, d: 44, r: 8 }, 18, 26, P)
-  const sockets = STAGE_X.map((sx) => ({
-    x: sx,
-    body: cylinder(sx, -74, 12, 44, 8, P, 24),
+  // Taman Vatulemo + pepohonan
+  const park = slabOf({ x: 36, y: 24, w: 46, d: 38, r: 8 }, 16, 3, P)
+  const trees = [
+    [48, 36],
+    [68, 48],
+    [-88, -52],
+    [94, -50],
+  ].map(([tx, ty]) => ({
+    trunk: cylinder(tx, ty, 2.5, 18, 9, P, 12),
+    crown: cylinder(tx, ty, 8, 26, 12, P, 18),
   }))
 
-  // 4. Dial pemilih putar (kiri depan)
-  const knobBase = cylinder(-115, 72, 24, 18, 7, P, 32)
-  const knobBody = cylinder(-115, 72, 19, 25, 17, P, 32)
-  const knobKnurl = knurl(-115, 72, 19, 26, 40, 20, P)
+  // Gedung-gedung pendukung kota
+  const supportBuildings = [
+    slabOf({ x: -148, y: -52, w: 32, d: 30, r: 6 }, 16, 24, P),
+    slabOf({ x: -92, y: 12, w: 28, d: 28, r: 5 }, 16, 20, P),
+    slabOf({ x: 108, y: -56, w: 34, d: 30, r: 6 }, 16, 30, P),
+    slabOf({ x: -56, y: 66, w: 30, d: 26, r: 5 }, 16, 22, P),
+  ]
 
-  // 5. Dial gauge progres (kanan belakang)
-  const gaugePedestal = slabOf({ x: 102, y: -96, w: 58, d: 52, r: 8 }, 18, 38, P)
-  const gaugeBezel = cylinder(131, -70, 26, 56, 14, P, 36)
-  const gaugeFace = cylinder(131, -70, 21, 69, 2, P, 36)
-  const gaugeTicks = radialTicks(131, -70, 19, 11, 2, 71.3, [2.5, 4.5], P, -Math.PI * 0.85, Math.PI * 1.7)
-  const gaugeCap = cylinder(131, -70, 4, 71, 4, P, 16)
+  // 5 Distrik utama + suar atap
+  const districts = DISTRICTS.map((d) => ({
+    body: slabOf({ x: d.x - d.w / 2, y: d.y - d.d / 2, w: d.w, d: d.d, r: 7 }, 16, d.h, P),
+    cap: slabOf({ x: d.x - d.w * 0.34, y: d.y - d.d * 0.34, w: d.w * 0.68, d: d.d * 0.68, r: 5 }, 16 + d.h, 6, P),
+    beacon: cylinder(d.x, d.y, 7, 22 + d.h, 8, P, 24),
+  }))
+
+  // Jalur koordinasi antar-distrik di atas kota
+  const routePts = DISTRICTS.map((d) => iso([d.x, d.y, 18], P))
+  const routePath = pathOf(routePts)
 
   return {
     base,
     footCyls,
     screws,
-    labelPlate,
-    rulerStrip,
-    rulerTicks,
-    leftBlock,
-    rightBlock,
-    railFront,
-    railBack,
-    manifold,
-    sockets,
-    knobBase,
-    knobBody,
-    knobKnurl,
-    gaugePedestal,
-    gaugeBezel,
-    gaugeFace,
-    gaugeTicks,
-    gaugeCap,
+    bay,
+    river,
+    bridgeDeck,
+    bridgePillarL,
+    bridgePillarR,
+    park,
+    trees,
+    supportBuildings,
+    districts,
+    routePath,
   }
 }
 
 export default function LokaraDispatchRig() {
+  const { theme } = useTheme()
   const [stage, setStage] = useState(0)
   const [paused, setPaused] = useState(false)
   const [readout, setReadout] = useState(`${flow[0].name} · ${STAGE_PCT[0]}%`)
   const stageRef = useRef(0)
-  const posRef = useRef(STAGE_X[0])
-  const needleRef = useRef(STAGE_PCT[0])
+  const posRef = useRef<{ x: number; y: number }>({ x: DISTRICTS[0].x, y: DISTRICTS[0].y })
 
-  const carriageGroupRef = useRef<SVGGElement>(null)
-  const needleLineRef = useRef<SVGPathElement>(null)
-  const dialPointerRef = useRef<SVGPathElement>(null)
+  const droneGroupRef = useRef<SVGGElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
 
   const inView = useInView(wrapRef)
@@ -122,7 +128,7 @@ export default function LokaraDispatchRig() {
     const pts: Point3[] = []
     for (const x of [-180, 180]) {
       for (const y of [-120, 120]) {
-        for (const z of [-12, 86]) {
+        for (const z of [-12, 98]) {
           pts.push([x, y, z])
         }
       }
@@ -130,22 +136,14 @@ export default function LokaraDispatchRig() {
     return fitProjection(pts, W, H, { pad: 34 })
   }, [])
 
-  const S = useMemo(() => buildStatic(P), [P])
+  const C = useMemo(() => buildCity(P), [P])
 
-  const carriageParts = useMemo(() => {
-    const body = slabOf({ x: -24, y: -28, w: 48, d: 56, r: 8 }, 28, 26, P)
-    const bushFront = slabOf({ x: -28, y: 8, w: 56, d: 16, r: 4 }, 30, 16, P)
-    const bushBack = slabOf({ x: -28, y: -24, w: 56, d: 16, r: 4 }, 30, 16, P)
-    const lensHousing = cylinder(0, 0, 14, 54, 14, P, 28)
-    const plunger = cylinder(0, 0, 5, 68, 16, P, 18)
-    const spring = coil(55, 73, [0, 0], 9, 4, 'y', P)
-    return { body, bushFront, bushBack, lensHousing, plunger, spring }
-  }, [P])
-
-  const unitX = useMemo(() => {
-    const a = iso([0, 0, 0], P)
-    const b = iso([1, 0, 0], P)
-    return [b[0] - a[0], b[1] - a[1]] as const
+  // Unit drone/kendaraan patroli kota di titik [0, 0, 82]
+  const drone = useMemo(() => {
+    const body = slabOf({ x: -12, y: -12, w: 24, d: 24, r: 6 }, 78, 8, P)
+    const dome = cylinder(0, 0, 7, 86, 6, P, 20)
+    const origin = iso([0, 0, 0], P)
+    return { body, dome, origin }
   }, [P])
 
   const selectStage = (next: number, manual = true) => {
@@ -169,29 +167,15 @@ export default function LokaraDispatchRig() {
 
   useLoop(
     (dt) => {
-      const targetX = STAGE_X[stageRef.current]
-      const targetPct = STAGE_PCT[stageRef.current]
-      posRef.current = still ? targetX : follow(posRef.current, targetX, dt, 0.14)
-      needleRef.current = still ? targetPct : follow(needleRef.current, targetPct, dt, 0.16)
+      const target = DISTRICTS[stageRef.current]
+      posRef.current.x = still ? target.x : follow(posRef.current.x, target.x, dt, 0.14)
+      posRef.current.y = still ? target.y : follow(posRef.current.y, target.y, dt, 0.14)
 
-      if (carriageGroupRef.current) {
-        const dx = posRef.current * unitX[0]
-        const dy = posRef.current * unitX[1]
-        carriageGroupRef.current.setAttribute('transform', `translate(${dx.toFixed(2)}, ${dy.toFixed(2)})`)
-      }
-
-      if (needleLineRef.current) {
-        const ang = -Math.PI * 0.85 + (needleRef.current / 100) * Math.PI * 1.7
-        const tip: Point3 = [131 + Math.cos(ang) * 16, -70 + Math.sin(ang) * 16, 72]
-        const tail = iso([131, -70, 72], P)
-        needleLineRef.current.setAttribute('d', pathOf([tail, iso(tip, P)]))
-      }
-
-      if (dialPointerRef.current) {
-        const pAng = -Math.PI * 0.75 + ((posRef.current - STAGE_X[0]) / 220) * Math.PI * 1.5
-        const center = iso([-115, 72, 42.5], P)
-        const edge = iso([-115 + Math.cos(pAng) * 15, 72 + Math.sin(pAng) * 15, 42.5], P)
-        dialPointerRef.current.setAttribute('d', pathOf([center, edge]))
+      if (droneGroupRef.current) {
+        const cur = iso([posRef.current.x, posRef.current.y, 0], P)
+        const dx = cur[0] - drone.origin[0]
+        const dy = cur[1] - drone.origin[1]
+        droneGroupRef.current.setAttribute('transform', `translate(${dx.toFixed(2)}, ${dy.toFixed(2)})`)
       }
       return true
     },
@@ -199,14 +183,14 @@ export default function LokaraDispatchRig() {
   )
 
   return (
-    <div ref={wrapRef} className="iso" data-theme="light">
+    <div ref={wrapRef} className="iso" data-theme={theme}>
       <Plate
         fig="Fig 1"
-        title="Meja Pengarah Laporan LOKARA"
-        hint="Klik mesin atau pilih tahap 1–5"
+        title="Peta Isometrik Alur Kota Palu"
+        hint="Klik kota atau pilih tahap 1–5"
         readout={readout}
         keys={LEGEND}
-        caption="Setiap perubahan status menggeser unit pemindai optik di rel ganda, menyalakan soket koordinasi Kota Palu, dan menggerakkan jarum progres."
+        caption="Unit pemantau bergerak melintasi 5 zona Kota Palu—dari pelaporan warga di pemukiman hingga penyelesaian di lapangan."
       >
         <div
           role="button"
@@ -222,53 +206,59 @@ export default function LokaraDispatchRig() {
             }
           }}
           className="cursor-pointer outline-none"
-          aria-label="Figur isometrik interaktif alur pelaporan LOKARA Kota Palu"
+          aria-label="Ilustrasi isometrik interaktif Kota Palu untuk alur pelaporan LOKARA"
         >
-          <IsoFigure width={W} height={H} label="Meja Pengarah Laporan LOKARA Kota Palu">
-            {S.footCyls.map((f, i) => (
+          <IsoFigure width={W} height={H} label="Miniatur Kota Palu Isometrik LOKARA">
+            {C.footCyls.map((f, i) => (
               <Solid key={i} paths={f} tone="lo" />
             ))}
 
-            <Solid paths={S.base} tone="hi" />
-            <Dots points={S.screws} size={2.2} tone="lo" />
-            <Solid paths={S.labelPlate} tone="mid" />
-            <Solid paths={S.rulerStrip} tone="hi" />
-            <Line d={S.rulerTicks.major} tone="lo" />
-            <Line d={S.rulerTicks.minor} tone="faint" />
+            <Solid paths={C.base} tone="hi" />
+            <Dots points={C.screws} size={2} tone="lo" />
 
-            <Solid paths={S.manifold} tone="mid" />
-            {S.sockets.map((sk, i) => (
-              <Solid key={sk.x} paths={sk.body} tone={i === stage ? 'hi' : 'lo'} lit={i === stage} />
+            {/* Teluk Palu, Sungai Palu & Taman Vatulemo */}
+            <Solid paths={C.bay} tone="mid" flat />
+            <Solid paths={C.river} tone="mid" flat />
+            <Solid paths={C.park} tone="hi" flat />
+
+            {/* Jalur koordinasi antar distrik */}
+            <Line d={C.routePath} tone="blue" dashed flow />
+
+            {/* Jembatan Lengkung Palu */}
+            <Solid paths={C.bridgePillarL} tone="lo" />
+            <Solid paths={C.bridgePillarR} tone="lo" />
+            <Solid paths={C.bridgeDeck} tone="hi" />
+
+            {/* Gedung pendukung */}
+            {C.supportBuildings.map((b, i) => (
+              <Solid key={i} paths={b} tone="mid" />
             ))}
 
-            <Solid paths={S.gaugePedestal} tone="mid" />
-            <Solid paths={S.gaugeBezel} tone="lo" />
-            <Solid paths={S.gaugeFace} tone="hi" />
-            <Line d={S.gaugeTicks.major} tone="lo" />
-            <Line d={S.gaugeTicks.minor} tone="faint" />
-            <path ref={needleLineRef} d={pathOf([iso([131, -70, 72], P), iso([131, -70, 72], P)])} className="iso-line" data-tone="red" fill="none" />
-            <Solid paths={S.gaugeCap} tone="lo" />
+            {/* Pepohonan */}
+            {C.trees.map((t, i) => (
+              <g key={i}>
+                <Solid paths={t.trunk} tone="lo" />
+                <Solid paths={t.crown} tone="mid" />
+              </g>
+            ))}
 
-            <Solid paths={S.leftBlock} tone="mid" />
-            <Solid paths={S.railBack} tone="mid" />
+            {/* 5 Distrik utama alur laporan */}
+            {C.districts.map((d, i) => {
+              const active = i === stage
+              return (
+                <g key={i}>
+                  <Solid paths={d.body} tone={active ? 'hi' : 'mid'} />
+                  <Solid paths={d.cap} tone={active ? 'hi' : 'lo'} />
+                  <Solid paths={d.beacon} tone={active ? 'hi' : 'lo'} lit={active} />
+                </g>
+              )
+            })}
 
-            <g ref={carriageGroupRef}>
-              <Solid paths={carriageParts.bushBack} tone="lo" />
-              <Solid paths={carriageParts.body} tone="hi" />
-              <Solid paths={carriageParts.bushFront} tone="lo" />
-              <Solid paths={carriageParts.lensHousing} tone="hi" lit />
-              <Line d={carriageParts.spring.back} tone="mid" />
-              <Solid paths={carriageParts.plunger} tone="hi" />
-              <Line d={carriageParts.spring.front} tone="mid" />
+            {/* Unit pemantau bergerak di atas distrik aktif */}
+            <g ref={droneGroupRef}>
+              <Solid paths={drone.body} tone="hi" lit />
+              <Solid paths={drone.dome} tone="mid" lit />
             </g>
-
-            <Solid paths={S.railFront} tone="mid" />
-            <Solid paths={S.rightBlock} tone="mid" />
-
-            <Solid paths={S.knobBase} tone="lo" />
-            <Solid paths={S.knobBody} tone="mid" />
-            <Line d={S.knobKnurl} tone="lo" />
-            <path ref={dialPointerRef} d={pathOf([iso([-115, 72, 42.5], P), iso([-115, 72, 42.5], P)])} className="iso-line" data-tone="blue" fill="none" />
           </IsoFigure>
         </div>
       </Plate>
@@ -282,7 +272,7 @@ export default function LokaraDispatchRig() {
             className={`cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
               stage === i
                 ? 'border-civic bg-civic text-white shadow-sm'
-                : 'border-line bg-white text-muted hover:border-civic/40 hover:text-navy'
+                : 'border-line bg-white text-muted hover:border-civic/40 hover:text-navy dark:bg-slate-900'
             }`}
           >
             {i + 1}. {s.name}

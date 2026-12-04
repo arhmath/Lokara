@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { Flip, Magnetic, SplitWords } from '../components/fx'
 import { Badge, Footer, Header, btnGhost, btnPrimary, card } from '../components/ui'
+import { LottieIcon, type LottieName } from '../components/LottieIcon'
 
 const CityScene = lazy(() => import('../components/CityScene'))
 const CityJourney = lazy(() => import('../components/CityJourney'))
@@ -14,23 +15,13 @@ import { categories, flow } from '../data'
 
 gsap.registerPlugin(ScrollTrigger)
 
-// Satu ikon garis per kategori (urutan sama dengan `categories`).
-const CAT_ICON = [
-  'M4 20 8 4M20 20 16 4M12 4v3M12 10.5v3M12 17v3',
-  'M13 3 9 10l5 3-4 8',
-  'M3 7h18M3 12h18M3 17h18M8 7v5M16 12v5',
-  'M9 21h6M12 21V9M7 9a5 5 0 0 1 10 0z',
-  'M4 5h16v14H4zM9 5v14M15 5v14',
-  'M12 21V10M5 4h14l-2 3 2 3H5z',
-  'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
-  'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v5M12 16v.01',
-]
+const CAT_LOTTIE: LottieName[] = ['road', 'crack', 'sidewalk', 'lamp', 'drain', 'sign', 'trash', 'alert']
 
-const STEPS = [
-  ['Foto dan tandai lokasi', 'Ambil foto kerusakan, lalu tandai titiknya di peta. Cukup beberapa menit.', 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z'],
-  ['Admin memeriksa', 'Setiap laporan diperiksa lebih dulu sebelum diteruskan ke pihak terkait.', 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6zM9 12l2 2 4-4'],
-  ['Pantau sampai selesai', 'Status dan catatan berubah terbuka, jadi kamu selalu tahu sudah sampai mana.', 'M4 19V9M10 19V5M16 19v-7M22 19H2'],
-] as const
+const STEPS: readonly [string, string, LottieName][] = [
+  ['Foto dan tandai lokasi', 'Ambil foto kerusakan, lalu tandai titiknya di peta. Cukup beberapa menit.', 'camera'],
+  ['Admin memeriksa', 'Setiap laporan diperiksa lebih dulu sebelum diteruskan ke pihak terkait.', 'shield'],
+  ['Pantau sampai selesai', 'Status dan catatan berubah terbuka, jadi kamu selalu tahu sudah sampai mana.', 'chart'],
+]
 
 const canWebGL = (): boolean => {
   try {
@@ -94,8 +85,8 @@ export default function Landing() {
           <div className="bg-grid pointer-events-none absolute inset-0" aria-hidden="true" />
           <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-6 pb-16 pt-8 lg:grid-cols-12 lg:gap-8 lg:pb-24 lg:pt-14">
             <div className="lg:col-span-6">
-              <p className="hero-in inline-flex items-center gap-2 rounded-full border border-civic/15 bg-white px-3 py-1 text-xs font-semibold text-civic shadow-soft">
-                <span className="size-2 rounded-full bg-progress" aria-hidden="true" />
+              <p className="hero-in inline-flex items-center gap-2 rounded-full border border-amber-300/60 bg-white px-3 py-1 text-xs font-semibold text-navy shadow-soft dark:border-amber-500/30 dark:bg-slate-900">
+                <span className="size-2 rounded-full bg-amber" aria-hidden="true" />
                 Pelaporan fasilitas publik di Kota Palu, Sulteng
               </p>
               <SplitWords as="h1" delay={0.15} className="mt-5 font-display text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.4rem]" text="Suara warga, tepat di titik masalahnya." />
@@ -111,13 +102,13 @@ export default function Landing() {
               </ul>
             </div>
             <div className="lg:col-span-6">
-              <div className="relative overflow-hidden rounded-[2rem] border border-white bg-gradient-to-b from-[#d6e5ff] via-[#e9f1ff] to-white shadow-lift">
+              <div className="relative overflow-hidden rounded-[2rem] border border-white bg-gradient-to-b from-[#d6e5ff] via-[#e9f1ff] to-white shadow-lift dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950">
                 <div className="h-[300px] sm:h-[360px] lg:h-[400px]">
                   <Suspense fallback={null}><CityScene className="h-full w-full" /></Suspense>
                 </div>
                 <ul className="grid gap-px border-t border-line bg-line sm:grid-cols-3" aria-label="Contoh laporan (data simulasi)">
                   {LIVE.map(([code, title, status, dot, cls]) => (
-                    <li key={code} className={`bg-white/90 px-4 py-3 text-xs ${cls}`}>
+                    <li key={code} className={`bg-white/90 px-4 py-3 text-xs dark:bg-slate-900/90 ${cls}`}>
                       <p className="truncate font-bold text-navy" title={code}>{title}</p>
                       <p className="mt-0.5 flex items-center gap-1.5 font-medium text-muted"><span className={`size-2 shrink-0 rounded-full ${dot}`} aria-hidden="true" />{status}</p>
                     </li>
@@ -129,19 +120,19 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* Perjalanan laporan: kamera menyusuri miniatur kota mengikuti scroll (3D). Fallback 2D bila WebGL tidak ada. */}
-        {gl ? (
+        {/* Perjalanan laporan: kamera menyusuri miniatur kota mengikuti scroll (3D). */}
+        {gl && (
           <Suspense fallback={<section id="cara" className="h-[60vh]" />}><CityJourney /></Suspense>
-        ) : (
-          <>
-        {/* Cara melapor */}
-        <section id="cara" className="mx-auto max-w-6xl scroll-mt-24 px-6 pb-20">
+        )}
+
+        {/* Cara melapor dengan ikon animasi Lottie */}
+        <section id={!gl ? 'cara' : 'fitur-lottie'} className="mx-auto max-w-6xl scroll-mt-24 px-6 pb-20 pt-6">
           <div className="grid gap-5 md:grid-cols-3">
-            {STEPS.map(([t, d, icon], i) => (
+            {STEPS.map(([t, d, iconName], i) => (
               <motion.div key={t} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ delay: i * 0.1, duration: 0.5 }} whileHover={{ y: -4 }} className={`${card} p-6 transition-shadow hover:shadow-lift`}>
                 <div className="flex items-center justify-between">
-                  <span className="grid size-12 place-items-center rounded-2xl bg-civic/10 text-civic">
-                    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
+                  <span className="grid size-12 place-items-center rounded-2xl bg-civic/10">
+                    <LottieIcon name={iconName} className="size-10" />
                   </span>
                   <span className="font-display text-sm font-bold text-muted">0{i + 1}</span>
                 </div>
@@ -162,14 +153,14 @@ export default function Landing() {
           </div>
           <div className="lg:col-span-8">
             <div className="mb-10">
-              <Suspense fallback={<div className="h-[340px] rounded-2xl border border-line bg-white" />}>
+              <Suspense fallback={<div className="h-[340px] rounded-2xl border border-line bg-white dark:bg-slate-900" />}>
                 <LokaraDispatchRig />
               </Suspense>
             </div>
             <ol id="alur-list" className="pl-12">
               {flow.map((s, i) => (
                 <li key={s.name} className="tl-step group relative pb-4 last:pb-0">
-                  <span className="absolute -left-12 top-5 z-10 grid size-7 place-items-center rounded-full border-2 border-line bg-white text-xs font-bold text-muted transition-colors duration-500 group-[.is-active]:border-civic group-[.is-active]:bg-civic group-[.is-active]:text-white">
+                  <span className="absolute -left-12 top-5 z-10 grid size-7 place-items-center rounded-full border-2 border-line bg-white text-xs font-bold text-muted transition-colors duration-500 group-[.is-active]:border-civic group-[.is-active]:bg-civic group-[.is-active]:text-white dark:bg-slate-900">
                     {i + 1}
                   </span>
                   {i < flow.length - 1 && (
@@ -184,47 +175,43 @@ export default function Landing() {
             </ol>
             <p className="mt-8 flex flex-wrap items-center gap-2 text-sm text-muted">
               Laporan juga bisa berstatus
-              <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-900">Ditolak</span>
+              <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-900 dark:bg-red-950/70 dark:text-red-300">Ditolak</span>
               dengan alasan, atau
-              <span className="rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-800">Duplikat</span>
+              <span className="rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-300">Duplikat</span>
               jika masalahnya sudah tercatat.
             </p>
           </div>
         </section>
 
-          </>
-        )}
-
         {/* Kategori: maket objek interaktif (3D). */}
-        <section id="kategori" className="scroll-mt-24 bg-white py-24">
+        <section id="kategori" className="scroll-mt-24 bg-white py-24 dark:bg-slate-900">
           <div className="mx-auto max-w-6xl px-6">
             <SplitWords as="h2" scroll className="max-w-xl font-display text-3xl font-extrabold tracking-tight sm:text-4xl" text="Delapan jenis masalah yang bisa kamu laporkan." />
             <p className="mt-4 max-w-xl leading-relaxed text-muted">
               Unggah foto jalan berlubang, retakan jalan, atau trotoar rusak, dan AI akan menyarankan kategorinya. Kamu tetap bisa mengubahnya, dan admin tetap memverifikasi.
             </p>
-            <div className="mt-12">
-              {gl ? (
+            <div className="mt-12 space-y-10">
+              {gl && (
                 <Suspense fallback={<div className="h-[400px]" />}><CategoryShelf /></Suspense>
-              ) : (
-            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {categories.map((c, i) => (
-                <motion.li key={c.name} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }} transition={{ delay: (i % 4) * 0.07, duration: 0.45 }} whileHover={{ y: -4 }} className="group flex flex-col items-start gap-4 rounded-2xl border border-line bg-cloud p-5 transition-colors hover:border-civic/30 hover:bg-white hover:shadow-lift">
-                  <span className="grid size-11 place-items-center rounded-xl bg-civic/10 text-civic transition-colors group-hover:bg-civic group-hover:text-white">
-                    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={CAT_ICON[i]} /></svg>
-                  </span>
-                  <span className="font-semibold leading-snug">{c.name}</span>
-                  {c.ai && <span className="mt-auto rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-progress-deep">Disarankan AI</span>}
-                </motion.li>
-              ))}
-            </ul>
               )}
+              <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {categories.map((c, i) => (
+                  <motion.li key={c.name} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }} transition={{ delay: (i % 4) * 0.07, duration: 0.45 }} whileHover={{ y: -4 }} className="group flex flex-col items-start gap-4 rounded-2xl border border-line bg-cloud p-5 transition-colors hover:border-amber/40 hover:bg-white hover:shadow-lift dark:hover:bg-slate-800">
+                    <span className="grid size-12 place-items-center rounded-2xl bg-white shadow-sm dark:bg-slate-900">
+                      <LottieIcon name={CAT_LOTTIE[i]} className="size-10" />
+                    </span>
+                    <span className="font-semibold leading-snug text-navy">{c.name}</span>
+                    {c.ai && <span className="mt-auto rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-progress-deep dark:bg-emerald-950/70 dark:text-emerald-300">Disarankan AI</span>}
+                  </motion.li>
+                ))}
+              </ul>
             </div>
           </div>
         </section>
 
         {/* Arti nama */}
         <section id="nama" className="mx-auto max-w-6xl scroll-mt-24 px-6 py-24">
-          <div className="grid gap-10 overflow-hidden rounded-3xl bg-navy p-8 text-white sm:p-12 md:grid-cols-2">
+          <div className="grid gap-10 overflow-hidden rounded-3xl bg-[#172b4d] p-8 text-white dark:border dark:border-slate-800 dark:bg-slate-900 sm:p-12 md:grid-cols-2">
             <div>
               <Flip className="font-display text-6xl font-extrabold tracking-tight sm:text-7xl" text="LOK" />
               <p className="mt-3 max-w-sm text-lg leading-relaxed text-white/80">

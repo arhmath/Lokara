@@ -46,10 +46,10 @@ export default function Dashboard() {
     <>
       <Header />
       <main className="mx-auto max-w-6xl px-6 py-10">
-        <section className="relative overflow-hidden rounded-3xl border border-white bg-gradient-to-br from-white via-[#f7faff] to-[#e9f1ff] p-7 shadow-soft sm:p-9">
+        <section className="relative overflow-hidden rounded-3xl border border-white bg-gradient-to-br from-white via-[#f7faff] to-[#e9f1ff] p-7 shadow-soft dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800/90 sm:p-9">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-civic/15 bg-white px-3 py-1 text-xs font-semibold text-civic shadow-sm">
+              <span className="inline-flex items-center gap-2 rounded-full border border-civic/20 bg-white px-3 py-1 text-xs font-semibold text-civic shadow-sm dark:bg-slate-800">
                 <span className="size-2 rounded-full bg-progress" aria-hidden="true" />
                 Dashboard Warga · Kota Palu, Sulawesi Tengah
               </span>

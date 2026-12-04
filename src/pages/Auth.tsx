@@ -54,7 +54,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
   const done = spot === 'done'
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <section className="relative z-10 order-2 flex flex-col bg-white px-6 py-8 sm:px-12 lg:order-1">
+      <section className="relative z-10 order-2 flex flex-col bg-white px-6 py-8 dark:bg-slate-950 sm:px-12 lg:order-1">
         <Wordmark />
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
           <p className="text-sm font-semibold text-civic">{reg ? 'Akun baru' : 'Selamat datang kembali'}</p>
@@ -90,7 +90,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
                     aria-checked={role === v}
                     disabled={done}
                     onClick={() => setRole(v)}
-                    className={`min-h-11 cursor-pointer rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${role === v ? 'border-civic bg-haze text-civic' : 'border-line bg-white text-muted hover:text-navy'}`}
+                    className={`min-h-11 cursor-pointer rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${role === v ? 'border-civic bg-haze text-civic' : 'border-line bg-white text-muted hover:text-navy dark:bg-slate-900'}`}
                   >
                     {label}
                   </button>
@@ -114,11 +114,11 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
 
       {/* Mobil 3D di dalam kartu: porsinya sama dengan form, tidak memenuhi seluruh sisi layar. */}
       <aside className="order-1 px-6 pt-6 lg:order-2 lg:p-6">
-        <div className="relative h-40 overflow-hidden rounded-[1.75rem] border border-white bg-gradient-to-b from-[#b5d0ff] via-[#dbe8ff] to-[#eef4ff] shadow-soft lg:h-full lg:min-h-[480px]">
+        <div className="relative h-40 overflow-hidden rounded-[1.75rem] border border-white bg-gradient-to-b from-[#b5d0ff] via-[#dbe8ff] to-[#eef4ff] shadow-soft dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 lg:h-full lg:min-h-[480px]">
           <div className="absolute inset-0" role="img" aria-label="Mobil tiga dimensi melaju mengelilingi miniatur kota">
             {gl && <Suspense fallback={null}><AuthDrive spot={spot} /></Suspense>}
           </div>
-          <p className="absolute bottom-3 left-3 rounded-full border border-white bg-white/85 px-3 py-1 text-xs font-medium text-muted backdrop-blur">Kota Palu, Sulteng (simulasi)</p>
+          <p className="absolute bottom-3 left-3 rounded-full border border-white bg-white/85 px-3 py-1 text-xs font-medium text-muted backdrop-blur dark:border-slate-700 dark:bg-slate-900/85">Kota Palu, Sulteng (simulasi)</p>
         </div>
       </aside>
     </div>

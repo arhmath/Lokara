@@ -50,7 +50,7 @@ export default function CategoryShelf() {
   const cat = categories[active]
   return (
     <div className="grid items-center gap-8 lg:grid-cols-12">
-      <div className="relative h-[320px] overflow-hidden rounded-[2rem] border border-white bg-gradient-to-b from-[#d6e5ff] to-white shadow-lift sm:h-[400px] lg:col-span-8" aria-hidden="true">
+      <div className="relative h-[320px] overflow-hidden rounded-[2rem] border border-white bg-gradient-to-b from-[#d6e5ff] to-white shadow-lift dark:border-slate-800 dark:from-slate-900 dark:to-slate-950 sm:h-[400px] lg:col-span-8" aria-hidden="true">
         <Canvas orthographic dpr={[1, 1.75]} shadows camera={{ position: [9, 8, 9], near: 0.1, far: 60 }}>
           <hemisphereLight args={['#ffffff', '#9db4de', 1.5]} />
           <directionalLight position={[6, 10, 4]} intensity={2} castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-8} shadow-camera-right={8} shadow-camera-top={8} shadow-camera-bottom={-8} />
@@ -60,12 +60,12 @@ export default function CategoryShelf() {
       </div>
       <div className="lg:col-span-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted">Objek terpilih</p>
-        <p className="mt-2 min-h-[3.5rem] font-display text-2xl font-extrabold leading-snug">{cat.name}</p>
-        {cat.ai && <span className="mt-3 inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-progress-deep">Disarankan AI</span>}
+        <p className="mt-2 min-h-[3.5rem] font-display text-2xl font-extrabold leading-snug text-navy">{cat.name}</p>
+        {cat.ai && <span className="mt-3 inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-progress-deep dark:bg-emerald-950/70 dark:text-emerald-300">Disarankan AI</span>}
         <ul className="mt-5 flex flex-wrap gap-2" aria-label="Pilih kategori">
           {categories.map((c, i) => (
             <li key={c.name}>
-              <button type="button" onClick={() => setPick(i)} onFocus={() => setPick(i)} aria-pressed={active === i} aria-label={c.name} className={`grid size-10 place-items-center rounded-xl border text-sm font-bold transition-colors ${active === i ? 'border-civic bg-civic text-white' : 'border-line bg-white text-muted hover:border-civic/40'}`}>{i + 1}</button>
+              <button type="button" onClick={() => setPick(i)} onFocus={() => setPick(i)} aria-pressed={active === i} aria-label={c.name} className={`grid size-10 cursor-pointer place-items-center rounded-xl border text-sm font-bold transition-colors ${active === i ? 'border-civic bg-civic text-white' : 'border-line bg-white text-muted hover:border-civic/40 dark:bg-slate-900'}`}>{i + 1}</button>
             </li>
           ))}
         </ul>

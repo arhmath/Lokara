@@ -19,14 +19,14 @@ export function KpiStrip({ items, ariaLabel = 'Ringkasan laporan' }: { items: Kp
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: idx * 0.05 }}
           whileHover={{ y: -3 }}
-          className="rounded-3xl border border-line bg-white px-5 py-5 shadow-soft transition-shadow hover:shadow-lift"
+          className="rounded-3xl border border-line bg-white px-5 py-5 shadow-soft transition-shadow hover:shadow-lift dark:bg-slate-900"
         >
-          <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+          <dt className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
             {item.dotColor && <span className="size-2 rounded-full" style={{ background: item.dotColor }} aria-hidden="true" />}
             {item.label}
           </dt>
           <dd className="mt-3">
-            <CountUp to={item.value} className={`block font-display text-4xl font-extrabold tabular-nums ${item.valueClass ?? 'text-navy'}`} />
+            <CountUp to={item.value} className={`block font-display text-4xl font-bold tracking-tight tabular-nums ${item.valueClass ?? 'text-navy'}`} />
             <span className="mt-1 block text-xs text-muted">{item.note}</span>
           </dd>
         </motion.div>

@@ -4,20 +4,23 @@ import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'motion/
 import { SplitWords } from './fx'
 import { flow, statusHex, statusTone, toneClass, type Status, type Tone } from '../data'
 import { useAuth } from '../lib/auth'
+import { useTheme } from '../lib/theme'
 
-export const card = 'rounded-2xl border border-line bg-white shadow-soft'
+export const card = 'rounded-2xl border border-line bg-white shadow-soft dark:bg-slate-900'
 export const btnPrimary = 'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-civic px-6 py-3 font-semibold text-white shadow-soft transition duration-200 hover:-translate-y-0.5 hover:bg-civic-deep hover:shadow-lift disabled:opacity-50'
-export const btnGhost = 'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-white px-6 py-3 font-semibold text-navy shadow-soft transition duration-200 hover:-translate-y-0.5 hover:border-civic hover:text-civic'
-export const inputCls = 'w-full min-h-11 rounded-xl border border-line bg-white px-4 py-3 text-navy shadow-sm transition-colors placeholder:text-muted/70 hover:border-civic/40 focus:border-civic'
+export const btnGhost = 'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-white px-6 py-3 font-semibold text-navy shadow-soft transition duration-200 hover:-translate-y-0.5 hover:border-civic hover:text-civic dark:bg-slate-900'
+export const inputCls = 'w-full min-h-11 rounded-xl border border-line bg-white px-4 py-3 text-navy shadow-sm transition-colors placeholder:text-muted/70 hover:border-civic/40 focus:border-civic dark:bg-slate-900'
 
 export function Wordmark({ light = false }: { light?: boolean }) {
   return (
-    <Link to="/" className="inline-flex items-center gap-2" aria-label="LOKARA, ke beranda">
+    <Link to="/" className="inline-flex items-center gap-2.5" aria-label="LOKARA, ke beranda">
       <motion.svg viewBox="0 0 24 24" className="size-7" aria-hidden="true" whileHover={{ rotate: [0, -14, 10, 0], y: -2 }} transition={{ duration: 0.5 }}>
         <path d="M12 2C7.6 2 4.5 5.2 4.5 9.4 4.5 14.6 12 22 12 22s7.5-7.4 7.5-12.6C19.5 5.2 16.4 2 12 2z" fill="#2563eb" />
-        <path d="M8.2 10.2h2.1l1.1 2.4 1.5-5 1.2 2.6h1.7" stroke="#35b779" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        <path d="M8.2 10.2h2.1l1.1 2.4 1.5-5 1.2 2.6h1.7" stroke="#f59e0b" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" fill="none" />
       </motion.svg>
-      <span className={`font-display text-xl font-extrabold tracking-tight ${light ? 'text-white' : 'text-navy'}`}>LOKARA</span>
+      <span className={`font-display text-xl font-bold tracking-tight ${light ? 'text-white' : 'text-navy'}`}>
+        LOK<span className="text-civic dark:text-amber-400">ARA</span>
+      </span>
     </Link>
   )
 }
@@ -46,6 +49,7 @@ function NavItem({ to, end, children }: { to: string; end?: boolean; children: R
 /** Header melayang berbentuk kapsul. Di layar kecil, menu tautan dilipat ke tombol hamburger. */
 export function Header() {
   const { user, signOut } = useAuth()
+  const { theme, toggle } = useTheme()
   const { pathname } = useLocation()
   const { scrollY } = useScroll()
   const [hide, setHide] = useState(false)
@@ -54,7 +58,7 @@ export function Header() {
   useEffect(() => { setOpen(false) }, [pathname])
   return (
     <motion.header animate={{ y: hide ? -100 : 0 }} transition={{ duration: 0.3, ease: 'easeOut' }} className="sticky top-3 z-40 px-3">
-      <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-2xl border border-white/80 bg-white/85 px-4 py-2 shadow-soft backdrop-blur-xl" aria-label="Navigasi utama">
+      <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-2xl border border-white/80 bg-white/85 px-4 py-2 shadow-soft backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/85" aria-label="Navigasi utama">
         <Wordmark />
         <ul className="hidden items-center gap-1 text-sm font-medium text-muted md:flex">
           <li><NavItem to="/map">Peta</NavItem></li>
@@ -63,6 +67,23 @@ export function Header() {
           {user && <li><NavItem to="/admin">Admin</NavItem></li>}
         </ul>
         <div className="flex items-center gap-1 text-sm">
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+            title={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
+            className="grid size-10 cursor-pointer place-items-center rounded-xl text-navy transition-colors hover:bg-haze"
+          >
+            {theme === 'dark' ? (
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+              </svg>
+            )}
+          </button>
           {user ? (
             <button onClick={signOut} className="hidden min-h-11 cursor-pointer px-3 font-semibold text-navy transition-colors hover:text-civic md:block">Keluar</button>
           ) : (
@@ -83,7 +104,7 @@ export function Header() {
       </nav>
       <AnimatePresence>
         {open && (
-          <motion.div id="menu-mobile" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }} className="absolute inset-x-3 top-full mt-2 rounded-2xl border border-line bg-white p-2 shadow-lift md:hidden">
+          <motion.div id="menu-mobile" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }} className="absolute inset-x-3 top-full mt-2 rounded-2xl border border-line bg-white p-2 shadow-lift dark:bg-slate-900 md:hidden">
             <NavLink to="/map" className={navLink}>Peta</NavLink>
             <NavLink to="/reports" end className={navLink}>Laporan</NavLink>
             {user && <NavLink to="/dashboard" className={navLink}>Dashboard</NavLink>}
@@ -102,7 +123,7 @@ export function Header() {
 
 export function Footer() {
   return (
-    <footer className="border-t border-line bg-white">
+    <footer className="border-t border-line bg-white dark:bg-slate-900">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-10 text-sm text-muted md:flex-row md:items-center md:justify-between">
         <Wordmark />
         <p className="max-w-xl leading-relaxed">
@@ -150,7 +171,7 @@ export function Stepper({ status }: { status: Status }) {
           return (
             <li key={s.name} aria-current={cur ? 'step' : undefined} className="relative flex flex-col items-center px-1 text-center">
               {i > 0 && <span aria-hidden="true" className={`absolute right-1/2 top-3.5 h-0.5 w-full -translate-y-1/2 transition-colors duration-500 ${i <= idx ? 'bg-civic' : 'bg-line'}`} />}
-              <span className={`relative z-10 grid size-7 place-items-center rounded-full border-2 text-xs font-bold transition-colors duration-300 ${done ? 'border-civic bg-civic text-white' : final ? 'border-progress bg-progress text-white ring-4 ring-progress/20' : cur ? 'border-civic bg-white text-civic ring-4 ring-civic/15' : 'border-line bg-white text-muted'}`}>
+              <span className={`relative z-10 grid size-7 place-items-center rounded-full border-2 text-xs font-bold transition-colors duration-300 ${done ? 'border-civic bg-civic text-white' : final ? 'border-progress bg-progress text-white ring-4 ring-progress/20' : cur ? 'border-civic bg-white text-civic ring-4 ring-civic/15 dark:bg-slate-900' : 'border-line bg-white text-muted dark:bg-slate-900'}`}>
                 {done || final ? (
                   <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
                 ) : i + 1}

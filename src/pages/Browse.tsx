@@ -10,7 +10,7 @@ import { useAuth } from '../lib/auth'
 function Row({ r, i }: { r: Report; i: number }) {
   return (
     <motion.li layout initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ delay: Math.min(i, 8) * 0.045 }} whileHover={{ y: -2 }}>
-      <Link to={`/reports/${r.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-line bg-white p-4 shadow-soft transition hover:border-civic/50 hover:shadow-lift">
+      <Link to={`/reports/${r.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-line bg-white p-4 shadow-soft transition hover:border-civic/50 hover:shadow-lift dark:bg-slate-900">
         <div className="min-w-0 flex-1 basis-48">
           <p className="truncate font-semibold">{r.title}</p>
           <p className="mt-1 text-sm text-muted">{r.code} · {r.area} · {fmt(r.createdAt)}{r.demo && ' · Simulasi'}</p>
@@ -57,7 +57,7 @@ export function ReportsPage({ mine = false }: { mine?: boolean }) {
       {f.list.length ? (
         <ul className="mt-6 grid gap-3 md:grid-cols-2"><AnimatePresence mode="popLayout" initial>{f.list.map((r, i) => <Row key={r.id} r={r} i={i} />)}</AnimatePresence></ul>
       ) : (
-        <p className="mt-8 rounded-2xl border border-dashed border-line bg-white p-8 text-center text-muted">
+        <p className="mt-8 rounded-2xl border border-dashed border-line bg-white p-8 text-center text-muted dark:bg-slate-900">
           {mine ? 'Kamu belum punya laporan. Temukan fasilitas rusak? Buat laporan pertamamu.' : 'Tidak ada laporan yang cocok dengan filter ini.'}
         </p>
       )}

@@ -79,10 +79,10 @@ export default function AdminDashboard() {
     <>
       <Header />
       <main className="mx-auto max-w-6xl px-6 py-10">
-        <section className="relative overflow-hidden rounded-3xl border border-white bg-gradient-to-br from-white via-[#f7faff] to-[#e9f1ff] p-7 shadow-soft sm:p-9">
+        <section className="relative overflow-hidden rounded-3xl border border-white bg-gradient-to-br from-white via-[#f7faff] to-[#e9f1ff] p-7 shadow-soft dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800/90 sm:p-9">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-civic/15 bg-white px-3 py-1 text-xs font-semibold text-civic shadow-sm">
+              <span className="inline-flex items-center gap-2 rounded-full border border-civic/20 bg-white px-3 py-1 text-xs font-semibold text-civic shadow-sm dark:bg-slate-800">
                 <span className="size-2 rounded-full bg-civic" aria-hidden="true" />
                 Konsol Admin · Kota Palu, Sulawesi Tengah
               </span>
@@ -98,7 +98,7 @@ export default function AdminDashboard() {
 
         <KpiStrip items={kpis} ariaLabel="Ringkasan operasi admin" />
 
-        <section className="mt-6 rounded-3xl border border-line bg-white p-4 shadow-soft" aria-label="Filter laporan">
+        <section className="mt-6 rounded-3xl border border-line bg-white p-4 shadow-soft dark:bg-slate-900" aria-label="Filter laporan">
           <div className="grid gap-3 md:grid-cols-12">
             <div className="md:col-span-5">
               <label htmlFor="admin-q" className="sr-only">Cari laporan</label>

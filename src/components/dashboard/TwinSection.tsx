@@ -39,7 +39,7 @@ export function TwinSection({
       className="mt-6"
       aside={
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-line bg-white p-1" role="group" aria-label="Kamera 3D">
+          <div className="inline-flex rounded-xl border border-line bg-white p-1 dark:bg-slate-800" role="group" aria-label="Kamera 3D">
             {([
               ['overview', 'Overview'],
               ['bay', 'Teluk Palu'],
@@ -59,7 +59,7 @@ export function TwinSection({
               </button>
             ))}
           </div>
-          <div className="inline-flex rounded-xl border border-line bg-white p-1" role="group" aria-label="Mode tampilan peta">
+          <div className="inline-flex rounded-xl border border-line bg-white p-1 dark:bg-slate-800" role="group" aria-label="Mode tampilan peta">
             {([
               ['split', 'Keduanya'],
               ['3d', '3D'],
@@ -73,7 +73,7 @@ export function TwinSection({
                 className={`relative cursor-pointer rounded-lg px-2.5 py-1 font-semibold transition-colors ${view === k ? 'text-white' : 'text-muted hover:text-navy'}`}
               >
                 {view === k && (
-                  <motion.span layoutId={`${layoutPrefix}-view`} className="absolute inset-0 rounded-lg bg-navy" transition={{ type: 'spring', stiffness: 420, damping: 32 }} />
+                  <motion.span layoutId={`${layoutPrefix}-view`} className="absolute inset-0 rounded-lg bg-[#172b4d] dark:bg-civic" transition={{ type: 'spring', stiffness: 420, damping: 32 }} />
                 )}
                 <span className="relative z-10">{label}</span>
               </button>
@@ -101,7 +101,7 @@ export function TwinSection({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.25 }}
-            className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-cloud/70 px-5 py-3.5"
+            className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-cloud/70 px-5 py-3.5 dark:bg-slate-800/70"
           >
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">

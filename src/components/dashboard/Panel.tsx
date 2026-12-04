@@ -14,10 +14,10 @@ export function Panel({
   className?: string
 }) {
   return (
-    <section className={`overflow-hidden rounded-3xl border border-line bg-white shadow-soft ${className}`}>
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line/80 bg-cloud/40 px-6 py-4">
+    <section className={`overflow-hidden rounded-3xl border border-line bg-white shadow-soft dark:bg-slate-900 ${className}`}>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line/80 bg-cloud/50 px-6 py-4 dark:bg-slate-900/70">
         <div>
-          <h2 className="font-display text-sm font-bold tracking-tight text-navy">{title}</h2>
+          <h2 className="font-display text-base font-bold tracking-tight text-navy">{title}</h2>
           {subtitle && <p className="mt-0.5 text-xs text-muted">{subtitle}</p>}
         </div>
         {aside && <div className="text-xs text-muted">{aside}</div>}

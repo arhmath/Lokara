@@ -2,12 +2,12 @@ export type Tone = 'amber' | 'blue' | 'indigo' | 'green' | 'red' | 'slate'
 export type Status = 'Menunggu Verifikasi' | 'Terverifikasi' | 'Dalam Koordinasi' | 'Dalam Penanganan' | 'Selesai' | 'Ditolak' | 'Duplikat'
 
 export const toneClass: Record<Tone, string> = {
-  amber: 'bg-amber-100 text-amber-900',
-  blue: 'bg-blue-100 text-blue-900',
-  indigo: 'bg-indigo-100 text-indigo-900',
-  green: 'bg-emerald-100 text-emerald-900',
-  red: 'bg-red-100 text-red-900',
-  slate: 'bg-slate-200 text-slate-800',
+  amber: 'bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300',
+  blue: 'bg-blue-100 text-blue-900 dark:bg-blue-950/70 dark:text-blue-300',
+  indigo: 'bg-indigo-100 text-indigo-900 dark:bg-indigo-950/70 dark:text-indigo-300',
+  green: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/70 dark:text-emerald-300',
+  red: 'bg-red-100 text-red-900 dark:bg-red-950/70 dark:text-red-300',
+  slate: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-300',
 }
 
 // Status mengikuti FR-09 pada PRD.
