@@ -283,6 +283,26 @@ class TestAuthAndSecurity(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             storage.get_bytes(key)
 
+    def test_privacy_blur_redacts_region_and_preserves_rest(self) -> None:
+        import numpy as np
+        from lokara.storage import blur_boxes, blur_sensitive_regions
+
+        arr = np.full((120, 120, 3), 200, dtype=np.uint8)
+        arr[20:60, 20:60] = 0
+        arr[30:50, 30:50] = 255
+        img = Image.fromarray(arr, mode="RGB")
+
+        blurred = blur_boxes(img, [(20, 20, 40, 40)])
+        out = np.asarray(blurred)
+        # Sharp high-contrast box inside ROI is smoothed; outside region stays untouched
+        self.assertLess(int(out[40, 40, 0]), 255)
+        self.assertEqual(int(out[5, 5, 0]), 200)
+
+        # RGBA image also passes blur_sensitive_regions cleanly
+        rgba_out, count = blur_sensitive_regions(img.convert("RGBA"))
+        self.assertEqual(rgba_out.mode, "RGBA")
+        self.assertIsInstance(count, int)
+
 
 if __name__ == "__main__":
     unittest.main()

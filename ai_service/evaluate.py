@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-from ai_service.analyzer import MODEL_VERSION, SUPPORTED_CATEGORIES, classify_damage
+from ai_service.analyzer import DATA_BACKED_CATEGORIES, MODEL_VERSION, SUPPORTED_CATEGORIES, classify_damage
 
 
 def _make_synthetic_dataset() -> list[tuple[str, bytes]]:
@@ -57,10 +57,11 @@ def _make_synthetic_dataset() -> list[tuple[str, bytes]]:
 
 
 FOLDER_TO_LABEL = {
-    "jalan-berlubang": SUPPORTED_CATEGORIES[0],
-    "retakan-jalan": SUPPORTED_CATEGORIES[1],
-    "trotoar-rusak": SUPPORTED_CATEGORIES[2],
-    **{c: c for c in SUPPORTED_CATEGORIES},
+    "jalan-berlubang": DATA_BACKED_CATEGORIES[0],
+    "retakan-jalan": DATA_BACKED_CATEGORIES[1],
+    "trotoar-rusak": DATA_BACKED_CATEGORIES[2],
+    "penumpukan-sampah": DATA_BACKED_CATEGORIES[3],
+    **{c: c for c in DATA_BACKED_CATEGORIES},
 }
 
 
@@ -92,11 +93,22 @@ def evaluate_model(dataset_dir: str | None = None) -> dict:
         note = "Evaluated on synthetic test fixtures only; field accuracy requires labeled Kota Palu field photos."
 
     labels = list(SUPPORTED_CATEGORIES)
+    if any(truth == DATA_BACKED_CATEGORIES[3] for truth, _ in dataset):
+        labels = list(DATA_BACKED_CATEGORIES)
     idx = {label: i for i, label in enumerate(labels)}
     matrix = [[0 for _ in labels] for _ in labels]
 
+    model_version = MODEL_VERSION
     for truth, image_bytes in dataset:
-        pred = classify_damage(image_bytes)["suggested_category"]
+        res = classify_damage(image_bytes)
+        model_version = res.get("model_version", model_version)
+        pred = res["suggested_category"]
+        if pred not in idx:
+            labels.append(pred)
+            idx[pred] = len(labels) - 1
+            for row in matrix:
+                row.append(0)
+            matrix.append([0 for _ in labels])
         matrix[idx[truth]][idx[pred]] += 1
 
     per_class = {}
@@ -114,7 +126,7 @@ def evaluate_model(dataset_dir: str | None = None) -> dict:
         }
 
     return {
-        "model_version": MODEL_VERSION,
+        "model_version": model_version,
         "dataset_type": dataset_type,
         "sample_count": len(dataset),
         "note": note,

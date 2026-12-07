@@ -138,6 +138,38 @@ class TestAIAndFallback(unittest.TestCase):
         finally:
             tmp.cleanup()
 
+    def test_onnx_classifier_and_heuristic_fallback(self) -> None:
+        import os
+        from unittest.mock import patch
+        from ai_service.analyzer import DATA_BACKED_CATEGORIES, MODEL_VERSION, classify_damage
+
+        img = Image.new("RGB", (256, 256), (130, 130, 130))
+        ImageDraw.Draw(img).ellipse((90, 90, 170, 170), fill=(25, 25, 25))
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG")
+        raw = buf.getvalue()
+
+        # Non-existent ONNX path falls back transparently to pixel heuristic
+        with patch.dict(os.environ, {"LOKARA_AI_MODEL_PATH": "/nonexistent/model.onnx"}):
+            fb = classify_damage(raw)
+        self.assertEqual(fb["model_version"], MODEL_VERSION)
+        self.assertEqual(fb["suggested_category"], "Jalan berlubang")
+
+        class _FakeNet:
+            def setInput(self, blob):
+                self.shape = blob.shape
+
+            def forward(self):
+                return np.array([[0.1, 0.2, 0.3, 4.0]], dtype=np.float32)
+
+        fake_net = _FakeNet()
+        with patch("ai_service.analyzer._load_onnx_classifier", return_value=(fake_net, DATA_BACKED_CATEGORIES, "lokara_classifier.onnx")):
+            pred = classify_damage(raw)
+        self.assertEqual(fake_net.shape, (1, 3, 224, 224))
+        self.assertEqual(pred["model_version"], "onnx:lokara_classifier.onnx")
+        self.assertEqual(pred["suggested_category"], "Penumpukan sampah di area publik")
+        self.assertGreater(pred["confidence"], 0.9)
+
 
 if __name__ == "__main__":
     unittest.main()

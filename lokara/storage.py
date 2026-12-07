@@ -9,9 +9,15 @@ import urllib.request
 import uuid
 
 import filetype
+import numpy as np
 from PIL import Image, ImageOps
 
 from lokara.constants import ALLOWED_IMAGE_MIMES
+
+try:
+    import cv2
+except ImportError:  # pragma: no cover - optional fallback if OpenCV absent
+    cv2 = None
 
 
 @dataclass
@@ -128,6 +134,84 @@ def create_object_storage(settings) -> LocalObjectStorage | SupabaseObjectStorag
     return LocalObjectStorage(settings.upload_dir)
 
 
+_CASCADE_FILES = (
+    "haarcascade_frontalface_default.xml",
+    "haarcascade_profileface.xml",
+    "haarcascade_russian_plate_number.xml",
+)
+_CASCADES_CACHE: list | None = None
+
+
+def _get_privacy_cascades() -> list:
+    global _CASCADES_CACHE
+    if _CASCADES_CACHE is not None:
+        return _CASCADES_CACHE
+    if cv2 is None:
+        _CASCADES_CACHE = []
+        return _CASCADES_CACHE
+
+    roots = []
+    cv_data_dir = getattr(getattr(cv2, "data", None), "haarcascades", None)
+    if cv_data_dir:
+        roots.append(Path(cv_data_dir))
+    roots.append(Path("/usr/share/opencv4/haarcascades"))
+
+    loaded = []
+    for name in _CASCADE_FILES:
+        for root in roots:
+            path = root / name
+            if path.is_file():
+                clf = cv2.CascadeClassifier(str(path))
+                if not clf.empty():
+                    loaded.append(clf)
+                    break
+    _CASCADES_CACHE = loaded
+    return _CASCADES_CACHE
+
+
+def blur_boxes(image: Image.Image, boxes: list[tuple[int, int, int, int]]) -> Image.Image:
+    """Apply strong Gaussian blur to each (x, y, w, h) region while preserving alpha."""
+    if not boxes or cv2 is None:
+        return image
+    has_alpha = image.mode == "RGBA"
+    alpha = image.getchannel("A") if has_alpha else None
+    arr = np.array(image.convert("RGB"), dtype=np.uint8)
+    h_img, w_img = arr.shape[:2]
+
+    for x, y, w, h in boxes:
+        x0 = max(0, int(x))
+        y0 = max(0, int(y))
+        x1 = min(w_img, int(x + w))
+        y1 = min(h_img, int(y + h))
+        if x1 <= x0 or y1 <= y0:
+            continue
+        k = max(23, (min(x1 - x0, y1 - y0) // 2) | 1)
+        arr[y0:y1, x0:x1] = cv2.GaussianBlur(arr[y0:y1, x0:x1], (k, k), sigmaX=max(10.0, k / 2.0))
+
+    out = Image.fromarray(arr, mode="RGB")
+    if alpha is not None:
+        out = out.convert("RGBA")
+        out.putalpha(alpha)
+    return out
+
+
+def blur_sensitive_regions(image: Image.Image) -> tuple[Image.Image, int]:
+    """Detect and blur faces/license plates using OpenCV Haar cascades (NFR 12.3)."""
+    cascades = _get_privacy_cascades()
+    if not cascades or cv2 is None:
+        return image, 0
+    rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
+    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    boxes: list[tuple[int, int, int, int]] = []
+    for clf in cascades:
+        detected = clf.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=5, minSize=(24, 24))
+        for (x, y, w, h) in detected:
+            boxes.append((int(x), int(y), int(w), int(h)))
+    if not boxes:
+        return image, 0
+    return blur_boxes(image, boxes), len(boxes)
+
+
 def compute_dhash(image: Image.Image, hash_size: int = 8) -> str:
     """Compute 64-bit difference hash (dHash) as 16-char hex string."""
     gray = image.convert("L").resize((hash_size + 1, hash_size), Image.Resampling.LANCZOS)
@@ -174,6 +258,7 @@ def validate_and_store_image(
             if clean.mode not in ("RGB", "RGBA"):
                 clean = clean.convert("RGB")
             clean.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+            clean, _ = blur_sensitive_regions(clean)
             phash = compute_dhash(clean)
 
             out = io.BytesIO()

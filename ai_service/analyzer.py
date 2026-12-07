@@ -2,7 +2,10 @@
 
 from datetime import datetime
 import io
+import json
 import math
+import os
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
@@ -10,12 +13,24 @@ from rapidfuzz import fuzz
 
 from lokara.storage import compute_dhash, hamming_distance_hex
 
+try:
+    import cv2
+except ImportError:  # pragma: no cover
+    cv2 = None
+
 MODEL_VERSION = "lokara-cv-heuristic-v1"
 SUPPORTED_CATEGORIES = (
     "Jalan berlubang",
     "Retakan atau kerusakan permukaan jalan",
     "Trotoar atau jalur pedestrian rusak",
 )
+DATA_BACKED_CATEGORIES = (
+    "Jalan berlubang",
+    "Retakan atau kerusakan permukaan jalan",
+    "Trotoar atau jalur pedestrian rusak",
+    "Penumpukan sampah di area publik",
+)
+_ONNX_CACHE: dict[str, tuple[float, object, tuple[str, ...]]] = {}
 
 
 def _laplacian_variance(gray: np.ndarray) -> float:
@@ -69,8 +84,75 @@ def check_image_quality(image_bytes: bytes) -> dict:
     }
 
 
+def _load_onnx_classifier():
+    """Load optional 1-model ONNX classifier configured via LOKARA_AI_MODEL_PATH."""
+    if cv2 is None or not hasattr(cv2, "dnn"):
+        return None
+    model_path = Path(os.getenv("LOKARA_AI_MODEL_PATH", "models/lokara_classifier.onnx"))
+    if not model_path.is_file():
+        return None
+
+    mtime = model_path.stat().st_mtime
+    cache_key = str(model_path.resolve())
+    cached = _ONNX_CACHE.get(cache_key)
+    if cached and cached[0] == mtime:
+        return cached[1], cached[2], model_path.name
+
+    labels_env = os.getenv("LOKARA_AI_LABELS_PATH", "").strip()
+    label_candidates = [Path(labels_env)] if labels_env else [
+        model_path.with_suffix(".labels.json"),
+        model_path.parent / "lokara_labels.json",
+    ]
+    labels = DATA_BACKED_CATEGORIES
+    for lp in label_candidates:
+        if lp.is_file():
+            loaded = json.loads(lp.read_text(encoding="utf-8"))
+            if isinstance(loaded, list) and all(isinstance(x, str) for x in loaded) and loaded:
+                labels = tuple(loaded)
+                break
+
+    net = cv2.dnn.readNetFromONNX(str(model_path))
+    _ONNX_CACHE[cache_key] = (mtime, net, labels)
+    return net, labels, model_path.name
+
+
+def _predict_onnx(image_bytes: bytes, net, labels: tuple[str, ...], model_name: str) -> dict:
+    with Image.open(io.BytesIO(image_bytes)) as raw:
+        rgb = raw.convert("RGB").resize((224, 224), Image.Resampling.BILINEAR)
+    arr = np.asarray(rgb, dtype=np.float32) / 255.0
+    mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+    std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+    norm = (arr - mean) / std
+    blob = np.transpose(norm, (2, 0, 1))[np.newaxis, ...].astype(np.float32)
+
+    net.setInput(blob)
+    logits = np.asarray(net.forward(), dtype=np.float32).reshape(-1)
+    if logits.size < len(labels):
+        raise ValueError("ONNX output shape smaller than label list")
+    logits = logits[: len(labels)]
+    exp = np.exp(logits - np.max(logits))
+    probs = exp / np.sum(exp)
+    best_idx = int(np.argmax(probs))
+
+    return {
+        "suggested_category": labels[best_idx],
+        "confidence": round(float(probs[best_idx]), 3),
+        "is_supported": True,
+        "model_version": f"onnx:{model_name}",
+        "disclaimer": "Rekomendasi awal AI; verifikasi manusia tetap diperlukan dan confidence bukan bukti validitas.",
+    }
+
+
 def classify_damage(image_bytes: bytes) -> dict:
-    """Suggest initial damage category among supported priority road/sidewalk classes."""
+    """Suggest initial damage category using ONNX model when available, else pixel heuristic."""
+    loaded = _load_onnx_classifier()
+    if loaded is not None:
+        net, labels, model_name = loaded
+        try:
+            return _predict_onnx(image_bytes, net, labels, model_name)
+        except Exception:
+            pass
+
     with Image.open(io.BytesIO(image_bytes)) as raw:
         rgb = raw.convert("RGB").resize((256, 256), Image.Resampling.BILINEAR)
 
