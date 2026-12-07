@@ -1,6 +1,7 @@
 """Explicitly labeled demo seed data for Kota Palu pilot regions (PRD Section 5, 15, 21)."""
 
-import sqlite3
+import os
+import secrets
 import uuid
 
 from lokara.db import create_connection, init_db, utc_now_iso
@@ -26,10 +27,16 @@ def ensure_user(conn, name: str, email: str, password: str, role: str) -> str:
     return uid
 
 
-def seed_demo_data(service: LokaraService) -> dict:
+def seed_demo_data(
+    service: LokaraService,
+    admin_password: str | None = None,
+    citizen_password: str | None = None,
+) -> dict:
     """Seed sample Kota Palu reports across pilot districts with is_demo=True clearly marked."""
-    admin_id = ensure_user(service.conn, "Admin Lokara (Demo)", "admin.demo@lokara.local", "DemoAdmin#2026", "ADMIN")
-    citizen_id = ensure_user(service.conn, "Warga Demo", "warga.demo@lokara.local", "DemoWarga#2026", "CITIZEN")
+    admin_pw = admin_password or os.getenv("LOKARA_SEED_ADMIN_PASSWORD") or secrets.token_urlsafe(12)
+    citizen_pw = citizen_password or os.getenv("LOKARA_SEED_CITIZEN_PASSWORD") or secrets.token_urlsafe(12)
+    admin_id = ensure_user(service.conn, "Admin Lokara (Demo)", "admin@lokara.id", admin_pw, "ADMIN")
+    citizen_id = ensure_user(service.conn, "Warga Demo", "warga@lokara.id", citizen_pw, "CITIZEN")
 
     existing_demo = service.conn.execute("SELECT COUNT(*) AS cnt FROM reports WHERE is_demo = 1").fetchone()["cnt"]
     if existing_demo > 0:

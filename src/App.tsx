@@ -80,35 +80,54 @@ const TITLES: [RegExp, string][] = [
 
 const titleOf = (path: string) => TITLES.find(([r]) => r.test(path))?.[1] ?? 'LOKARA'
 
+const zoneOf = (path: string) =>
+  path.startsWith('/admin')
+    ? 'admin'
+    : path.startsWith('/dashboard')
+      ? 'citizen'
+      : path === '/login' || path === '/register'
+        ? 'auth'
+        : 'public'
+
 /**
- * Tirai transisi dari bawah ke atas dengan teks "Menuju <Fitur>" untuk setiap perpindahan halaman/fitur.
- * `<Routes>` tetap merender rute terbaru secara langsung agar login & StrictMode selalu konsisten.
+ * Tirai transisi hanya tampil saat berpindah zona utama (masuk ke ruang kerja warga/admin
+ * setelah terautentikasi, atau kembali ke beranda dari ruang kerja) agar navigasi harian tetap instan.
  */
 function Shell() {
   const loc = useLocation()
+  const { user } = useAuth()
   const reduce = useReducedMotion()
   const prevPath = useRef(loc.pathname)
   const [curtain, setCurtain] = useState<{ key: number; label: string } | null>(null)
   const seq = useRef(0)
 
   useEffect(() => {
-    if (loc.pathname === prevPath.current) return
-    prevPath.current = loc.pathname
+    const from = prevPath.current
+    const to = loc.pathname
+    if (to === from) return
+    prevPath.current = to
     window.scrollTo(0, 0)
 
-    if (reduce) {
+    const fromZone = zoneOf(from)
+    const toZone = zoneOf(to)
+    const enteringAuth = toZone === 'auth' && fromZone !== 'auth'
+    const enteringCitizen = toZone === 'citizen' && fromZone !== 'citizen' && user?.role === 'CITIZEN'
+    const enteringAdmin = toZone === 'admin' && fromZone !== 'admin' && user?.role === 'ADMIN'
+    const exitingToHome = (fromZone === 'citizen' || fromZone === 'admin') && to === '/'
+
+    if (reduce || (!enteringAuth && !enteringCitizen && !enteringAdmin && !exitingToHome)) {
       setCurtain(null)
       return
     }
 
     seq.current += 1
     const id = seq.current
-    setCurtain({ key: id, label: titleOf(loc.pathname) })
+    setCurtain({ key: id, label: titleOf(to) })
     const timer = window.setTimeout(() => {
       setCurtain((c) => (c?.key === id ? null : c))
     }, 1350)
     return () => window.clearTimeout(timer)
-  }, [loc.pathname, reduce])
+  }, [loc.pathname, reduce, user?.role])
 
   return (
     <>
