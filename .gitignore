@@ -50,6 +50,8 @@ nosetests.xml
 # DATABASE & RUNTIME DATA
 # ==========================================
 data/
+datasets/
+models/
 *.db
 *.sqlite
 *.sqlite3

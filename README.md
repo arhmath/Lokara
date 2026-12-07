@@ -1,40 +1,55 @@
 # Lokara
 
-Backend REST API, database, security/privacy layer, and AI Computer Vision service implementing `PRD_Civic_Issue_Reporting_Monitoring_v2.md` (excluding frontend).
+Platform pelaporan dan pemantauan kerusakan fasilitas publik Kota Palu (Frontend React/Vite, Backend REST API Python, dan AI Computer Vision service) yang mengimplementasikan `docs/PRD_Civic_Issue_Reporting_Monitoring_v2.md`.
 
-## Run & Verify
+## Dokumentasi per Layanan
+
+- **Frontend:** [`src/README.md`](src/README.md) — React, TypeScript, Vite, MapLibre GL, Three.js / R3F, dan routing publik/warga/admin.
+- **Backend:** [`lokara/README.md`](lokara/README.md) — REST API, SQLite/PostgreSQL + PostGIS, autentikasi JWT, RBAC, dan blur privasi foto.
+- **AI Service:** [`ai_service/README.md`](ai_service/README.md) — Cek kualitas foto, klasifikasi ONNX / heuristik, deteksi duplikat, evaluasi, dan training offline.
+
+## Menjalankan Proyek (Lokal)
+
+Jalankan AI service, backend, dan frontend pada tiga terminal terpisah:
 
 ```bash
-# Run all unit and end-to-end HTTP tests
-python3 -m unittest discover -s tests -v
+# 1. Instal dependensi Python & Node
+pip install -r requirements.txt
+npm install
 
-# Run AI heuristic evaluation on synthetic benchmark or real labeled folder
+# 2. Jalankan AI service (port 8001)
+python3 -m ai_service.server
+
+# 3. Jalankan Backend API (port 8000)
+python3 -m lokara.server
+
+# 4. Jalankan Frontend dev server (proxy /api -> http://127.0.0.1:8000)
+npm run dev
+```
+
+Opsi tambahan:
+
+```bash
+# Isi data demo Kota Palu berlabel (is_demo=True)
+LOKARA_SEED_ADMIN_PASSWORD=... LOKARA_SEED_CITIZEN_PASSWORD=... python3 -m lokara.seed
+
+# Jalankan PostgreSQL + AI service + Backend via Docker Compose
+docker compose up --build
+```
+
+## Verifikasi & Evaluasi
+
+```bash
+# Unit & end-to-end HTTP test backend + AI (24 tes)
+NO_PROXY=127.0.0.1 python3 -m unittest discover -s tests -v
+
+# Type-check dan build produksi frontend
+npm run build
+
+# Evaluasi model AI (sintetis default atau folder dataset nyata)
 python3 -m ai_service.evaluate
 python3 -m ai_service.evaluate --dataset-dir path/to/labeled_photos
 
-# Start AI service (port 8001) and Backend API (port 8000)
-python3 -m ai_service.server
-python3 -m lokara.server
-
-# Or run with Docker Compose
-docker compose up --build
-
-# Optional: seed explicitly labeled demo data for Kota Palu regions
-python3 -m lokara.seed
+# Training offline 1 model ONNX (membutuhkan torch & torchvision)
+python3 -m ai_service.train_onnx --dataset-dir path/to/train_dataset --output models/lokara_classifier.onnx
 ```
-
-## Implementasi PRD (Non-Frontend)
-
-- [x] **Section 5 & 7 — Wilayah Kota Palu & Kategori Awal:** Validasi 8 kecamatan Kota Palu (`Palu Timur`, `Palu Barat`, `Palu Selatan`, `Palu Utara`, `Mantikulore`, `Tatanga`, `Ulujadi`, `Tawaeli`) dan seeding 8 kategori awal (`Category` table).
-- [x] **Section 7.1 — Prioritas Laporan:** Prioritas (`LOW`, `MEDIUM`, `HIGH`) default `null` saat laporan dibuat dan hanya dapat ditetapkan oleh admin.
-- [x] **FR-01 — Autentikasi, Profil & RBAC:** Register (`CITIZEN` only), login JWT, logout dengan token revocation, update profil/password, dan proteksi endpoint `/api/admin/*`.
-- [x] **FR-02 — Pembuatan Laporan & Validasi:** Validasi judul/deskripsi/kategori/lokasi, kode laporan unik `LKR-YYYYMMDD-XXXXXX`, validasi magic-byte foto (JPEG/PNG/WebP), batas ukuran, stripping EXIF, dan kompresi gambar.
-- [x] **FR-03 — AI Computer Vision Service:** Service inferensi terpisah (`/analyze`, `/duplicates`) untuk pemeriksaan kualitas foto (`TOO_DARK`, `OVEREXPOSED`, `BLURRY`, `LOW_RESOLUTION`, `BLANK_OR_IRRELEVANT`), rekomendasi kategori awal (3 kelas prioritas), deteksi kandidat duplikat (jarak Haversine + kategori + waktu + kemiripan teks + dHash foto), serta harness evaluasi precision/recall/F1.
-- [x] **FR-04 & 12.3 — Peta Publik & Privasi Lokasi:** Endpoint `/api/map/reports` dan `/api/reports`, penghapusan PII pelapor di endpoint publik, visibilitas `PUBLIC`/`GENERALIZED`/`RESTRICTED`, generalisasi koordinat, serta alternatif daftar tanpa koordinat.
-- [x] **FR-05 & FR-06 — Daftar Warga & Detail Pelacakan:** Endpoint `/api/my/reports` dengan pencarian/filter status, detail pelacakan publik yang hanya menampilkan gambar `APPROVED` dan catatan publik.
-- [x] **FR-07, FR-08, FR-09, FR-10 — Dashboard, Pengelolaan Admin, Status & Bukti Tindak Lanjut:** Dashboard ringkasan/distribusi/tren, audit log `ReportStatusHistory`, penegakan bukti terverifikasi sebelum status `SELESAI`, alasan wajib untuk `DITOLAK`/`DUPLIKAT`/`DALAM_PENANGANAN`, moderasi foto, manajemen kategori, dan pencatatan `FollowUp`.
-- [x] **FR-11 & Section 15/21 — Statistik Publik & Data Demo Terlabel:** Endpoint `/api/statistics` membedakan diterima/diverifikasi/selesai dan memisahkan data nyata dengan data demo (`is_demo: true`).
-- [x] **FR-12 — Notifikasi Dalam Aplikasi:** Notifikasi otomatis saat laporan dikirim, status berubah, atau ada catatan tindak lanjut publik (`/api/notifications`).
-- [x] **NFR 12.2, 12.3 & 12.5 — Keamanan, Retensi & Reliabilitas:** Scrypt password hashing, `PersistentRateLimiter` berbasis database untuk auth/pelaporan (`429`), kontrol akses file terproteksi (`/api/files/{key}`), pembersihan retensi data + hapus laporan belum terverifikasi (`DELETE /api/my/reports/{id}`, `POST /api/admin/maintenance/retention`), CORS + `multipart/form-data` upload, dan fallback non-blocking saat layanan AI tidak tersedia.
-- [x] **Database, Object Storage & Geospasial (PRD 13.3):** Adapter database portabel SQLite + PostgreSQL/Supabase (`LOKARA_DATABASE_URL`, `prepare_threshold=None`, auto-reconnect), indeks geospasial PostGIS (`idx_reports_geog`) + query `bbox` dan `near_lat`/`near_lng`/`radius_m`, `SupabaseObjectStorage` + `LocalObjectStorage` (`LOKARA_SUPABASE_URL`, `LOKARA_SUPABASE_SERVICE_KEY`, `LOKARA_SUPABASE_BUCKET`), `supabase/rls.sql`, `.env.example`, `requirements.txt`, `Dockerfile`, dan `docker-compose.yml`. Data access tetap menggunakan layer repository SQL terparameterisasi yang ringan tanpa ORM berat tambahan.
-- [ ] **Frontend (Dikecualikan sesuai instruksi):** Landing page, UI peta 2D, form UI, dashboard UI, dan aset 3D isometric city.
