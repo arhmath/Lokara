@@ -9,12 +9,13 @@ import { StatusBadge, btnGhost, btnPrimary, inputCls } from '../components/ui'
 import { LocationPicker } from '../components/ReportMap'
 import { categories, regions } from '../data'
 import {
-  addReport,
+  analyzePhotoApi,
+  createReportApi,
   findDuplicateCandidates,
-  inspectReportPhoto,
-  type PhotoCheckResult,
+  useReportsFeed,
+  type PhotoAnalysisResult,
+  type Visibility,
 } from '../lib/store'
-import { useAuth } from '../lib/auth'
 
 const AREA_COORDS: Record<string, [number, number]> = {
   'Palu Timur': [-0.8942, 119.8772],
@@ -28,47 +29,86 @@ const AREA_COORDS: Record<string, [number, number]> = {
 }
 
 // Mengecilkan foto lewat canvas sekaligus menghapus metadata EXIF (termasuk lokasi GPS).
-async function shrink(file: File): Promise<string> {
-  const bmp = await createImageBitmap(file)
-  const k = Math.min(1, 800 / Math.max(bmp.width, bmp.height))
-  const c = document.createElement('canvas')
-  c.width = Math.round(bmp.width * k)
-  c.height = Math.round(bmp.height * k)
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
-  return c.toDataURL('image/jpeg', 0.76)
+async function shrinkToJpeg(source: Blob | string): Promise<{ dataUrl: string; blob: Blob }> {
+  const url = typeof source === 'string' ? source : URL.createObjectURL(source)
+  try {
+    const img = new Image()
+    img.src = url
+    await new Promise<void>((res, rej) => {
+      img.onload = () => res()
+      img.onerror = () => rej(new Error('Gagal memproses gambar'))
+    })
+    const k = Math.min(1, 900 / Math.max(img.width, img.height))
+    const c = document.createElement('canvas')
+    c.width = Math.max(200, Math.round(img.width * k))
+    c.height = Math.max(200, Math.round(img.height * k))
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+    const dataUrl = c.toDataURL('image/jpeg', 0.8)
+    const blob = await new Promise<Blob>((res, rej) =>
+      c.toBlob((b) => (b ? res(b) : rej(new Error('Gagal mengonversi gambar'))), 'image/jpeg', 0.8),
+    )
+    return { dataUrl, blob }
+  } finally {
+    if (typeof source !== 'string') URL.revokeObjectURL(url)
+  }
 }
 
 export default function Create() {
-  const { user } = useAuth()
   const nav = useNavigate()
-  const [f, setF] = useState({ title: '', category: '', description: '', area: '' })
+  const { reports: publicReports } = useReportsFeed('public', true)
+
+  const [f, setF] = useState({
+    title: '',
+    category: '',
+    description: '',
+    area: '',
+    publicLocationLabel: '',
+  })
+  const [visibility, setVisibility] = useState<Visibility>('PUBLIC')
   const [photo, setPhoto] = useState<string>()
-  const [photoCheck, setPhotoCheck] = useState<PhotoCheckResult | null>(null)
+  const [photoBlob, setPhotoBlob] = useState<Blob | null>(null)
+  const [photoCheck, setPhotoCheck] = useState<PhotoAnalysisResult | null>(null)
+  const [analyzing, setAnalyzing] = useState(false)
   const [pos, setPos] = useState<[number, number] | null>(null)
+  const [manualLocationOnly, setManualLocationOnly] = useState(false)
   const [err, setErr] = useState('')
+  const [submitting, setSubmitting] = useState(false)
   const [review, setReview] = useState(false)
 
   const done = [
     f.title.trim().length >= 5,
     !!f.category,
     f.description.trim().length >= 10,
-    !!f.area,
-    !!photo,
-    !!pos,
+    !!f.area && f.publicLocationLabel.trim().length >= 3,
+    !!photoBlob,
+    !!pos || manualLocationOnly,
   ].filter(Boolean).length
 
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
 
   const duplicates = useMemo(
     () =>
-      findDuplicateCandidates({
-        category: f.category || undefined,
-        area: f.area || undefined,
-        lat: pos?.[0] ?? null,
-        lng: pos?.[1] ?? null,
-      }).slice(0, 2),
-    [f.category, f.area, pos],
+      findDuplicateCandidates(
+        {
+          category: f.category || undefined,
+          area: f.area || undefined,
+          lat: pos?.[0] ?? null,
+          lng: pos?.[1] ?? null,
+        },
+        publicReports,
+      ).slice(0, 2),
+    [f.category, f.area, pos, publicReports],
   )
+
+  const runAiAnalyze = async (blob: Blob, autoSelect: boolean) => {
+    setAnalyzing(true)
+    const result = await analyzePhotoApi(blob)
+    setPhotoCheck(result)
+    if (autoSelect && result.suggestedCategory) {
+      setF((prev) => (prev.category ? prev : { ...prev, category: result.suggestedCategory! }))
+    }
+    setAnalyzing(false)
+  }
 
   const onPhoto = async (file?: File) => {
     if (!file) return
@@ -76,68 +116,78 @@ export default function Create() {
       setErr('Foto harus berformat JPG, PNG, atau WebP.')
       return
     }
-    if (file.size > 8 * 1024 * 1024) {
-      setErr('Ukuran foto maksimal 8 MB.')
+    if (file.size > 5 * 1024 * 1024) {
+      setErr('Ukuran foto maksimal 5 MB.')
       return
     }
     setErr('')
-    const dataUrl = await shrink(file)
+    const { dataUrl, blob } = await shrinkToJpeg(file)
     setPhoto(dataUrl)
-    try {
-      const check = await inspectReportPhoto(dataUrl, file.name)
-      setPhotoCheck(check)
-    } catch {
-      setPhotoCheck(null)
-    }
+    setPhotoBlob(blob)
+    await runAiAnalyze(blob, true)
   }
 
   const useSamplePhoto = async (preset: 'pothole' | 'crack' | 'sidewalk') => {
     setErr('')
     const url = makeSimulatedPhotoDataUrl(preset)
-    setPhoto(url)
-    const hintName =
-      preset === 'pothole' ? 'lubang-jalan.jpg' : preset === 'crack' ? 'retak-aspal.jpg' : 'trotoar-rusak.jpg'
-    const check = await inspectReportPhoto(url, hintName)
-    setPhotoCheck(check)
-    if (!f.category && check.suggestedCategories[0]) {
-      setF((prev) => ({ ...prev, category: check.suggestedCategories[0].name }))
-    }
+    const { dataUrl, blob } = await shrinkToJpeg(url)
+    setPhoto(dataUrl)
+    setPhotoBlob(blob)
+    await runAiAnalyze(blob, true)
   }
 
   const gps = () =>
     navigator.geolocation?.getCurrentPosition(
-      (p) => setPos([p.coords.latitude, p.coords.longitude]),
-      () => setErr('Akses GPS ditolak browser. Klik peta atau gunakan tombol titik kecamatan.'),
+      (p) => {
+        setManualLocationOnly(false)
+        setPos([p.coords.latitude, p.coords.longitude])
+      },
+      () => setErr('Akses GPS ditolak browser. Klik peta, pilih titik kecamatan, atau aktifkan lokasi manual.'),
     )
 
   const applyAreaFallbackPoint = () => {
     const targetArea = f.area || 'Palu Timur'
     const coord = AREA_COORDS[targetArea] ?? AREA_COORDS['Palu Timur']
+    setManualLocationOnly(false)
     setPos(coord)
     if (!f.area) setF((prev) => ({ ...prev, area: targetArea }))
   }
 
   const toReview = (e: FormEvent) => {
     e.preventDefault()
-    if (!photo) return setErr('Unggah foto bukti atau pilih contoh foto simulasi terlebih dahulu.')
+    if (!photoBlob) return setErr('Unggah foto bukti atau pilih contoh foto simulasi terlebih dahulu.')
     if (f.title.trim().length < 5) return setErr('Judul laporan minimal 5 karakter.')
     if (!f.category) return setErr('Pilih kategori kerusakan fasilitas.')
     if (!f.area) return setErr('Pilih kecamatan lokasi laporan.')
+    if (f.publicLocationLabel.trim().length < 3) return setErr('Isi patokan lokasi publik minimal 3 karakter.')
     if (f.description.trim().length < 10) return setErr('Deskripsi minimal 10 karakter agar mudah diverifikasi.')
-    if (!pos) return setErr('Tandai titik lokasi pada peta atau gunakan patokan kecamatan.')
+    if (!pos && !manualLocationOnly) {
+      return setErr('Tandai titik di peta, pilih titik kecamatan, atau centang input lokasi manual.')
+    }
     setErr('')
     setReview(true)
   }
 
-  const send = () => {
-    const r = addReport({
-      ...f,
-      photo,
-      lat: pos![0],
-      lng: pos![1],
-      owner: user!.email,
-    })
-    nav(`/dashboard/reports/${r.id}`, { state: { created: true } })
+  const send = async () => {
+    setSubmitting(true)
+    setErr('')
+    try {
+      const created = await createReportApi({
+        title: f.title,
+        description: f.description,
+        categoryNameOrId: f.category,
+        region: f.area,
+        publicLocationLabel: f.publicLocationLabel,
+        latitude: manualLocationOnly ? null : pos?.[0] ?? null,
+        longitude: manualLocationOnly ? null : pos?.[1] ?? null,
+        visibility,
+        imageBlob: photoBlob,
+      })
+      nav(`/dashboard/reports/${created.id}`, { state: { created: true } })
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Gagal mengirim laporan ke server.')
+      setSubmitting(false)
+    }
   }
 
   if (review) {
@@ -160,20 +210,32 @@ export default function Create() {
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status="Menunggu Verifikasi" />
             <span className="text-xs font-semibold text-muted">{f.area}</span>
+            <span className="rounded-full bg-cloud px-2.5 py-0.5 text-[11px] font-semibold text-muted dark:bg-slate-800">
+              Visibilitas: {visibility}
+            </span>
           </div>
           <h2 className="font-display text-2xl font-extrabold text-navy">{f.title}</h2>
           <p className="text-sm font-semibold text-civic">{f.category}</p>
           <p className="text-sm leading-relaxed text-navy">{f.description}</p>
           <p className="rounded-xl bg-cloud px-3.5 py-2 text-xs font-semibold text-muted tabular-nums dark:bg-slate-800">
-            Koordinat tercatat: {pos![0].toFixed(5)}, {pos![1].toFixed(5)} (lokasi privat tidak dipublikasikan secara presisi)
+            Patokan publik: {f.publicLocationLabel} ·{' '}
+            {!manualLocationOnly && pos
+              ? `Koordinat: ${pos[0].toFixed(5)}, ${pos[1].toFixed(5)}`
+              : 'Tanpa koordinat peta (tampil di daftar saja)'}
           </p>
 
+          {err && (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-red-900">
+              {err}
+            </p>
+          )}
+
           <div className="flex flex-wrap gap-3 border-t border-line pt-4">
-            <button type="button" onClick={() => setReview(false)} className={btnGhost}>
+            <button type="button" onClick={() => setReview(false)} disabled={submitting} className={btnGhost}>
               Kembali &amp; Ubah
             </button>
-            <button type="button" onClick={send} className={btnPrimary}>
-              Kirim Laporan Sekarang
+            <button type="button" onClick={() => void send()} disabled={submitting} className={btnPrimary}>
+              {submitting ? 'Mengirim ke Server...' : 'Kirim Laporan Sekarang'}
             </button>
           </div>
         </div>
@@ -185,7 +247,7 @@ export default function Create() {
     <DashboardShell
       role="citizen"
       title="Buat Laporan Fasilitas Publik"
-      subtitle="Unggah foto bukti untuk menerima saran kategori awal, tandai titik lokasi, dan tinjau sebelum dikirim."
+      subtitle="Unggah foto bukti untuk menerima saran kategori awal dari AI, tandai lokasi, dan tinjau sebelum dikirim."
     >
       <div className="grid gap-8 xl:grid-cols-12">
         <form
@@ -193,21 +255,21 @@ export default function Create() {
           className="space-y-6 rounded-2xl border border-line bg-white p-5 shadow-soft sm:p-6 xl:col-span-7 dark:bg-slate-900"
           noValidate
         >
-          {/* 1. Foto Bukti + Pemeriksaan Kualitas & Saran Kategori Awal AI (PRD FR-02 & FR-03) */}
+          {/* 1. Foto Bukti + Pemeriksaan Kualitas & Saran Kategori Awal AI */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="photo" className="flex items-center gap-2 text-sm font-bold text-navy">
                 <Camera className="size-4 text-civic" aria-hidden="true" />
                 1. Foto Bukti Kerusakan
               </label>
-              <span className="text-xs font-medium text-muted">JPG, PNG, atau WebP (maks. 8 MB)</span>
+              <span className="text-xs font-medium text-muted">JPG, PNG, atau WebP (maks. 5 MB)</span>
             </div>
 
             <input
               id="photo"
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => onPhoto(e.target.files?.[0])}
+              onChange={(e) => void onPhoto(e.target.files?.[0])}
               className={`${inputCls} text-sm file:mr-4 file:rounded-lg file:border-0 file:bg-civic/10 file:px-3.5 file:py-1.5 file:text-xs file:font-bold file:text-civic`}
             />
 
@@ -215,28 +277,34 @@ export default function Create() {
               <span className="font-semibold text-muted">Uji cepat dengan foto simulasi berlabel:</span>
               <button
                 type="button"
-                onClick={() => useSamplePhoto('pothole')}
+                onClick={() => void useSamplePhoto('pothole')}
                 className="min-h-9 rounded-lg border border-line bg-cloud px-2.5 py-1 font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
               >
                 Simulasi Jalan Berlubang
               </button>
               <button
                 type="button"
-                onClick={() => useSamplePhoto('crack')}
+                onClick={() => void useSamplePhoto('crack')}
                 className="min-h-9 rounded-lg border border-line bg-cloud px-2.5 py-1 font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
               >
                 Simulasi Retakan Jalan
               </button>
               <button
                 type="button"
-                onClick={() => useSamplePhoto('sidewalk')}
+                onClick={() => void useSamplePhoto('sidewalk')}
                 className="min-h-9 rounded-lg border border-line bg-cloud px-2.5 py-1 font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
               >
                 Simulasi Trotoar Rusak
               </button>
             </div>
 
-            {photoCheck && (
+            {analyzing && (
+              <p role="status" className="text-xs font-semibold text-civic">
+                Menganalisis kualitas foto dan kategori awal melalui layanan AI...
+              </p>
+            )}
+
+            {photoCheck && !analyzing && (
               <div className="space-y-2.5 rounded-2xl border border-line bg-cloud/65 p-4 text-xs dark:bg-slate-800/70">
                 <div className="flex items-start gap-2">
                   {photoCheck.qualityStatus === 'good' ? (
@@ -246,45 +314,43 @@ export default function Create() {
                   )}
                   <div>
                     <p className="font-bold text-navy">
-                      Pemeriksaan Kualitas Foto Dasar (Kecerahan {photoCheck.brightness}/255)
+                      Pemeriksaan Kualitas Foto{' '}
+                      {photoCheck.brightness != null ? `(Kecerahan ${photoCheck.brightness}/255)` : ''}
                     </p>
                     <p className="mt-0.5 leading-relaxed text-muted">{photoCheck.qualityLabel}</p>
                   </div>
                 </div>
 
-                <div className="border-t border-line pt-2.5">
-                  <p className="flex items-center gap-1.5 font-bold text-navy">
-                    <Sparkles className="size-3.5 text-civic" aria-hidden="true" />
-                    Saran Kategori Awal (Asisten Visual MVP, PRD FR-03)
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-muted">
-                    Pilih salah satu rekomendasi di bawah atau tentukan kategori secara manual. Admin tetap memverifikasi setiap laporan.
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {photoCheck.suggestedCategories.map((sug) => {
-                      const active = f.category === sug.name
-                      return (
-                        <button
-                          key={sug.name}
-                          type="button"
-                          onClick={() => setF((prev) => ({ ...prev, category: sug.name }))}
-                          className={`min-h-9 rounded-xl border px-3 py-1 text-xs font-bold transition-colors ${
-                            active
-                              ? 'border-civic bg-civic text-white'
-                              : 'border-civic/30 bg-white text-civic hover:bg-haze dark:bg-slate-900'
-                          }`}
-                        >
-                          {sug.name}
-                        </button>
-                      )
-                    })}
+                {photoCheck.available && photoCheck.suggestedCategory && (
+                  <div className="border-t border-line pt-2.5">
+                    <p className="flex items-center gap-1.5 font-bold text-navy">
+                      <Sparkles className="size-3.5 text-civic" aria-hidden="true" />
+                      Saran Kategori AI ({photoCheck.modelVersion})
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted">
+                      {photoCheck.disclaimer || 'Rekomendasi awal AI; kamu tetap bisa mengubah kategori dan admin tetap memverifikasi.'}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setF((prev) => ({ ...prev, category: photoCheck.suggestedCategory! }))}
+                        className={`min-h-9 rounded-xl border px-3 py-1 text-xs font-bold transition-colors ${
+                          f.category === photoCheck.suggestedCategory
+                            ? 'border-civic bg-civic text-white'
+                            : 'border-civic/30 bg-white text-civic hover:bg-haze dark:bg-slate-900'
+                        }`}
+                      >
+                        {photoCheck.suggestedCategory}
+                        {photoCheck.confidence != null ? ` (${Math.round(photoCheck.confidence * 100)}%)` : ''}
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             )}
 
             <p className="text-xs text-muted">
-              Privasi foto: metadata EXIF dan koordinat kamera otomatis dihapus di browser sebelum disimpan.
+              Privasi foto: metadata EXIF dibersihkan dan server menyimpan foto sebagai moderasi awal sebelum tampil publik.
             </p>
           </div>
 
@@ -297,7 +363,7 @@ export default function Create() {
               id="title"
               value={f.title}
               onChange={set('title')}
-              maxLength={80}
+              maxLength={150}
               className={`${inputCls} text-sm`}
               placeholder="Contoh: Lubang aspal di lajur kiri depan Pasar Masomba"
             />
@@ -333,7 +399,38 @@ export default function Create() {
             </div>
           </div>
 
-          {/* Peringatan kemungkinan laporan duplikat (PRD FR-03) */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="publoc" className="mb-1 block text-sm font-bold text-navy">
+                Patokan Lokasi Publik
+              </label>
+              <input
+                id="publoc"
+                value={f.publicLocationLabel}
+                onChange={set('publicLocationLabel')}
+                maxLength={200}
+                className={`${inputCls} text-sm`}
+                placeholder="Mis. Jl. Sam Ratulangi dekat simpang"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="vis" className="mb-1 block text-sm font-bold text-navy">
+                Privasi Lokasi Publik (FR-04)
+              </label>
+              <select
+                id="vis"
+                value={visibility}
+                onChange={(e) => setVisibility(e.target.value as Visibility)}
+                className={`${inputCls} text-sm`}
+              >
+                <option value="PUBLIC">Publik (Tampilkan di peta & daftar)</option>
+                <option value="GENERALIZED">Digeneralisasi (Koordinat dibulatkan)</option>
+                <option value="RESTRICTED">Dibatasi (Hanya pelapor & admin)</option>
+              </select>
+            </div>
+          </div>
+
           {duplicates.length > 0 && (
             <div className="rounded-2xl border border-amber-300/80 bg-amber-50/85 p-4 text-xs text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-200">
               <p className="font-bold">Kemungkinan laporan serupa sudah tercatat di sekitar area ini:</p>
@@ -343,36 +440,32 @@ export default function Create() {
                     <span>
                       <strong className="font-extrabold text-civic">{dup.code}</strong> · {dup.title} ({dup.status})
                     </span>
-                    <Link to={`/dashboard/reports/${dup.id}`} className="font-bold text-civic hover:underline">
+                    <Link to={`/reports/${dup.id}`} className="font-bold text-civic hover:underline">
                       Periksa
                     </Link>
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-[11px]">
-                Jika masalahmu berada pada titik yang berbeda, kamu tetap dapat melanjutkan pengiriman laporan.
-              </p>
             </div>
           )}
 
-          {/* 5. Deskripsi */}
           <div>
             <label htmlFor="desc" className="mb-1 block text-sm font-bold text-navy">
-              5. Deskripsi Kondisi &amp; Patokan Lokasi
+              5. Deskripsi Kondisi
             </label>
             <textarea
               id="desc"
               rows={4}
-              maxLength={500}
+              maxLength={2000}
               value={f.description}
               onChange={set('description')}
-              placeholder="Jelaskan ukuran kerusakan, sejak kapan ditemukan, dan patokan umum tanpa mencantumkan alamat rumah pribadi."
+              placeholder="Jelaskan ukuran kerusakan, sejak kapan ditemukan, tanpa mencantumkan alamat rumah pribadi."
               className={`${inputCls} text-sm`}
             />
-            <p className="mt-1 text-right text-xs font-medium text-muted tabular-nums">{f.description.length}/500 karakter</p>
+            <p className="mt-1 text-right text-xs font-medium text-muted tabular-nums">{f.description.length}/2000 karakter</p>
           </div>
 
-          {/* 6. Lokasi pada Peta + Alternatif Patokan Kecamatan (PRD 12.5) */}
+          {/* 6. Lokasi pada Peta + Alternatif Tanpa Koordinat */}
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-bold text-navy">6. Titik Lokasi pada Peta</span>
@@ -395,11 +488,29 @@ export default function Create() {
               </div>
             </div>
 
-            <LocationPicker value={pos} onChange={setPos} className="z-0 h-72" />
-            <p className="mt-2 text-xs text-muted tabular-nums">
-              {pos
-                ? `Titik dipilih (${pos[0].toFixed(5)}, ${pos[1].toFixed(5)}). Klik peta untuk menggeser titik.`
-                : 'Klik langsung pada peta untuk menandai titik kerusakan, atau gunakan tombol Titik Pusat Kecamatan bila jaringan lambat.'}
+            <LocationPicker
+              value={manualLocationOnly ? null : pos}
+              onChange={(p) => {
+                setManualLocationOnly(false)
+                setPos(p)
+              }}
+              className="z-0 h-72"
+            />
+            <label className="mt-3 inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-navy">
+              <input
+                type="checkbox"
+                checked={manualLocationOnly}
+                onChange={(e) => setManualLocationOnly(e.target.checked)}
+                className="size-4 rounded border-line accent-civic"
+              />
+              <span>Peta tidak termuat / kirim dengan patokan wilayah manual saja (NFR 12.5)</span>
+            </label>
+            <p className="mt-1 text-xs text-muted tabular-nums">
+              {manualLocationOnly
+                ? 'Mode lokasi manual aktif: laporan tetap dikirim ke daftar tanpa pin peta.'
+                : pos
+                  ? `Titik dipilih (${pos[0].toFixed(5)}, ${pos[1].toFixed(5)}). Klik peta untuk menggeser titik.`
+                  : 'Klik langsung pada peta untuk menandai titik kerusakan.'}
             </p>
           </div>
 
@@ -414,7 +525,6 @@ export default function Create() {
           </motion.button>
         </form>
 
-        {/* Pratinjau Kartu 3D Interaktif */}
         <aside className="xl:col-span-5">
           <div className="xl:sticky xl:top-8">
             <div className="rounded-2xl border border-line bg-white p-5 shadow-soft dark:bg-slate-900">
@@ -451,10 +561,6 @@ export default function Create() {
                   </p>
                 </div>
               </Tilt>
-
-              <p className="mt-3 text-center text-xs text-muted">
-                Kartu pratinjau langsung laporanmu sebelum dikirim ke antrean verifikasi admin.
-              </p>
             </div>
           </div>
         </aside>

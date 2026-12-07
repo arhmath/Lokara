@@ -14,7 +14,10 @@ export function ReportPin3D({
   active: boolean
   onSelect: (r: Report) => void
 }) {
-  const [x, z] = useMemo(() => toWorld(report.lat, report.lng), [report.lat, report.lng])
+  const [x, z] = useMemo(
+    () => toWorld(report.lat ?? -0.8917, report.lng ?? 119.8707),
+    [report.lat, report.lng],
+  )
   const headRef = useRef<THREE.Mesh>(null)
   const ringRef = useRef<THREE.Mesh>(null)
   const color = statusHex[report.status]

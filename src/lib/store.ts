@@ -1,4 +1,8 @@
-import { categories, type Priority, type Status } from '../data'
+import { useCallback, useEffect, useState } from 'react'
+import { categories as staticCategories, type Priority, type Status } from '../data'
+import { apiFetch, getToken } from './api'
+
+export type Visibility = 'PUBLIC' | 'GENERALIZED' | 'RESTRICTED'
 
 export type ReportHistoryEntry = {
   status: Status
@@ -9,181 +13,313 @@ export type ReportHistoryEntry = {
   at: string
 }
 
+export type ReportImageItem = {
+  id: string
+  storageKey: string
+  url: string
+  imageType: 'INITIAL' | 'PROGRESS' | 'COMPLETION'
+  moderationStatus: 'PENDING' | 'APPROVED' | 'REJECTED'
+  createdAt: string
+}
+
+export type FollowUpItem = {
+  id: string
+  responsibleParty: string
+  coordinationStatus: string
+  description: string
+  evidenceReference?: string | null
+  confirmationSource?: string | null
+  isPublic: boolean
+  createdAt: string
+}
+
+export type AIAnalysisInfo = {
+  suggestedCategory?: string | null
+  confidence?: number | null
+  imageQualityResult?: {
+    status?: string
+    issues?: string[]
+    metrics?: Record<string, number>
+  }
+  duplicateCandidates?: {
+    report_id: string
+    report_code: string
+    title: string
+    score: number
+    distance_meters: number | null
+    reasons: string[]
+  }[]
+  modelVersion: string
+  status: string
+  createdAt?: string
+}
+
 export type Report = {
   id: string
   code: string
   title: string
   category: string
+  categoryId?: string
   description: string
   status: Status
   priority?: Priority
-  lat: number
-  lng: number
+  lat: number | null
+  lng: number | null
+  locationGeneralized?: boolean
   area: string
-  visibility?: 'PUBLIC' | 'RESTRICTED'
+  publicLocationLabel?: string
+  visibility: Visibility
   responsibleParty?: string
   confirmationSource?: string
   completionPhoto?: string
   duplicateOf?: string
   createdAt: string
+  updatedAt?: string
   photo?: string
-  owner: string
+  owner?: string
   demo?: boolean
+  images?: ReportImageItem[]
+  followUps?: FollowUpItem[]
+  aiAnalysis?: AIAnalysisInfo | null
   history: ReportHistoryEntry[]
 }
 
 export type InAppNotification = {
   id: string
-  reportId: string
-  reportCode: string
-  reportTitle: string
-  status: Status
+  reportId: string | null
+  reportCode?: string
+  reportTitle?: string
+  type: string
+  title: string
   message: string
   at: string
   read: boolean
-  demo?: boolean
 }
 
-const KEY = 'lokara.reports.v5'
-const READ_NOTIF_KEY = 'lokara.notifs.read.v1'
-const EVT = 'lokara:reports-updated'
+export type CategoryRecord = {
+  id: string
+  slug: string
+  name: string
+  description: string
+  isAiSupported: boolean
+  isActive: boolean
+}
 
-const day = (n: number) => new Date(Date.now() - Math.max(n, 0) * 864e5).toISOString()
-const chain: Status[] = ['Menunggu Verifikasi', 'Terverifikasi', 'Dalam Koordinasi', 'Dalam Penanganan', 'Selesai']
+export type StatsBlock = {
+  total_received: number
+  total_verified: number
+  total_completed: number
+  total_rejected_or_duplicate: number
+  by_status: Record<string, number>
+  by_category: { category: string; count: number }[]
+  by_region: { region: string; count: number }[]
+  trend: { date: string; count: number }[]
+}
 
-function emitUpdate() {
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(EVT))
+export type PublicStatisticsResponse = {
+  data_scope: string
+  real_reports: StatsBlock
+  demo_reports_summary: {
+    is_demo: boolean
+    label: string
+    total_demo_reports: number
   }
+  combined_with_demo?: StatsBlock
 }
 
-function mk(
-  n: number,
-  title: string,
-  category: string,
-  status: Status,
-  lat: number,
-  lng: number,
-  area: string,
-  days: number,
-  opts: {
-    priority?: Priority
-    description: string
-    owner?: string
-    responsibleParty?: string
-    confirmationSource?: string
-    duplicateOf?: string
-  },
-): Report {
-  const steps: Status[] = chain.includes(status)
-    ? chain.slice(0, chain.indexOf(status) + 1)
-    : ['Menunggu Verifikasi', status]
+export type PhotoAnalysisResult = {
+  available: boolean
+  suggestedCategory?: string | null
+  confidence?: number | null
+  isSupported?: boolean
+  modelVersion?: string
+  disclaimer?: string
+  qualityStatus: 'good' | 'warn' | 'unavailable'
+  qualityIssues: string[]
+  qualityLabel: string
+  brightness?: number
+  error?: string
+}
 
-  const history: ReportHistoryEntry[] = steps.map((s, k) => {
-    const prev = k > 0 ? steps[k - 1] : undefined
-    let note = 'Laporan diterima sistem (data simulasi).'
-    if (s === 'Terverifikasi') note = 'Foto bukti dan koordinat lokasi dinyatakan lengkap oleh admin.'
-    if (s === 'Dalam Koordinasi') note = `Admin meneruskan rincian titik ke ${opts.responsibleParty ?? 'unit terkait'}.`
-    if (s === 'Dalam Penanganan') note = `Konfirmasi diterima dari ${opts.responsibleParty ?? 'tim lapangan'}; pemeriksaan dimulai.`
-    if (s === 'Selesai') note = `Tindak lanjut selesai dan bukti lapangan telah diperiksa (${opts.confirmationSource ?? 'dokumentasi simulasi'}).`
-    if (s === 'Duplikat') note = `Merujuk pada laporan ${opts.duplicateOf ?? 'LOK-0042'} di koridor yang sama.`
-    if (s === 'Ditolak') note = ' Foto tidak menampilkan objek fasilitas publik yang dilaporkan.'
-    return {
-      status: s,
-      oldStatus: prev,
-      actor: k === 0 ? 'Sistem LOKARA' : 'Admin Kota Palu (Simulasi)',
-      responsibleParty: k >= 2 ? opts.responsibleParty : undefined,
-      note: note.trim(),
-      at: day(Math.max(0, days - k)),
-    }
-  })
+export const STATUS_FROM_API: Record<string, Status> = {
+  MENUNGGU_VERIFIKASI: 'Menunggu Verifikasi',
+  TERVERIFIKASI: 'Terverifikasi',
+  DALAM_KOORDINASI: 'Dalam Koordinasi',
+  DALAM_PENANGANAN: 'Dalam Penanganan',
+  SELESAI: 'Selesai',
+  DITOLAK: 'Ditolak',
+  DUPLIKAT: 'Duplikat',
+}
+
+export const STATUS_TO_API: Record<Status, string> = {
+  'Menunggu Verifikasi': 'MENUNGGU_VERIFIKASI',
+  Terverifikasi: 'TERVERIFIKASI',
+  'Dalam Koordinasi': 'DALAM_KOORDINASI',
+  'Dalam Penanganan': 'DALAM_PENANGANAN',
+  Selesai: 'SELESAI',
+  Ditolak: 'DITOLAK',
+  Duplikat: 'DUPLIKAT',
+}
+
+const PRIORITY_FROM_API: Record<string, Priority> = {
+  LOW: 'Rendah',
+  MEDIUM: 'Sedang',
+  HIGH: 'Tinggi',
+}
+
+export const PRIORITY_TO_API: Record<Priority, string> = {
+  Rendah: 'LOW',
+  Sedang: 'MEDIUM',
+  Tinggi: 'HIGH',
+}
+
+type BackendImage = {
+  id: string
+  storage_key: string
+  url: string
+  image_type: 'INITIAL' | 'PROGRESS' | 'COMPLETION'
+  moderation_status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  created_at: string
+}
+
+type BackendHistory = {
+  id: string
+  old_status: string | null
+  new_status: string
+  note: string
+  actor_role?: string
+  created_at: string
+}
+
+type BackendFollowUp = {
+  id: string
+  responsible_party: string
+  coordination_status: string
+  description: string
+  evidence_reference?: string | null
+  confirmation_source?: string | null
+  is_public: boolean
+  created_at: string
+}
+
+type BackendAI = {
+  suggested_category?: string | null
+  confidence?: number | null
+  image_quality_result?: { status?: string; issues?: string[]; metrics?: Record<string, number> }
+  duplicate_candidates?: AIAnalysisInfo['duplicateCandidates']
+  model_version: string
+  status: string
+  created_at?: string
+}
+
+type BackendReport = {
+  id: string
+  report_code: string
+  title: string
+  category_id: string
+  category_name: string
+  description?: string
+  status: string
+  priority?: string | null
+  latitude: number | null
+  longitude: number | null
+  location_generalized?: boolean
+  region: string
+  public_location_label?: string
+  visibility: Visibility
+  duplicate_of_report_id?: string | null
+  is_demo?: boolean
+  created_at: string
+  updated_at?: string
+  user_id?: string
+  reporter?: { id: string; name: string; email: string }
+  images?: BackendImage[]
+  status_history?: BackendHistory[]
+  follow_ups?: BackendFollowUp[]
+  ai_analysis?: BackendAI | null
+}
+
+function mapReport(raw: BackendReport): Report {
+  const images: ReportImageItem[] | undefined = raw.images?.map((img) => ({
+    id: img.id,
+    storageKey: img.storage_key,
+    url: img.url,
+    imageType: img.image_type,
+    moderationStatus: img.moderation_status,
+    createdAt: img.created_at,
+  }))
+  const followUps: FollowUpItem[] | undefined = raw.follow_ups?.map((f) => ({
+    id: f.id,
+    responsibleParty: f.responsible_party,
+    coordinationStatus: f.coordination_status,
+    description: f.description,
+    evidenceReference: f.evidence_reference,
+    confirmationSource: f.confirmation_source,
+    isPublic: f.is_public,
+    createdAt: f.created_at,
+  }))
+  const latestFu = followUps?.[followUps.length - 1]
+  const initialImg = images?.find((i) => i.imageType === 'INITIAL') ?? images?.[0]
+  const completionImg = [...(images ?? [])].reverse().find((i) => i.imageType === 'COMPLETION')
+  const history: ReportHistoryEntry[] = (raw.status_history ?? []).map((h) => ({
+    status: STATUS_FROM_API[h.new_status] ?? 'Menunggu Verifikasi',
+    oldStatus: h.old_status ? STATUS_FROM_API[h.old_status] : undefined,
+    actor: h.actor_role === 'ADMIN' ? 'Admin Kota Palu' : h.actor_role === 'CITIZEN' ? 'Pelapor' : 'Sistem LOKARA',
+    note: h.note,
+    at: h.created_at,
+  }))
 
   return {
-    id: `demo-${n}`,
-    code: `LOK-${String(n).padStart(4, '0')}`,
-    title,
-    category,
-    status,
-    priority: opts.priority,
-    lat,
-    lng,
-    area,
-    visibility: 'PUBLIC',
-    responsibleParty: opts.responsibleParty,
-    confirmationSource: opts.confirmationSource,
-    duplicateOf: opts.duplicateOf,
-    description: opts.description,
-    createdAt: day(days),
-    owner: opts.owner ?? 'mock-publik',
-    demo: true,
+    id: raw.id,
+    code: raw.report_code,
+    title: raw.title,
+    category: raw.category_name,
+    categoryId: raw.category_id,
+    description: raw.description ?? raw.public_location_label ?? '',
+    status: STATUS_FROM_API[raw.status] ?? 'Menunggu Verifikasi',
+    priority: raw.priority ? PRIORITY_FROM_API[raw.priority] : undefined,
+    lat: raw.latitude,
+    lng: raw.longitude,
+    locationGeneralized: raw.location_generalized,
+    area: raw.region,
+    publicLocationLabel: raw.public_location_label,
+    visibility: raw.visibility ?? 'PUBLIC',
+    responsibleParty: latestFu?.responsibleParty,
+    confirmationSource: latestFu?.confirmationSource ?? undefined,
+    completionPhoto: completionImg?.url,
+    duplicateOf: raw.duplicate_of_report_id ?? undefined,
+    createdAt: raw.created_at,
+    updatedAt: raw.updated_at,
+    photo: initialImg?.url,
+    owner: raw.reporter?.email ?? raw.user_id,
+    demo: Boolean(raw.is_demo),
+    images,
+    followUps,
+    aiAnalysis: raw.ai_analysis
+      ? {
+          suggestedCategory: raw.ai_analysis.suggested_category,
+          confidence: raw.ai_analysis.confidence,
+          imageQualityResult: raw.ai_analysis.image_quality_result,
+          duplicateCandidates: raw.ai_analysis.duplicate_candidates,
+          modelVersion: raw.ai_analysis.model_version,
+          status: raw.ai_analysis.status,
+          createdAt: raw.ai_analysis.created_at,
+        }
+      : undefined,
     history,
   }
 }
 
-const seed: Report[] = [
-  mk(42, 'Jalan berlubang di Jl. Sam Ratulangi', 'Jalan berlubang', 'Dalam Koordinasi', -0.8965, 119.8765, 'Palu Timur', 6, {
-    owner: 'warga@lokara.id',
-    priority: 'Tinggi',
-    responsibleParty: 'Dinas PUPR Kota Palu (Bina Marga)',
-    description: 'Simulasi: lubang berdiameter sekitar 60 cm di lajur kiri dekat simpang lampu merah, rawan bagi pengendara roda dua.',
-  }),
-  mk(45, 'Lampu jalan mati sepanjang Jl. Moh. Hatta', 'Lampu penerangan jalan tidak berfungsi', 'Menunggu Verifikasi', -0.8925, 119.878, 'Palu Timur', 1, {
-    owner: 'warga@lokara.id',
-    description: 'Simulasi: empat titik lampu penerangan jalan padam sejak dua malam terakhir di dekat area taman.',
-  }),
-  mk(31, 'Trotoar retak area Taman Vatulemo', 'Trotoar atau jalur pedestrian rusak', 'Selesai', -0.8992, 119.8835, 'Mantikulore', 18, {
-    owner: 'warga@lokara.id',
-    priority: 'Sedang',
-    responsibleParty: 'Dinas PUPR & Dinas Penataan Ruang',
-    confirmationSource: 'Berita acara & foto lapangan simulasi',
-    description: 'Simulasi: ubin jalur pejalan kaki dan guiding block terangkat akibat akar pohon sehingga menyulitkan pejalan kaki.',
-  }),
-  mk(28, 'Drainase tersumbat Jl. Diponegoro', 'Drainase tersumbat atau rusak', 'Dalam Penanganan', -0.8895, 119.858, 'Palu Barat', 9, {
-    priority: 'Tinggi',
-    responsibleParty: 'Dinas PUPR Kota Palu (Sumber Daya Air)',
-    confirmationSource: 'Jadwal pengerukan sedimen diterima admin',
-    description: 'Simulasi: saluran drainase tertutup sedimen pasir sehingga air menggenang ke badan jalan saat hujan.',
-  }),
-  mk(37, 'Retakan aspal Jl. Soekarno-Hatta', 'Retakan atau kerusakan permukaan jalan', 'Terverifikasi', -0.881, 119.892, 'Mantikulore', 4, {
-    priority: 'Sedang',
-    description: 'Simulasi: permukaan aspal retak memanjang sekitar empat meter di dekat jalur masuk kampus.',
-  }),
-  mk(19, 'Rambu lalu lintas miring dekat Jembatan Lalove', 'Rambu atau fasilitas lalu lintas rusak', 'Terverifikasi', -0.9125, 119.8715, 'Palu Selatan', 5, {
-    priority: 'Sedang',
-    responsibleParty: 'Dinas Perhubungan Kota Palu (Unit PJU & Rambu)',
-    description: 'Simulasi: tiang rambu penunjuk arah miring ke arah bahu jalan dan tertutup dahan.',
-  }),
-  mk(23, 'Tumpukan sampah di tepi Jl. Trans Sulawesi', 'Penumpukan sampah di area publik', 'Menunggu Verifikasi', -0.785, 119.865, 'Palu Utara', 2, {
-    description: 'Simulasi: tumpukan kantong sampah rumah tangga di ruang terbuka dekat halte pemberhentian.',
-  }),
-  mk(15, 'Bangku taman patah di koridor Pantai Talise', 'Kerusakan fasilitas umum lainnya', 'Menunggu Verifikasi', -0.876, 119.8725, 'Palu Timur', 0, {
-    description: 'Simulasi: dudukan kayu pada dua bangku ruang publik lepas dan menyisakan rangka besi tajam.',
-  }),
-  mk(12, 'Laporan ganda lubang Jl. Sis Al Jufri', 'Jalan berlubang', 'Duplikat', -0.895, 119.862, 'Palu Barat', 12, {
-    priority: 'Rendah',
-    duplicateOf: 'LOK-0042',
-    description: 'Simulasi: titik kerusakan merujuk pada laporan jalan berlubang yang telah masuk sebelumnya.',
-  }),
-]
+const EVT = 'lokara:reports-updated'
 
-export function loadReports(): Report[] {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw) as Report[]
-    localStorage.setItem(KEY, JSON.stringify(seed))
-  } catch {
-    /* penyimpanan tidak tersedia */
-  }
-  return seed
-}
+type FeedScope = 'public' | 'my' | 'admin'
+const caches: Record<FeedScope, Report[]> = { public: [], my: [], admin: [] }
+let notifCache: { unreadCount: number; items: InAppNotification[] } = { unreadCount: 0, items: [] }
 
-function saveReports(next: Report[]) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next))
-  } catch {
-    /* penyimpanan penuh */
+export function emitReportsUpdate() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(EVT))
   }
-  emitUpdate()
 }
 
 export function subscribeReports(cb: () => void): () => void {
@@ -192,91 +328,271 @@ export function subscribeReports(cb: () => void): () => void {
   return () => window.removeEventListener(EVT, cb)
 }
 
-export function addReport(
-  r: Omit<Report, 'id' | 'code' | 'status' | 'createdAt' | 'history' | 'demo'>,
-): Report {
-  const all = loadReports()
-  const n = all.length + 100
-  const now = new Date().toISOString()
-  const rep: Report = {
-    ...r,
-    visibility: r.visibility ?? 'PUBLIC',
-    id: `r-${Date.now()}`,
-    code: `LOK-${String(n).padStart(4, '0')}`,
-    status: 'Menunggu Verifikasi',
-    createdAt: now,
-    history: [
-      {
-        status: 'Menunggu Verifikasi',
-        actor: 'Pelapor Warga',
-        note: 'Laporan dikirim warga dan menunggu verifikasi awal admin.',
-        at: now,
-      },
-    ],
+export function loadReports(scope: FeedScope = 'public'): Report[] {
+  return caches[scope]
+}
+
+export async function refreshReports(scope: FeedScope = 'public'): Promise<Report[]> {
+  if (scope !== 'public' && !getToken()) {
+    caches[scope] = []
+    emitReportsUpdate()
+    return []
   }
-  saveReports([rep, ...all])
-  return rep
+  const endpoint =
+    scope === 'admin'
+      ? '/api/admin/reports?limit=100'
+      : scope === 'my'
+        ? '/api/my/reports?limit=100'
+        : '/api/reports?limit=100'
+  const res = await apiFetch<{ items: BackendReport[] }>(endpoint)
+  caches[scope] = res.items.map(mapReport)
+  emitReportsUpdate()
+  return caches[scope]
+}
+
+export function useReportsFeed(scope: FeedScope, enabled = true) {
+  const [reports, setReports] = useState<Report[]>(() => caches[scope])
+  const [loading, setLoading] = useState<boolean>(enabled && caches[scope].length === 0)
+  const [error, setError] = useState<string>('')
+
+  const reload = useCallback(async () => {
+    if (!enabled) {
+      setReports([])
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setError('')
+    try {
+      const next = await refreshReports(scope)
+      setReports(next)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat laporan.')
+    } finally {
+      setLoading(false)
+    }
+  }, [scope, enabled])
+
+  useEffect(() => {
+    void reload()
+    return subscribeReports(() => setReports(caches[scope]))
+  }, [reload, scope])
+
+  return { reports, setReports, loading, error, reload }
+}
+
+export async function fetchReportDetailApi(
+  idOrCode: string,
+  scope: FeedScope,
+): Promise<Report> {
+  const endpoint =
+    scope === 'admin'
+      ? `/api/admin/reports/${encodeURIComponent(idOrCode)}`
+      : scope === 'my'
+        ? `/api/my/reports/${encodeURIComponent(idOrCode)}`
+        : `/api/reports/${encodeURIComponent(idOrCode)}`
+  const raw = await apiFetch<BackendReport>(endpoint)
+  return mapReport(raw)
+}
+
+export async function createReportApi(input: {
+  title: string
+  description: string
+  categoryNameOrId: string
+  region: string
+  publicLocationLabel: string
+  latitude?: number | null
+  longitude?: number | null
+  visibility: Visibility
+  imageBlob?: Blob | null
+}): Promise<Report> {
+  const catSlug =
+    staticCategories.find((c) => c.name === input.categoryNameOrId || c.id === input.categoryNameOrId)?.slug ??
+    input.categoryNameOrId
+  const form = new FormData()
+  form.append('title', input.title.trim())
+  form.append('description', input.description.trim())
+  form.append('category_id', catSlug)
+  form.append('region', input.region)
+  form.append('public_location_label', input.publicLocationLabel.trim())
+  form.append('visibility', input.visibility)
+  if (input.latitude != null && input.longitude != null) {
+    form.append('latitude', String(input.latitude))
+    form.append('longitude', String(input.longitude))
+  }
+  if (input.imageBlob) {
+    form.append('image', input.imageBlob, 'evidence.jpg')
+  }
+  const raw = await apiFetch<BackendReport>('/api/reports', { method: 'POST', body: form })
+  const mapped = mapReport(raw)
+  await Promise.allSettled([refreshReports('my'), refreshReports('public'), refreshNotifications()])
+  return mapped
+}
+
+export async function deleteMyReportApi(idOrCode: string): Promise<void> {
+  await apiFetch(`/api/my/reports/${encodeURIComponent(idOrCode)}`, { method: 'DELETE' })
+  await Promise.allSettled([refreshReports('my'), refreshReports('public')])
+}
+
+const QUALITY_ISSUE_TEXT: Record<string, string> = {
+  LOW_RESOLUTION: 'Resolusi foto terlalu rendah (<200px).',
+  TOO_DARK: 'Foto terlihat terlalu gelap.',
+  OVEREXPOSED: 'Foto terlalu terang / overexposed.',
+  BLURRY: 'Foto tampak buram.',
+  BLANK_OR_IRRELEVANT: 'Foto terlalu polos atau kurang kontras.',
+}
+
+export async function analyzePhotoApi(imageBlob: Blob): Promise<PhotoAnalysisResult> {
+  const form = new FormData()
+  form.append('image', imageBlob, 'preview.jpg')
+  try {
+    const res = await apiFetch<{
+      available: boolean
+      suggested_category?: string | null
+      confidence?: number | null
+      is_supported?: boolean
+      model_version?: string
+      disclaimer?: string
+      error?: string
+      image_quality_result?: {
+        status?: string
+        issues?: string[]
+        metrics?: Record<string, number>
+      }
+    }>('/api/ai/analyze', { method: 'POST', body: form })
+
+    if (!res.available) {
+      return {
+        available: false,
+        qualityStatus: 'unavailable',
+        qualityIssues: [],
+        qualityLabel: 'Layanan AI sedang tidak tersedia. Kamu tetap dapat memilih kategori secara manual.',
+        error: res.error,
+      }
+    }
+
+    const issues = res.image_quality_result?.issues ?? []
+    const brightness = res.image_quality_result?.metrics?.brightness
+    const qualityLabel = issues.length
+      ? issues.map((code) => QUALITY_ISSUE_TEXT[code] ?? code).join(' ')
+      : 'Pencahayaan dan ketajaman dasar memadai untuk ditinjau admin.'
+
+    return {
+      available: true,
+      suggestedCategory: res.suggested_category ?? null,
+      confidence: res.confidence ?? null,
+      isSupported: res.is_supported,
+      modelVersion: res.model_version,
+      disclaimer: res.disclaimer,
+      qualityStatus: issues.length ? 'warn' : 'good',
+      qualityIssues: issues,
+      qualityLabel,
+      brightness: brightness !== undefined ? Math.round(brightness) : undefined,
+    }
+  } catch {
+    return {
+      available: false,
+      qualityStatus: 'unavailable',
+      qualityIssues: [],
+      qualityLabel: 'Pemeriksaan AI tidak dapat dijangkau saat ini. Pilih kategori secara manual.',
+    }
+  }
 }
 
 export type AdminFollowUpInput = {
-  id: string
+  report: Report
   status: Status
-  priority?: Priority
-  category?: string
-  responsibleParty?: string
-  confirmationSource?: string
-  completionPhoto?: string
-  visibility?: 'PUBLIC' | 'RESTRICTED'
+  priority?: Priority | ''
+  categoryName: string
+  responsibleParty: string
+  confirmationSource: string
+  visibility: Visibility
   duplicateOf?: string
   note: string
-  actorName?: string
+  evidenceBlob?: Blob | null
 }
 
-export function applyAdminFollowUp(input: AdminFollowUpInput): Report[] {
-  const all = loadReports()
-  const now = new Date().toISOString()
-  const next = all.map((r) => {
-    if (r.id !== input.id) return r
-    const cleanNote =
-      input.note.trim() ||
-      (input.status !== r.status
-        ? `Status diperbarui dari ${r.status} ke ${input.status}.`
-        : 'Data tindak lanjut laporan diperbarui oleh admin.')
-    const entry: ReportHistoryEntry = {
-      status: input.status,
-      oldStatus: r.status,
-      actor: input.actorName ?? 'Admin Kota Palu',
-      responsibleParty: input.responsibleParty?.trim() || r.responsibleParty,
-      note: cleanNote,
-      at: now,
-    }
-    return {
-      ...r,
-      status: input.status,
-      priority: input.priority ?? r.priority,
-      category: input.category ?? r.category,
-      responsibleParty: input.responsibleParty !== undefined ? input.responsibleParty.trim() || undefined : r.responsibleParty,
-      confirmationSource:
-        input.confirmationSource !== undefined ? input.confirmationSource.trim() || undefined : r.confirmationSource,
-      completionPhoto: input.completionPhoto ?? r.completionPhoto,
-      visibility: input.visibility ?? r.visibility,
-      duplicateOf: input.status === 'Duplikat' ? input.duplicateOf?.trim() || r.duplicateOf : undefined,
-      history: [...r.history, entry],
-    }
+export async function submitAdminDecisionApi(input: AdminFollowUpInput): Promise<Report> {
+  const reportId = input.report.id
+  const catSlug =
+    staticCategories.find((c) => c.name === input.categoryName || c.id === input.categoryName)?.slug ??
+    input.categoryName
+
+  const metaPatch: Record<string, unknown> = {}
+  if (input.categoryName && input.categoryName !== input.report.category) metaPatch.category_id = catSlug
+  if (input.priority) metaPatch.priority = PRIORITY_TO_API[input.priority]
+  if (input.visibility !== input.report.visibility) metaPatch.visibility = input.visibility
+  if (Object.keys(metaPatch).length > 0) {
+    await apiFetch(`/api/admin/reports/${encodeURIComponent(reportId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(metaPatch),
+    })
+  }
+
+  if (input.evidenceBlob) {
+    const form = new FormData()
+    form.append('image_type', input.status === 'Selesai' ? 'COMPLETION' : 'PROGRESS')
+    form.append('moderation_status', 'APPROVED')
+    form.append('image', input.evidenceBlob, 'admin-evidence.jpg')
+    await apiFetch(`/api/admin/reports/${encodeURIComponent(reportId)}/images`, {
+      method: 'POST',
+      body: form,
+    })
+  }
+
+  if (input.responsibleParty.trim() || input.confirmationSource.trim()) {
+    await apiFetch(`/api/admin/reports/${encodeURIComponent(reportId)}/follow-ups`, {
+      method: 'POST',
+      body: JSON.stringify({
+        responsible_party: input.responsibleParty.trim() || 'Admin Kota Palu',
+        coordination_status: STATUS_TO_API[input.status],
+        description: input.note.trim() || `Koordinasi diperbarui pada tahap ${input.status}.`,
+        confirmation_source: input.confirmationSource.trim() || undefined,
+        is_public: true,
+      }),
+    })
+  }
+
+  let duplicateTargetId = input.duplicateOf?.trim() || undefined
+  if (input.status === 'Duplikat' && duplicateTargetId) {
+    const match = caches.admin.find(
+      (r) => r.id === duplicateTargetId || r.code.toLowerCase() === duplicateTargetId!.toLowerCase(),
+    )
+    if (match) duplicateTargetId = match.id
+  }
+
+  let latestRaw: BackendReport
+  if (input.status !== input.report.status || input.note.trim()) {
+    latestRaw = await apiFetch<BackendReport>(`/api/admin/reports/${encodeURIComponent(reportId)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        status: STATUS_TO_API[input.status],
+        note: input.note.trim() || `Status diperbarui menjadi ${input.status}.`,
+        duplicate_of_report_id: duplicateTargetId,
+      }),
+    })
+  } else {
+    latestRaw = await apiFetch<BackendReport>(`/api/admin/reports/${encodeURIComponent(reportId)}`)
+  }
+
+  await refreshReports('admin')
+  return mapReport(latestRaw)
+}
+
+export async function moderateImageApi(
+  imageId: string,
+  moderationStatus: 'APPROVED' | 'REJECTED' | 'PENDING',
+): Promise<void> {
+  await apiFetch(`/api/admin/images/${encodeURIComponent(imageId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ moderation_status: moderationStatus }),
   })
-  saveReports(next)
-  return next
+  await refreshReports('admin')
 }
 
-export function resetDemoReports(): Report[] {
-  saveReports(seed)
-  return seed
-}
-
-/** Deteksi kandidat laporan duplikat berdasarkan kecamatan, kategori, atau kedekatan koordinat (~450m) sesuai FR-03 & FR-08. */
 export function findDuplicateCandidates(
   params: { id?: string; category?: string; area?: string; lat?: number | null; lng?: number | null },
-  reports: Report[] = loadReports(),
+  reports: Report[] = caches.public,
 ): Report[] {
   return reports.filter((r) => {
     if (params.id && r.id === params.id) return false
@@ -284,7 +600,7 @@ export function findDuplicateCandidates(
     const sameCat = params.category && r.category === params.category
     const sameArea = params.area && r.area === params.area
     let nearCoord = false
-    if (params.lat != null && params.lng != null) {
+    if (params.lat != null && params.lng != null && r.lat != null && r.lng != null) {
       const dLat = (r.lat - params.lat) * 111_000
       const dLng = (r.lng - params.lng) * 111_000
       nearCoord = Math.hypot(dLat, dLng) < 480
@@ -293,137 +609,148 @@ export function findDuplicateCandidates(
   })
 }
 
-export type PhotoCheckResult = {
-  brightness: number
-  contrast: number
-  qualityStatus: 'good' | 'dark' | 'low-contrast'
-  qualityLabel: string
-  suggestedCategories: { name: string; reason: string }[]
-}
-
-/** Pemeriksaan kualitas dasar foto (gelap/kontras rendah) + saran kategori awal untuk 3 kelas didukung AI (FR-03). */
-export async function inspectReportPhoto(dataUrl: string, fileName = ''): Promise<PhotoCheckResult> {
-  const img = new Image()
-  img.src = dataUrl
-  await new Promise<void>((res, rej) => {
-    img.onload = () => res()
-    img.onerror = () => rej(new Error('Gagal membaca gambar'))
-  })
-
-  const c = document.createElement('canvas')
-  const w = 64
-  const h = 64
-  c.width = w
-  c.height = h
-  const ctx = c.getContext('2d')!
-  ctx.drawImage(img, 0, 0, w, h)
-  const { data } = ctx.getImageData(0, 0, w, h)
-
-  let sum = 0
-  let sumSq = 0
-  const count = w * h
-  for (let i = 0; i < data.length; i += 4) {
-    const lum = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]
-    sum += lum
-    sumSq += lum * lum
+export async function refreshNotifications(): Promise<{ unreadCount: number; items: InAppNotification[] }> {
+  if (!getToken()) {
+    notifCache = { unreadCount: 0, items: [] }
+    emitReportsUpdate()
+    return notifCache
   }
-  const brightness = Math.round(sum / count)
-  const variance = Math.max(0, sumSq / count - (sum / count) ** 2)
-  const contrast = Math.round(Math.sqrt(variance))
-
-  let qualityStatus: PhotoCheckResult['qualityStatus'] = 'good'
-  let qualityLabel = 'Pencahayaan dan ketajaman dasar memadai untuk ditinjau admin.'
-  if (brightness < 48) {
-    qualityStatus = 'dark'
-    qualityLabel = 'Foto terlihat cukup gelap. Pastikan kerusakan fasilitas tetap terlihat jelas atau ambil ulang dengan cahaya cukup.'
-  } else if (contrast < 24) {
-    qualityStatus = 'low-contrast'
-    qualityLabel = 'Kontras foto rendah atau cenderung buram. Periksa kembali apakah objek kerusakan tampak tegas.'
-  }
-
-  const lower = fileName.toLowerCase()
-  const aiSupported = categories.filter((cat) => cat.ai)
-  const ordered = [...aiSupported].sort((a, b) => {
-    const score = (name: string) => {
-      if (lower.includes('trotoar') || lower.includes('pedestrian')) return name.includes('Trotoar') ? 2 : 0
-      if (lower.includes('retak') || lower.includes('aspal')) return name.includes('Retakan') ? 2 : 0
-      if (lower.includes('lubang') || lower.includes('jalan')) return name.includes('berlubang') ? 2 : 0
-      return 0
-    }
-    return score(b.name) - score(a.name)
-  })
-
-  return {
-    brightness,
-    contrast,
-    qualityStatus,
-    qualityLabel,
-    suggestedCategories: ordered.map((cat, idx) => ({
-      name: cat.name,
-      reason:
-        idx === 0
-          ? 'Kelas prioritas asisten visual MVP (silakan sesuaikan bila objek berbeda)'
-          : 'Alternatif kelas permukaan jalan/pedestrian didukung asisten visual',
+  const res = await apiFetch<{
+    unread_count: number
+    items: {
+      id: string
+      report_id: string | null
+      type: string
+      title: string
+      message: string
+      is_read: boolean
+      created_at: string
+    }[]
+  }>('/api/notifications')
+  notifCache = {
+    unreadCount: res.unread_count,
+    items: res.items.map((n) => ({
+      id: n.id,
+      reportId: n.report_id,
+      type: n.type,
+      title: n.title,
+      message: n.message,
+      at: n.created_at,
+      read: n.is_read,
     })),
   }
+  emitReportsUpdate()
+  return notifCache
 }
 
-function loadReadSet(): Set<string> {
-  try {
-    const raw = localStorage.getItem(READ_NOTIF_KEY)
-    return new Set(raw ? (JSON.parse(raw) as string[]) : [])
-  } catch {
-    return new Set()
-  }
+export function useNotificationsFeed(enabled: boolean) {
+  const [state, setState] = useState(notifCache)
+
+  const reload = useCallback(async () => {
+    if (!enabled) {
+      setState({ unreadCount: 0, items: [] })
+      return
+    }
+    try {
+      const next = await refreshNotifications()
+      setState(next)
+    } catch {
+      /* keep prior state on transient error */
+    }
+  }, [enabled])
+
+  useEffect(() => {
+    void reload()
+    return subscribeReports(() => setState(notifCache))
+  }, [reload])
+
+  return { ...state, reload }
 }
 
-export function markNotificationRead(id: string) {
-  const s = loadReadSet()
-  s.add(id)
-  try {
-    localStorage.setItem(READ_NOTIF_KEY, JSON.stringify([...s]))
-  } catch {
-    /* abaikan */
-  }
-  emitUpdate()
+export function getCitizenNotifications(): InAppNotification[] {
+  return notifCache.items
 }
 
-export function markAllNotificationsRead(ids: string[]) {
-  const s = loadReadSet()
-  ids.forEach((id) => s.add(id))
-  try {
-    localStorage.setItem(READ_NOTIF_KEY, JSON.stringify([...s]))
-  } catch {
-    /* abaikan */
-  }
-  emitUpdate()
+export async function markNotificationRead(id: string): Promise<void> {
+  await apiFetch(`/api/notifications/${encodeURIComponent(id)}/read`, { method: 'POST' })
+  await refreshNotifications()
 }
 
-/** Notifikasi dalam aplikasi (FR-12) berdasarkan riwayat status nyata atau data simulasi berlabel. */
-export function getCitizenNotifications(userEmail?: string): InAppNotification[] {
-  const all = loadReports()
-  const mine = userEmail ? all.filter((r) => r.owner === userEmail) : []
-  const source = mine.length > 0 ? mine : all.slice(0, 5)
-  const readSet = loadReadSet()
+export async function markAllNotificationsRead(): Promise<void> {
+  await apiFetch('/api/notifications/read-all', { method: 'POST' })
+  await refreshNotifications()
+}
 
-  const items: InAppNotification[] = []
-  source.forEach((r) => {
-    const latest = r.history[r.history.length - 1]
-    if (!latest) return
-    const id = `${r.id}-${r.history.length}-${latest.status}`
-    items.push({
-      id,
-      reportId: r.id,
-      reportCode: r.code,
-      reportTitle: r.title,
-      status: latest.status,
-      message: latest.note,
-      at: latest.at,
-      read: readSet.has(id),
-      demo: r.demo,
-    })
+export async function fetchCategoriesApi(admin = false): Promise<CategoryRecord[]> {
+  const res = await apiFetch<{
+    items: {
+      id: string
+      slug: string
+      name: string
+      description: string
+      is_ai_supported: boolean
+      is_active: boolean
+    }[]
+  }>(admin ? '/api/admin/categories' : '/api/categories')
+  return res.items.map((c) => ({
+    id: c.id,
+    slug: c.slug,
+    name: c.name,
+    description: c.description,
+    isAiSupported: c.is_ai_supported,
+    isActive: c.is_active,
+  }))
+}
+
+export async function updateCategoryApi(
+  id: string,
+  patch: { is_ai_supported?: boolean; is_active?: boolean },
+): Promise<CategoryRecord> {
+  const c = await apiFetch<{
+    id: string
+    slug: string
+    name: string
+    description: string
+    is_ai_supported: boolean
+    is_active: boolean
+  }>(`/api/admin/categories/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
   })
-  return items.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+  return {
+    id: c.id,
+    slug: c.slug,
+    name: c.name,
+    description: c.description,
+    isAiSupported: c.is_ai_supported,
+    isActive: c.is_active,
+  }
+}
+
+export async function fetchSettingsApi(): Promise<Record<string, string>> {
+  return apiFetch<Record<string, string>>('/api/admin/settings')
+}
+
+export async function updateSettingsApi(patch: Record<string, string>): Promise<Record<string, string>> {
+  return apiFetch<Record<string, string>>('/api/admin/settings', {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  })
+}
+
+export async function runRetentionCleanupApi(retentionDays?: number): Promise<{
+  deleted_reports: number
+  deleted_files: number
+  purged_tokens: number
+}> {
+  return apiFetch('/api/admin/maintenance/retention', {
+    method: 'POST',
+    body: JSON.stringify(retentionDays ? { retention_days: retentionDays } : {}),
+  })
+}
+
+export async function fetchPublicStatisticsApi(includeDemo = true): Promise<PublicStatisticsResponse> {
+  return apiFetch<PublicStatisticsResponse>(`/api/statistics?include_demo=${includeDemo ? 'true' : 'false'}`)
 }
 
 export const fmt = (iso: string) =>

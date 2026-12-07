@@ -34,12 +34,21 @@ import {
   type Status,
 } from '../data'
 import { useTheme } from '../lib/theme'
-import { loadReports, resetDemoReports, subscribeReports, type Report } from '../lib/store'
+import {
+  fetchCategoriesApi,
+  fetchSettingsApi,
+  runRetentionCleanupApi,
+  updateCategoryApi,
+  updateSettingsApi,
+  useReportsFeed,
+  type CategoryRecord,
+  type Report,
+} from '../lib/store'
 
 /** Halaman /admin/reports: Meja manajemen & verifikasi laporan lengkap (FR-08, FR-09, FR-10). */
 export function AdminReportsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const [reports, setReports] = useState<Report[]>(() => loadReports())
+  const { reports, reload } = useReportsFeed('admin', true)
 
   const [q, setQ] = useState('')
   const [areaFilter, setAreaFilter] = useState('ALL')
@@ -48,8 +57,6 @@ export function AdminReportsPage() {
     () => (searchParams.get('status') as Status) || 'ALL',
   )
   const [priorityFilter, setPriorityFilter] = useState<'ALL' | 'UNSET' | Priority>('ALL')
-
-  useEffect(() => subscribeReports(() => setReports(loadReports())), [])
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -64,9 +71,7 @@ export function AdminReportsPage() {
     })
   }, [reports, q, areaFilter, catFilter, statusFilter, priorityFilter])
 
-  const [selectedId, setSelectedId] = useState<string | null>(
-    () => searchParams.get('select') ?? loadReports()[0]?.id ?? null,
-  )
+  const [selectedId, setSelectedId] = useState<string | null>(() => searchParams.get('select'))
 
   const selected = filtered.find((r) => r.id === selectedId) ?? filtered[0] ?? null
 
@@ -204,7 +209,7 @@ export function AdminReportsPage() {
         <AdminActionPanel
           selected={selected}
           allReports={reports}
-          onUpdated={(next) => setReports(next)}
+          onUpdated={() => void reload()}
         />
       </div>
     </DashboardShell>
@@ -213,9 +218,8 @@ export function AdminReportsPage() {
 
 /** Halaman /admin/statistics: Statistik & sebaran laporan (FR-07 & FR-11). */
 export function AdminStatisticsPage() {
-  const [reports, setReports] = useState<Report[]>(() => loadReports())
+  const { reports } = useReportsFeed('admin', true)
   const [selectedArea, setSelectedArea] = useState<string | null>(null)
-  useEffect(() => subscribeReports(() => setReports(loadReports())), [])
 
   const scoped = useMemo(
     () => (selectedArea ? reports.filter((r) => r.area === selectedArea) : reports),
@@ -423,8 +427,38 @@ export function AdminStatisticsPage() {
 
 /** Halaman /admin/categories: Pengelolaan 8 kategori & dukungan AI Computer Vision (PRD Bagian 7 & FR-03). */
 export function AdminCategoriesPage() {
-  const [reports, setReports] = useState<Report[]>(() => loadReports())
-  useEffect(() => subscribeReports(() => setReports(loadReports())), [])
+  const { reports } = useReportsFeed('admin', true)
+  const [catRows, setCatRows] = useState<CategoryRecord[]>([])
+
+  useEffect(() => {
+    fetchCategoriesApi(true)
+      .then(setCatRows)
+      .catch(() => setCatRows([]))
+  }, [])
+
+  const toggleAi = async (cat: CategoryRecord) => {
+    try {
+      const updated = await updateCategoryApi(cat.id, { is_ai_supported: !cat.isAiSupported })
+      setCatRows((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
+    } catch {
+      /* abaikan error sementara */
+    }
+  }
+
+  const displayList = catRows.length
+    ? catRows.map((c) => {
+        const meta = categories.find((m) => m.name === c.name)
+        return { ...c, unit: meta?.unit ?? 'Unit Koordinasi Kota Palu' }
+      })
+    : categories.map((c) => ({
+        id: c.id,
+        slug: c.slug,
+        name: c.name,
+        description: c.description,
+        isAiSupported: c.ai,
+        isActive: true,
+        unit: c.unit,
+      }))
 
   return (
     <DashboardShell
@@ -447,13 +481,13 @@ export function AdminCategoriesPage() {
             </p>
           </div>
           <span className="rounded-xl bg-haze px-3.5 py-2 text-xs font-extrabold text-civic tabular-nums dark:bg-blue-950/60 dark:text-blue-200">
-            3 Didukung Saran AI · 5 Manual
+            {displayList.filter((c) => c.isAiSupported).length} Didukung Saran AI · {displayList.filter((c) => !c.isAiSupported).length} Manual
           </span>
         </div>
       </div>
 
       <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {categories.map((cat) => {
+        {displayList.map((cat) => {
           const count = reports.filter((r) => r.category === cat.name).length
           return (
             <li
@@ -483,8 +517,20 @@ export function AdminCategoriesPage() {
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-1">
-                  {cat.ai ? (
-                    <span className="rounded-full border border-emerald-300/80 bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-200">
+                  {catRows.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => void toggleAi(cat)}
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                        cat.isAiSupported
+                          ? 'border-emerald-300/80 bg-emerald-100 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-200'
+                          : 'border-line bg-cloud text-muted dark:bg-slate-800'
+                      }`}
+                    >
+                      {cat.isAiSupported ? 'Saran Awal AI' : 'Kategori Manual'}
+                    </button>
+                  ) : cat.isAiSupported ? (
+                    <span className="rounded-full border border-emerald-300/80 bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-950">
                       Saran Awal AI
                     </span>
                   ) : (
@@ -508,15 +554,47 @@ export function AdminCategoriesPage() {
   )
 }
 
-/** Halaman /admin/settings: Pengaturan dasar konsol, simulasi UI States (R-27), dan reset data demo. */
+/** Halaman /admin/settings: Pengaturan server, retensi data (NFR 12.3), dan simulasi UI States. */
 export function AdminSettingsPage() {
   const { theme, toggle } = useTheme()
   const [previewState, setPreviewState] = useState<'normal' | 'empty' | 'loading' | 'error'>('normal')
-  const [resetDone, setResetDone] = useState('')
+  const [aiEnabled, setAiEnabled] = useState(true)
+  const [autoApprove, setAutoApprove] = useState(false)
+  const [retentionDays, setRetentionDays] = useState('365')
+  const [statusMsg, setStatusMsg] = useState('')
 
-  const doReset = () => {
-    resetDemoReports()
-    setResetDone('Seluruh data laporan simulasi Kota Palu berhasil dikembalikan ke kondisi awal.')
+  useEffect(() => {
+    fetchSettingsApi()
+      .then((s) => {
+        if (s.ai_enabled !== undefined) setAiEnabled(s.ai_enabled === 'true')
+        if (s.auto_approve_initial_images !== undefined) setAutoApprove(s.auto_approve_initial_images === 'true')
+        if (s.retention_days) setRetentionDays(s.retention_days)
+      })
+      .catch(() => {
+        /* abaikan bila belum tersedia */
+      })
+  }, [])
+
+  const saveSettings = async () => {
+    try {
+      await updateSettingsApi({
+        ai_enabled: String(aiEnabled),
+        auto_approve_initial_images: String(autoApprove),
+        retention_days: retentionDays,
+      })
+      setStatusMsg('Pengaturan konsol disimpan ke server.')
+    } catch (e) {
+      setStatusMsg(e instanceof Error ? e.message : 'Gagal menyimpan pengaturan.')
+    }
+  }
+
+  const runRetention = async () => {
+    try {
+      const res = await runRetentionCleanupApi(Number(retentionDays) || 365)
+      setStatusMsg(`Pembersihan retensi selesai: ${res.deleted_reports} laporan kedaluwarsa & ${res.deleted_files} file dihapus.`)
+    } catch (e) {
+      setStatusMsg(e instanceof Error ? e.message : 'Gagal menjalankan retensi.')
+    }
   }
 
   return (
@@ -541,23 +619,37 @@ export function AdminSettingsPage() {
               </button>
             </div>
 
-            <div className="pt-4">
-              <p className="text-sm font-bold text-navy">Pulihkan Data Simulasi Kota Palu</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted">
-                Mengembalikan sembilan contoh laporan awal beserta riwayat statusnya untuk keperluan presentasi atau pengujian ulang.
-              </p>
-              <button
-                type="button"
-                onClick={doReset}
-                className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-orange-300 bg-orange-50 px-4 py-2.5 text-xs font-bold text-orange-950 transition-colors hover:bg-coral hover:text-white dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-200"
-              >
-                <RefreshCcw className="size-4" aria-hidden="true" />
-                Reset Data Demo Sekarang
-              </button>
-              {resetDone && (
-                <p role="status" className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-progress-deep">
+            <div className="space-y-3 pt-4 text-xs">
+              <p className="text-sm font-bold text-navy">Pengaturan AI, Moderasi &amp; Retensi (Server)</p>
+              <label className="flex items-center gap-2 font-semibold text-navy">
+                <input type="checkbox" checked={aiEnabled} onChange={(e) => setAiEnabled(e.target.checked)} className="size-4 accent-civic" />
+                Aktifkan layanan rekomendasi AI saat laporan masuk
+              </label>
+              <label className="flex items-center gap-2 font-semibold text-navy">
+                <input type="checkbox" checked={autoApprove} onChange={(e) => setAutoApprove(e.target.checked)} className="size-4 accent-civic" />
+                Setujui otomatis foto awal warga (jika dimatikan, wajib moderasi admin)
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor="ret-days" className="font-semibold text-navy">Masa retensi (hari):</label>
+                <input id="ret-days" type="number" min={1} value={retentionDays} onChange={(e) => setRetentionDays(e.target.value)} className={`${inputCls} !w-28 !py-1.5 text-xs`} />
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button type="button" onClick={() => void saveSettings()} className="min-h-10 rounded-xl bg-civic px-4 py-2 font-bold text-white">
+                  Simpan Pengaturan Server
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void runRetention()}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-orange-300 bg-orange-50 px-4 py-2 font-bold text-orange-950 hover:bg-coral hover:text-white dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-200"
+                >
+                  <RefreshCcw className="size-4" aria-hidden="true" />
+                  Jalankan Pembersihan Retensi
+                </button>
+              </div>
+              {statusMsg && (
+                <p role="status" className="inline-flex items-center gap-1.5 font-bold text-progress-deep">
                   <CheckCircle2 className="size-4" aria-hidden="true" />
-                  {resetDone}
+                  {statusMsg}
                 </p>
               )}
             </div>

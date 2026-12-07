@@ -36,10 +36,18 @@ const AdminSettingsPage = lazy(() =>
 )
 const ReportsPage = lazy(() => import('./pages/Browse').then((m) => ({ default: m.ReportsPage })))
 const MapPage = lazy(() => import('./pages/Browse').then((m) => ({ default: m.MapPage })))
+const StatisticsPage = lazy(() => import('./pages/Statistics'))
 
 function Guard({ children, allowRole }: { children: ReactNode; allowRole?: Role }) {
-  const { user } = useAuth()
+  const { user, ready } = useAuth()
   const loc = useLocation()
+  if (!ready && !user) {
+    return (
+      <div role="status" className="grid min-h-[40vh] place-items-center p-10 text-sm font-semibold text-muted">
+        Memeriksa sesi akun...
+      </div>
+    )
+  }
   if (!user) return <Navigate to="/login" state={{ from: loc.pathname }} replace />
   if (allowRole && user.role !== allowRole) {
     return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/dashboard'} replace />
@@ -52,6 +60,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/map$/, 'Peta Laporan'],
   [/^\/reports$/, 'Laporan Publik'],
   [/^\/reports\//, 'Detail Laporan'],
+  [/^\/statistics$/, 'Statistik Publik'],
   [/^\/login$/, 'Masuk'],
   [/^\/register$/, 'Daftar Akun'],
   [/^\/dashboard$/, 'Ringkasan Warga'],
@@ -115,6 +124,7 @@ function Shell() {
           <Route path="/map" element={<MapPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/reports/:id" element={<Detail />} />
+          <Route path="/statistics" element={<StatisticsPage />} />
           <Route path="/login" element={<Auth mode="login" />} />
           <Route path="/register" element={<Auth mode="register" />} />
 

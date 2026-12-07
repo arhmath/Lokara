@@ -34,7 +34,7 @@ export default function PaluTwin3D({
 
   const selected = reports.find((r) => r.id === selectedId)
   const selectedPos = useMemo<[number, number] | null>(
-    () => (selected ? toWorld(selected.lat, selected.lng) : null),
+    () => (selected && selected.lat != null && selected.lng != null ? toWorld(selected.lat, selected.lng) : null),
     [selected],
   )
 

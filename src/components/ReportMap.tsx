@@ -32,7 +32,7 @@ function FlyToSelected({
   useEffect(() => {
     if (!map || !isLoaded) return
     const sel = reports.find((r) => r.id === selectedId)
-    if (sel) {
+    if (sel && sel.lat != null && sel.lng != null) {
       map.flyTo({ center: [sel.lng, sel.lat], zoom: Math.max(zoom, 14), pitch: 30, duration: 750 })
     } else {
       map.flyTo({ center: [center[1], center[0]], zoom, pitch: 24, duration: 650 })
@@ -83,12 +83,13 @@ export function ReportMap({
   onSelect?: (r: Report) => void
 }) {
   const { theme } = useTheme()
+  const geoReports = reports.filter((r): r is Report & { lat: number; lng: number } => r.lat != null && r.lng != null)
   return (
     <div className={`overflow-hidden rounded-2xl border border-line shadow-soft ${className}`}>
       <Map theme={theme} center={[center[1], center[0]]} zoom={zoom} pitch={24}>
         <MapControls position="top-right" showZoom showCompass />
-        <FlyToSelected reports={reports} selectedId={selectedId} center={center} zoom={zoom} />
-        {reports.map((r) => {
+        <FlyToSelected reports={geoReports} selectedId={selectedId} center={center} zoom={zoom} />
+        {geoReports.map((r) => {
           const active = r.id === selectedId
           return (
             <MapMarker

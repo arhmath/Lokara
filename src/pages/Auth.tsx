@@ -1,10 +1,10 @@
 import { Component, Suspense, lazy, useEffect, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { Shield, UserCheck } from 'lucide-react'
+import { ShieldCheck } from 'lucide-react'
 import { Wordmark, btnPrimary, inputCls } from '../components/ui'
 import type { Spot } from '../components/AuthDrive'
-import { MOCK_ACCOUNTS, useAuth, type Role } from '../lib/auth'
+import { useAuth, type Role } from '../lib/auth'
 
 const AuthDrive = lazy(() => import('../components/AuthDrive'))
 
@@ -44,6 +44,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
   const [email, setEmail] = useState('')
   const [pw, setPw] = useState('')
   const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
   const [show, setShow] = useState(false)
   const [spot, setSpot] = useState<Spot>('idle')
   const [gl] = useState(canWebGL)
@@ -58,20 +59,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
     if (n === 'name' || n === 'email' || n === 'password') setSpot(n)
   }
 
-  const loginWithMock = (mockEmail: string, mockPassword: string) => {
-    setEmail(mockEmail)
-    setPw(mockPassword)
-    const res = loginWithCredentials(mockEmail, mockPassword)
-    if (!res.ok) {
-      setErr(res.error)
-      return
-    }
-    setErr('')
-    setSpot('done')
-    nav(resolveTarget(res.user.role, from), { replace: true })
-  }
-
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const cleanEmail = email.trim()
     const cleanName = name.trim()
@@ -85,11 +73,13 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
         setErr('Format email belum benar. Contoh: warga@lokara.id')
         return
       }
-      if (pw.length < 6) {
-        setErr('Kata sandi minimal 6 karakter.')
+      if (pw.length < 8) {
+        setErr('Kata sandi minimal 8 karakter.')
         return
       }
-      const res = registerAccount({ name: cleanName, email: cleanEmail, password: pw })
+      setBusy(true)
+      const res = await registerAccount({ name: cleanName, email: cleanEmail, password: pw })
+      setBusy(false)
       if (!res.ok) {
         setErr(res.error)
         return
@@ -101,14 +91,16 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
     }
 
     if (!cleanEmail) {
-      setErr('Masukkan email akun mock terlebih dahulu.')
+      setErr('Masukkan email akun terlebih dahulu.')
       return
     }
     if (!pw) {
-      setErr('Masukkan kata sandi akun mock.')
+      setErr('Masukkan kata sandi akun.')
       return
     }
-    const res = loginWithCredentials(cleanEmail, pw)
+    setBusy(true)
+    const res = await loginWithCredentials(cleanEmail, pw)
+    setBusy(false)
     if (!res.ok) {
       setErr(res.error)
       return
@@ -118,56 +110,20 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
     nav(resolveTarget(res.user.role, from), { replace: true })
   }
 
-  const mockCitizen = MOCK_ACCOUNTS.find((a) => a.role === 'CITIZEN')!
-  const mockAdmin = MOCK_ACCOUNTS.find((a) => a.role === 'ADMIN')!
-
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
       <section className="relative z-10 order-2 flex flex-col bg-white px-6 py-8 dark:bg-slate-950 sm:px-12 lg:order-1">
         <Wordmark />
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
-          <p className="text-sm font-bold text-civic">{reg ? 'Registrasi Akun Mock' : 'Akses Ruang Kerja'}</p>
+          <p className="text-sm font-bold text-civic">{reg ? 'Registrasi Warga' : 'Akses Ruang Kerja'}</p>
           <h1 className="mt-1.5 font-display text-3xl font-extrabold tracking-tight text-navy">
             {reg ? 'Daftar Akun Warga' : 'Masuk ke LOKARA'}
           </h1>
           <p className="mt-1.5 text-sm text-muted">
             {reg
-              ? 'Akun baru otomatis terdaftar sebagai Warga Pelapor dan tersimpan di penyimpanan lokal.'
-              : 'Masuk menggunakan akun mock User (Warga) atau Admin di bawah ini.'}
+              ? 'Akun baru otomatis terdaftar sebagai Warga Pelapor dan diverifikasi oleh sistem backend.'
+              : 'Masuk dengan akun Warga atau Admin yang terdaftar di server LOKARA.'}
           </p>
-
-          {!reg && (
-            <div className="mt-6 rounded-2xl border border-line bg-cloud/70 p-4 dark:bg-slate-900/80">
-              <p className="text-xs font-extrabold text-navy">Akun Mock Tersedia (Klik untuk masuk)</p>
-              <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => loginWithMock(mockCitizen.email, mockCitizen.password)}
-                  className="flex flex-col items-start gap-1 rounded-xl border border-civic/30 bg-white p-3 text-left transition-colors hover:border-civic hover:bg-haze/70 dark:bg-slate-800"
-                >
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-civic">
-                    <UserCheck className="size-4 shrink-0" aria-hidden="true" />
-                    Mock User (Warga)
-                  </span>
-                  <span className="text-[11px] font-semibold text-navy">{mockCitizen.email}</span>
-                  <span className="text-[11px] text-muted">Sandi: {mockCitizen.password}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => loginWithMock(mockAdmin.email, mockAdmin.password)}
-                  className="flex flex-col items-start gap-1 rounded-xl border border-orange-300 bg-orange-50/90 p-3 text-left transition-colors hover:border-coral hover:bg-orange-100/80 dark:border-orange-800 dark:bg-orange-950/60"
-                >
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-coral">
-                    <Shield className="size-4 shrink-0" aria-hidden="true" />
-                    Mock Admin
-                  </span>
-                  <span className="text-[11px] font-semibold text-navy">{mockAdmin.email}</span>
-                  <span className="text-[11px] text-muted">Sandi: {mockAdmin.password}</span>
-                </button>
-              </div>
-            </div>
-          )}
 
           <form onSubmit={submit} onFocus={onFocus} className="mt-6 space-y-4" noValidate>
             {reg && (
@@ -203,7 +159,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
                   setEmail(e.target.value)
                   if (err) setErr('')
                 }}
-                placeholder="warga@lokara.id atau admin@lokara.id"
+                placeholder="nama@domain.id"
                 autoComplete="email"
                 className={`${inputCls} text-sm`}
               />
@@ -223,7 +179,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
                     setPw(e.target.value)
                     if (err) setErr('')
                   }}
-                  placeholder={reg ? 'Minimal 6 karakter' : 'Masukkan kata sandi akun mock'}
+                  placeholder={reg ? 'Minimal 8 karakter' : 'Masukkan kata sandi'}
                   autoComplete={reg ? 'new-password' : 'current-password'}
                   aria-describedby="pw-hint"
                   className={`${inputCls} pr-20 text-sm`}
@@ -238,10 +194,10 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
               </div>
               <p id="pw-hint" className="mt-1 text-xs text-muted">
                 {reg
-                  ? pw.length >= 6
+                  ? pw.length >= 8
                     ? 'Panjang kata sandi sudah memenuhi syarat.'
-                    : `Minimal 6 karakter (${pw.length}/6).`
-                  : 'Autentikasi mock memeriksa kecocokan email dan kata sandi secara lokal.'}
+                    : `Minimal 8 karakter (${pw.length}/8).`
+                  : 'Autentikasi diproses aman melalui API backend dengan token JWT.'}
               </p>
             </div>
 
@@ -260,8 +216,13 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
               )}
             </AnimatePresence>
 
-            <motion.button type="submit" whileTap={{ scale: 0.98 }} className={`${btnPrimary} w-full px-10 text-sm`}>
-              {reg ? 'Daftar & Masuk sebagai Warga' : 'Masuk'}
+            <motion.button
+              type="submit"
+              disabled={busy}
+              whileTap={{ scale: 0.98 }}
+              className={`${btnPrimary} w-full px-10 text-sm`}
+            >
+              {busy ? 'Memproses...' : reg ? 'Daftar & Masuk sebagai Warga' : 'Masuk'}
             </motion.button>
 
             <p className="text-sm text-muted">
@@ -272,9 +233,12 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
             </p>
           </form>
 
-          <p className="mt-6 text-xs leading-relaxed text-muted">
-            Autentikasi mock lokal: pembatasan akses dashboard warga dan konsol admin mengikuti peran akun.
-          </p>
+          <div className="mt-6 flex items-start gap-2.5 rounded-2xl border border-line bg-cloud/70 p-3.5 text-xs leading-relaxed text-muted dark:bg-slate-900/80">
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-civic" aria-hidden="true" />
+            <p>
+              Pembatasan akses dashboard warga dan konsol admin diverifikasi oleh server berdasarkan role akun.
+            </p>
+          </div>
         </div>
       </section>
 
@@ -290,7 +254,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
             )}
           </div>
           <p className="absolute bottom-3 left-3 rounded-full border border-white bg-white/85 px-3 py-1 text-xs font-semibold text-navy backdrop-blur dark:border-slate-700 dark:bg-slate-900/85">
-            Miniatur 3D Kota Palu (Mock)
+            Miniatur 3D Kota Palu
           </p>
         </div>
       </aside>

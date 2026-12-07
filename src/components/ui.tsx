@@ -1,8 +1,9 @@
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ImgHTMLAttributes, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { SplitWords } from './fx'
 import { flow, priorityMeta, statusHex, statusTone, toneClass, type Priority, type Status, type Tone } from '../data'
+import { fetchAuthorizedBlobUrl, getToken } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useTheme } from '../lib/theme'
 
@@ -10,6 +11,38 @@ export const card = 'rounded-2xl border border-line border-b-2 bg-white shadow-s
 export const btnPrimary = 'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border-b-2 border-civic-deep bg-civic px-6 py-3 font-semibold text-white shadow-soft transition duration-200 hover:-translate-y-0.5 hover:bg-civic-deep hover:shadow-lift active:translate-y-0 disabled:opacity-50'
 export const btnGhost = 'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-line border-b-2 bg-white px-6 py-3 font-semibold text-navy shadow-soft transition duration-200 hover:-translate-y-0.5 hover:border-civic hover:text-civic active:translate-y-0 dark:border-slate-700 dark:bg-slate-900'
 export const inputCls = 'w-full min-h-11 rounded-xl border border-line bg-white px-4 py-3 text-navy shadow-sm transition-colors placeholder:text-muted/70 hover:border-civic/40 focus:border-civic dark:bg-slate-900'
+
+export function AuthImg({
+  src,
+  alt,
+  ...rest
+}: ImgHTMLAttributes<HTMLImageElement> & { src: string; alt: string }) {
+  const [resolved, setResolved] = useState<string>(src.startsWith('/api/files/') && getToken() ? '' : src)
+
+  useEffect(() => {
+    if (!src.startsWith('/api/files/') || !getToken()) {
+      setResolved(src)
+      return
+    }
+    const ctrl = new AbortController()
+    let objUrl = ''
+    fetchAuthorizedBlobUrl(src, ctrl.signal)
+      .then((u) => {
+        objUrl = u
+        setResolved(u)
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) setResolved(src)
+      })
+    return () => {
+      ctrl.abort()
+      if (objUrl) URL.revokeObjectURL(objUrl)
+    }
+  }, [src])
+
+  if (!resolved) return <div className={rest.className} aria-label={alt} />
+  return <img src={resolved} alt={alt} {...rest} />
+}
 
 export function Wordmark({ light = false }: { light?: boolean }) {
   const { theme } = useTheme()
@@ -116,6 +149,7 @@ export function Header() {
           ))}
           <li><NavItem to="/map">Peta</NavItem></li>
           <li><NavItem to="/reports" end>Laporan</NavItem></li>
+          <li><NavItem to="/statistics">Statistik</NavItem></li>
           {user && <li><NavItem to={workspaceTo}>{workspaceLabel}</NavItem></li>}
         </ul>
         <div className="flex items-center gap-1 text-sm">
@@ -180,6 +214,7 @@ export function Header() {
             )}
             <NavLink to="/map" className={navLink}>Peta</NavLink>
             <NavLink to="/reports" end className={navLink}>Laporan</NavLink>
+            <NavLink to="/statistics" className={navLink}>Statistik</NavLink>
             {user && <NavLink to={workspaceTo} className={navLink}>{workspaceLabel}</NavLink>}
             {user ? (
               <button onClick={signOut} className="block w-full cursor-pointer rounded-xl px-4 py-3 text-left font-semibold text-navy transition-colors hover:bg-haze">Keluar</button>

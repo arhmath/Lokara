@@ -22,7 +22,7 @@ import {
 import { Wordmark } from '../ui'
 import { useAuth } from '../../lib/auth'
 import { useTheme } from '../../lib/theme'
-import { getCitizenNotifications, loadReports, subscribeReports } from '../../lib/store'
+import { useNotificationsFeed, useReportsFeed } from '../../lib/store'
 
 export type WorkspaceRole = 'citizen' | 'admin'
 
@@ -66,9 +66,10 @@ export function DashboardShell({
   })
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false)
   const sheetTriggerRef = useRef<HTMLButtonElement>(null)
-  const [tick, setTick] = useState(0)
 
-  useEffect(() => subscribeReports(() => setTick((t) => t + 1)), [])
+  const { reports } = useReportsFeed(role === 'admin' ? 'admin' : 'my', Boolean(user))
+  const { unreadCount: unreadCitizenCount } = useNotificationsFeed(role === 'citizen' && Boolean(user))
+
   useEffect(() => {
     setMobileSheetOpen(false)
   }, [pathname])
@@ -97,13 +98,10 @@ export function DashboardShell({
     })
   }
 
-  const { pendingAdminCount, unreadCitizenCount } = useMemo(() => {
-    void tick
-    const reports = loadReports()
-    const pending = reports.filter((r) => r.status === 'Menunggu Verifikasi').length
-    const unread = getCitizenNotifications(user?.email).filter((n) => !n.read).length
-    return { pendingAdminCount: pending, unreadCitizenCount: unread }
-  }, [user?.email, tick])
+  const pendingAdminCount = useMemo(
+    () => reports.filter((r) => r.status === 'Menunggu Verifikasi').length,
+    [reports],
+  )
 
   const navItems: NavEntry[] = useMemo(() => {
     if (role === 'citizen') {

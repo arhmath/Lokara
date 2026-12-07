@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import gsap from 'gsap'
 import { motion } from 'motion/react'
@@ -18,7 +18,7 @@ import { CountUp } from '../components/fx'
 import type { CameraPreset } from '../components/twin3d/geometry'
 import { PriorityBadge, StatusBadge, btnGhost, btnPrimary } from '../components/ui'
 import { statusHex, type Status } from '../data'
-import { fmt, loadReports, resetDemoReports, subscribeReports, type Report } from '../lib/store'
+import { fmt, useReportsFeed, type Report } from '../lib/store'
 
 const CivicBeacon3D = lazy(() =>
   import('../components/dashboard/CivicBeacon3D').then((m) => ({ default: m.CivicBeacon3D })),
@@ -28,12 +28,10 @@ const HANDLING: Status[] = ['Dalam Koordinasi', 'Dalam Penanganan']
 
 export default function AdminDashboard() {
   const rootRef = useRef<HTMLDivElement>(null)
-  const [reports, setReports] = useState<Report[]>(() => loadReports())
-  const [selectedId, setSelectedId] = useState<string | null>(() => loadReports()[0]?.id ?? null)
+  const { reports, reload } = useReportsFeed('admin', true)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [preset, setPreset] = useState<CameraPreset>('overview')
   const [toast, setToast] = useState('')
-
-  useEffect(() => subscribeReports(() => setReports(loadReports())), [])
 
   useLayoutEffect(() => {
     if (!rootRef.current) return
@@ -58,12 +56,10 @@ export default function AdminDashboard() {
     setPreset('focus')
   }
 
-  const handleReset = () => {
-    const fresh = resetDemoReports()
-    setReports(fresh)
-    setSelectedId(fresh[0]?.id ?? null)
-    setToast('Data simulasi Kota Palu dipulihkan.')
-    window.setTimeout(() => setToast(''), 3500)
+  const handleRefresh = async () => {
+    await reload()
+    setToast('Data antrean admin disegarkan dari server.')
+    window.setTimeout(() => setToast(''), 3000)
   }
 
   const stats = useMemo(() => {
@@ -90,9 +86,9 @@ export default function AdminDashboard() {
       subtitle="Periksa antrean laporan baru, tetapkan prioritas, dan dokumentasikan tindak lanjut unit terkait."
       headerActions={
         <>
-          <button type="button" onClick={handleReset} className={`${btnGhost} !px-4 !py-2.5 text-sm`}>
+          <button type="button" onClick={() => void handleRefresh()} className={`${btnGhost} !px-4 !py-2.5 text-sm`}>
             <RefreshCcw className="size-4" aria-hidden="true" />
-            Reset Simulasi
+            Segarkan Data
           </button>
           <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}>
             <Link to="/admin/reports" className={`${btnPrimary} !px-5 !py-2.5 text-sm`}>

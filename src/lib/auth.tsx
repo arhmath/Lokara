@@ -1,7 +1,9 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { ApiError, apiFetch, getToken, setToken } from './api'
 
 export type Role = 'CITIZEN' | 'ADMIN'
 export type User = {
+  id: string
   name: string
   email: string
   role: Role
@@ -9,190 +11,179 @@ export type User = {
   createdAt?: string
 }
 
-export type MockAccount = {
+type BackendUser = {
+  id: string
   name: string
   email: string
-  password: string
   role: Role
-  phone?: string
+  phone?: string | null
+  created_at?: string
 }
 
-export const MOCK_ACCOUNTS: readonly MockAccount[] = [
-  {
-    name: 'Rizky Pratama',
-    email: 'warga@lokara.id',
-    password: 'warga123',
-    role: 'CITIZEN',
-    phone: '0812-4500-1122',
-  },
-  {
-    name: 'Operator Kota Palu',
-    email: 'admin@lokara.id',
-    password: 'admin123',
-    role: 'ADMIN',
-    phone: '0451-400112',
-  },
-] as const
+type AuthResult = { ok: true; user: User } | { ok: false; error: string }
 
 type Ctx = {
   user: User | null
-  signIn: (u: User) => void
-  loginWithCredentials: (email: string, password: string) => { ok: true; user: User } | { ok: false; error: string }
-  registerAccount: (input: { name: string; email: string; password: string }) => { ok: true; user: User } | { ok: false; error: string }
-  updateProfile: (patch: Partial<Pick<User, 'name' | 'phone'>>) => void
-  signOut: () => void
+  ready: boolean
+  loginWithCredentials: (email: string, password: string) => Promise<AuthResult>
+  registerAccount: (input: { name: string; email: string; password: string; phone?: string }) => Promise<AuthResult>
+  updateProfile: (patch: { name?: string; phone?: string; currentPassword?: string; newPassword?: string }) => Promise<AuthResult>
+  signOut: () => Promise<void>
 }
 
 const AuthCtx = createContext<Ctx>({
   user: null,
-  signIn: () => {},
-  loginWithCredentials: () => ({ ok: false, error: 'Autentikasi belum siap.' }),
-  registerAccount: () => ({ ok: false, error: 'Registrasi belum siap.' }),
-  updateProfile: () => {},
-  signOut: () => {},
+  ready: false,
+  loginWithCredentials: async () => ({ ok: false, error: 'Autentikasi belum siap.' }),
+  registerAccount: async () => ({ ok: false, error: 'Registrasi belum siap.' }),
+  updateProfile: async () => ({ ok: false, error: 'Profil belum siap.' }),
+  signOut: async () => {},
 })
 
 const SESSION_KEY = 'lokara.user.v1'
-const MOCK_USERS_KEY = 'lokara.mock.users.v1'
 
-function loadMockDirectory(): MockAccount[] {
-  try {
-    const raw = localStorage.getItem(MOCK_USERS_KEY)
-    const custom = raw ? (JSON.parse(raw) as MockAccount[]) : []
-    const emails = new Set(MOCK_ACCOUNTS.map((a) => a.email.toLowerCase()))
-    return [...MOCK_ACCOUNTS, ...custom.filter((c) => c?.email && !emails.has(c.email.toLowerCase()))]
-  } catch {
-    return [...MOCK_ACCOUNTS]
+function mapUser(raw: BackendUser): User {
+  return {
+    id: raw.id,
+    name: raw.name,
+    email: raw.email,
+    role: raw.role === 'ADMIN' ? 'ADMIN' : 'CITIZEN',
+    phone: raw.phone ?? undefined,
+    createdAt: raw.created_at,
   }
 }
 
-function saveCustomMockUser(acc: MockAccount) {
+function readCachedUser(): User | null {
   try {
-    const raw = localStorage.getItem(MOCK_USERS_KEY)
-    const custom = raw ? (JSON.parse(raw) as MockAccount[]) : []
-    localStorage.setItem(MOCK_USERS_KEY, JSON.stringify([...custom, acc]))
+    if (!getToken()) return null
+    const raw = localStorage.getItem(SESSION_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as User
+    return parsed?.id && parsed?.email ? parsed : null
   } catch {
-    /* penyimpanan penuh atau diblokir */
+    return null
   }
 }
 
-function normalizeUser(raw: unknown): User | null {
-  if (!raw || typeof raw !== 'object') return null
-  const obj = raw as Record<string, unknown>
-  const email = typeof obj.email === 'string' ? obj.email.trim() : ''
-  if (!email) return null
-  const rawName = typeof obj.name === 'string' ? obj.name.trim() : ''
-  const name = rawName || email.split('@')[0] || 'Warga'
-  const role: Role = obj.role === 'ADMIN' ? 'ADMIN' : 'CITIZEN'
-  const phone = typeof obj.phone === 'string' && obj.phone.trim() ? obj.phone.trim() : undefined
-  const createdAt = typeof obj.createdAt === 'string' ? obj.createdAt : new Date().toISOString()
-  return { name, email, role, phone, createdAt }
-}
-
-// Autentikasi mock lokal dengan pemisahan peran CITIZEN dan ADMIN (PRD FR-01).
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(() => {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null')
-      return normalizeUser(parsed)
-    } catch {
-      return null
-    }
-  })
+  const [user, setUser] = useState<User | null>(readCachedUser)
+  const [ready, setReady] = useState<boolean>(() => !getToken())
 
-  const persist = (next: User | null) => {
+  const persist = (next: User | null, token?: string | null) => {
+    if (token !== undefined) setToken(token)
     setUser(next)
     try {
       if (next) localStorage.setItem(SESSION_KEY, JSON.stringify(next))
       else localStorage.removeItem(SESSION_KEY)
     } catch {
-      /* penyimpanan penuh atau diblokir */
+      /* storage unavailable */
     }
   }
 
-  const signIn = (u: User) => {
-    const clean = normalizeUser({
-      ...u,
-      createdAt: u.createdAt ?? new Date().toISOString(),
-    })
-    persist(clean)
+  useEffect(() => {
+    const token = getToken()
+    if (!token) {
+      setReady(true)
+      return
+    }
+    let active = true
+    apiFetch<{ user: BackendUser }>('/api/auth/me')
+      .then((res) => {
+        if (active) persist(mapUser(res.user))
+      })
+      .catch((err) => {
+        if (active && err instanceof ApiError && err.status === 401) {
+          persist(null, null)
+        }
+      })
+      .finally(() => {
+        if (active) setReady(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const loginWithCredentials = async (email: string, password: string): Promise<AuthResult> => {
+    try {
+      const res = await apiFetch<{ token: string; user: BackendUser }>('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email: email.trim(), password }),
+      })
+      const mapped = mapUser(res.user)
+      persist(mapped, res.token)
+      return { ok: true, user: mapped }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Gagal masuk ke sistem.'
+      return { ok: false, error: message }
+    }
   }
 
-  const loginWithCredentials = (
-    email: string,
-    password: string,
-  ): { ok: true; user: User } | { ok: false; error: string } => {
-    const needle = email.trim().toLowerCase()
-    const match = loadMockDirectory().find((a) => a.email.toLowerCase() === needle)
-    if (!match) {
-      return {
-        ok: false,
-        error: 'Akun tidak ditemukan. Gunakan warga@lokara.id, admin@lokara.id, atau daftar akun baru.',
-      }
-    }
-    if (match.password !== password) {
-      return { ok: false, error: 'Kata sandi belum sesuai dengan akun mock tersebut.' }
-    }
-    const logged: User = {
-      name: match.name,
-      email: match.email,
-      role: match.role,
-      phone: match.phone,
-      createdAt: new Date().toISOString(),
-    }
-    persist(logged)
-    return { ok: true, user: logged }
-  }
-
-  const registerAccount = ({
+  const registerAccount = async ({
     name,
     email,
     password,
+    phone,
   }: {
     name: string
     email: string
     password: string
-  }): { ok: true; user: User } | { ok: false; error: string } => {
-    const needle = email.trim().toLowerCase()
-    const exists = loadMockDirectory().some((a) => a.email.toLowerCase() === needle)
-    if (exists) {
-      return { ok: false, error: 'Email tersebut sudah terdaftar pada daftar akun mock. Silakan masuk.' }
+    phone?: string
+  }): Promise<AuthResult> => {
+    try {
+      const res = await apiFetch<{ token: string; user: BackendUser }>('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ name: name.trim(), email: email.trim(), password, phone: phone?.trim() || undefined }),
+      })
+      const mapped = mapUser(res.user)
+      persist(mapped, res.token)
+      return { ok: true, user: mapped }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Gagal mendaftarkan akun.'
+      return { ok: false, error: message }
     }
-    const created: MockAccount = {
-      name: name.trim(),
-      email: needle,
-      password,
-      role: 'CITIZEN',
-    }
-    saveCustomMockUser(created)
-    const logged: User = {
-      name: created.name,
-      email: created.email,
-      role: 'CITIZEN',
-      createdAt: new Date().toISOString(),
-    }
-    persist(logged)
-    return { ok: true, user: logged }
   }
 
-  const updateProfile = (patch: Partial<Pick<User, 'name' | 'phone'>>) => {
-    setUser((prev) => {
-      if (!prev) return null
-      const next = normalizeUser({ ...prev, ...patch })
-      try {
-        if (next) localStorage.setItem(SESSION_KEY, JSON.stringify(next))
-      } catch {
-        /* abaikan */
+  const updateProfile = async (patch: {
+    name?: string
+    phone?: string
+    currentPassword?: string
+    newPassword?: string
+  }): Promise<AuthResult> => {
+    try {
+      const res = await apiFetch<{ user: BackendUser }>('/api/auth/me', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: patch.name,
+          phone: patch.phone ?? '',
+          current_password: patch.currentPassword,
+          new_password: patch.newPassword,
+        }),
+      })
+      const mapped = mapUser(res.user)
+      persist(mapped)
+      return { ok: true, user: mapped }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Gagal memperbarui profil.'
+      return { ok: false, error: message }
+    }
+  }
+
+  const signOut = async () => {
+    try {
+      if (getToken()) {
+        await apiFetch('/api/auth/logout', { method: 'POST' })
       }
-      return next
-    })
+    } catch {
+      /* clear local session even if token already expired */
+    } finally {
+      persist(null, null)
+    }
   }
-
-  const signOut = () => persist(null)
 
   return (
     <AuthCtx.Provider
-      value={{ user, signIn, loginWithCredentials, registerAccount, updateProfile, signOut }}
+      value={{ user, ready, loginWithCredentials, registerAccount, updateProfile, signOut }}
     >
       {children}
     </AuthCtx.Provider>

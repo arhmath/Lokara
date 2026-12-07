@@ -11,24 +11,40 @@ import {
   type Status,
 } from '../../data'
 import {
-  applyAdminFollowUp,
+  fetchReportDetailApi,
   findDuplicateCandidates,
   fmtDateTime,
+  moderateImageApi,
+  submitAdminDecisionApi,
   type Report,
+  type Visibility,
 } from '../../lib/store'
-import { useAuth } from '../../lib/auth'
 import { CategoryIsoArt, makeSimulatedPhotoDataUrl } from './CivicIllustrations'
-import { PriorityBadge, StatusBadge, btnPrimary, inputCls } from '../ui'
+import { AuthImg, PriorityBadge, StatusBadge, btnPrimary, inputCls } from '../ui'
 import { Panel } from './Panel'
 
-async function shrinkEvidence(file: File): Promise<string> {
-  const bmp = await createImageBitmap(file)
-  const k = Math.min(1, 760 / Math.max(bmp.width, bmp.height))
-  const c = document.createElement('canvas')
-  c.width = Math.round(bmp.width * k)
-  c.height = Math.round(bmp.height * k)
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
-  return c.toDataURL('image/jpeg', 0.78)
+async function shrinkEvidenceToBlob(source: File | string): Promise<{ preview: string; blob: Blob }> {
+  const url = typeof source === 'string' ? source : URL.createObjectURL(source)
+  try {
+    const img = new Image()
+    img.src = url
+    await new Promise<void>((res, rej) => {
+      img.onload = () => res()
+      img.onerror = () => rej(new Error('Gagal memproses foto bukti'))
+    })
+    const k = Math.min(1, 800 / Math.max(img.width, img.height))
+    const c = document.createElement('canvas')
+    c.width = Math.max(200, Math.round(img.width * k))
+    c.height = Math.max(200, Math.round(img.height * k))
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+    const preview = c.toDataURL('image/jpeg', 0.8)
+    const blob = await new Promise<Blob>((res, rej) =>
+      c.toBlob((b) => (b ? res(b) : rej(new Error('Gagal menyimpan foto'))), 'image/jpeg', 0.8),
+    )
+    return { preview, blob }
+  } finally {
+    if (typeof source !== 'string') URL.revokeObjectURL(url)
+  }
 }
 
 export function AdminActionPanel({
@@ -38,23 +54,29 @@ export function AdminActionPanel({
 }: {
   selected: Report | null
   allReports: Report[]
-  onUpdated: (next: Report[]) => void
+  onUpdated: () => void
 }) {
-  const { user } = useAuth()
+  const [detail, setDetail] = useState<Report | null>(selected)
   const [nextStatus, setNextStatus] = useState<Status>('Terverifikasi')
   const [priority, setPriority] = useState<Priority | ''>('')
   const [category, setCategory] = useState('')
   const [unit, setUnit] = useState('')
   const [confirmSource, setConfirmSource] = useState('')
   const [duplicateOf, setDuplicateOf] = useState('')
-  const [visibility, setVisibility] = useState<'PUBLIC' | 'RESTRICTED'>('PUBLIC')
-  const [evidencePhoto, setEvidencePhoto] = useState<string | undefined>(undefined)
+  const [visibility, setVisibility] = useState<Visibility>('PUBLIC')
+  const [evidencePreview, setEvidencePreview] = useState<string | undefined>(undefined)
+  const [evidenceBlob, setEvidenceBlob] = useState<Blob | null>(null)
   const [note, setNote] = useState('')
   const [err, setErr] = useState('')
   const [savedMsg, setSavedMsg] = useState('')
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    if (!selected) return
+    if (!selected) {
+      setDetail(null)
+      return
+    }
+    setDetail(selected)
     setNextStatus(selected.status)
     setPriority(selected.priority ?? '')
     setCategory(selected.category)
@@ -63,25 +85,42 @@ export function AdminActionPanel({
     setConfirmSource(selected.confirmationSource ?? '')
     setDuplicateOf(selected.duplicateOf ?? '')
     setVisibility(selected.visibility ?? 'PUBLIC')
-    setEvidencePhoto(selected.completionPhoto)
+    setEvidencePreview(selected.completionPhoto)
+    setEvidenceBlob(null)
     setNote('')
     setErr('')
     setSavedMsg('')
+
+    let active = true
+    fetchReportDetailApi(selected.id, 'admin')
+      .then((full) => {
+        if (!active) return
+        setDetail(full)
+        setUnit(full.responsibleParty ?? defaultCatUnit)
+        setConfirmSource(full.confirmationSource ?? '')
+        setEvidencePreview(full.completionPhoto)
+      })
+      .catch(() => {
+        /* keep summary view */
+      })
+    return () => {
+      active = false
+    }
   }, [selected])
 
   const duplicateCandidates = useMemo(() => {
-    if (!selected) return []
+    if (!detail) return []
     return findDuplicateCandidates(
       {
-        id: selected.id,
-        category: selected.category,
-        area: selected.area,
-        lat: selected.lat,
-        lng: selected.lng,
+        id: detail.id,
+        category: detail.category,
+        area: detail.area,
+        lat: detail.lat,
+        lng: detail.lng,
       },
       allReports,
     ).slice(0, 2)
-  }, [selected, allReports])
+  }, [detail, allReports])
 
   const handleEvidenceUpload = async (file?: File) => {
     if (!file) return
@@ -90,77 +129,107 @@ export function AdminActionPanel({
       return
     }
     setErr('')
-    setEvidencePhoto(await shrinkEvidence(file))
+    const { preview, blob } = await shrinkEvidenceToBlob(file)
+    setEvidencePreview(preview)
+    setEvidenceBlob(blob)
   }
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    if (!selected) return
+  const handleSimulatedEvidence = async () => {
+    setErr('')
+    const { preview, blob } = await shrinkEvidenceToBlob(makeSimulatedPhotoDataUrl('after'))
+    setEvidencePreview(preview)
+    setEvidenceBlob(blob)
+  }
 
-    // Aturan kejujuran status PRD FR-09 & FR-10
-    if (nextStatus === 'Ditolak' && note.trim().length < 6) {
+  const handleModerate = async (imageId: string, status: 'APPROVED' | 'REJECTED') => {
+    if (!detail) return
+    try {
+      await moderateImageApi(imageId, status)
+      const refreshed = await fetchReportDetailApi(detail.id, 'admin')
+      setDetail(refreshed)
+      onUpdated()
+      setSavedMsg(`Moderasi foto diubah menjadi ${status}.`)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Gagal memoderasi foto.')
+    }
+  }
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!detail) return
+
+    if (nextStatus === 'Ditolak' && note.trim().length < 5) {
       setErr('Penolakan laporan wajib disertai alasan yang jelas pada kolom catatan (PRD FR-09).')
       setSavedMsg('')
       return
     }
-    if (nextStatus === 'Dalam Penanganan' && (!unit.trim() || !confirmSource.trim())) {
-      setErr('Status Dalam Penanganan memerlukan nama unit terkait serta sumber konfirmasi dimulainya tindakan (PRD FR-09).')
+    if (nextStatus === 'Dalam Penanganan' && (!unit.trim() || !confirmSource.trim() || note.trim().length < 5)) {
+      setErr('Status Dalam Penanganan memerlukan unit terkait, sumber konfirmasi, dan catatan minimal 5 karakter (PRD FR-09).')
       setSavedMsg('')
       return
     }
-    if (nextStatus === 'Selesai' && !confirmSource.trim() && !evidencePhoto) {
-      setErr('Status Selesai mewajibkan sumber konfirmasi atau foto bukti penyelesaian yang memadai (PRD FR-10).')
+    if (nextStatus === 'Selesai' && !confirmSource.trim() && !evidenceBlob && !detail.completionPhoto) {
+      setErr('Status Selesai mewajibkan sumber konfirmasi atau foto bukti penyelesaian terverifikasi (PRD FR-10).')
       setSavedMsg('')
       return
     }
 
     setErr('')
-    const updated = applyAdminFollowUp({
-      id: selected.id,
-      status: nextStatus,
-      priority: priority || undefined,
-      category: category || selected.category,
-      responsibleParty: unit,
-      confirmationSource: confirmSource,
-      completionPhoto: evidencePhoto,
-      visibility,
-      duplicateOf: duplicateOf || undefined,
-      note,
-      actorName: user?.name ?? 'Admin Kota Palu',
-    })
-    onUpdated(updated)
-    setNote('')
-    setSavedMsg(`Pembaruan ${selected.code} (${nextStatus}) berhasil disimpan ke riwayat.`)
+    setSaving(true)
+    try {
+      const updated = await submitAdminDecisionApi({
+        report: detail,
+        status: nextStatus,
+        priority,
+        categoryName: category || detail.category,
+        responsibleParty: unit,
+        confirmationSource: confirmSource,
+        visibility,
+        duplicateOf: duplicateOf || undefined,
+        note,
+        evidenceBlob,
+      })
+      setDetail(updated)
+      setEvidenceBlob(null)
+      setNote('')
+      onUpdated()
+      setSavedMsg(`Pembaruan ${updated.code} (${nextStatus}) berhasil disimpan ke server.`)
+    } catch (ex) {
+      setErr(ex instanceof Error ? ex.message : 'Gagal menyimpan pembaruan laporan.')
+    } finally {
+      setSaving(false)
+    }
   }
+
+  const activeImg = detail?.images?.find((i) => i.imageType === 'INITIAL') ?? detail?.images?.[0]
 
   return (
     <Panel
       title="Meja Verifikasi & Tindak Lanjut"
-      subtitle="Tetapkan prioritas, catat unit pelaksana, dan unggah bukti terverifikasi (FR-08 s.d. FR-10)"
+      subtitle="Tetapkan prioritas, moderasi foto, catat unit pelaksana, dan unggah bukti (FR-08 s.d. FR-10)"
       accentTop="civic"
       className="xl:col-span-5"
     >
       <AnimatePresence mode="wait">
-        {selected ? (
+        {detail ? (
           <motion.div
-            key={selected.id}
+            key={detail.id}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.2 }}
             className="space-y-4"
           >
-            {/* Ringkasan laporan terpilih */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-md bg-civic/10 px-2.5 py-0.5 text-xs font-extrabold text-civic tabular-nums dark:bg-civic/20 dark:text-blue-200">
-                  {selected.code}
+                  {detail.code}
                 </span>
-                <StatusBadge status={selected.status} />
-                <PriorityBadge priority={selected.priority} />
+                <StatusBadge status={detail.status} />
+                <PriorityBadge priority={detail.priority} />
               </div>
               <Link
-                to={`/admin/reports/${selected.id}`}
+                to={`/admin/reports/${detail.id}`}
                 className="text-xs font-bold text-civic hover:underline"
               >
                 Halaman Detail
@@ -168,30 +237,63 @@ export function AdminActionPanel({
             </div>
 
             <div className="flex items-start gap-3.5 rounded-2xl border border-line bg-cloud/55 p-3.5 dark:bg-slate-800/60">
-              {selected.photo ? (
-                <img
-                  src={selected.photo}
-                  alt={`Foto ${selected.title}`}
+              {activeImg ? (
+                <AuthImg
+                  src={activeImg.url}
+                  alt={`Foto ${detail.title}`}
                   width={96}
                   height={76}
                   className="h-[76px] w-24 shrink-0 rounded-xl border border-line object-cover"
                 />
               ) : (
                 <div className="grid h-[76px] w-24 shrink-0 place-items-center rounded-xl border border-line bg-white dark:bg-slate-900">
-                  <CategoryIsoArt categoryName={selected.category} className="h-14 w-20" />
+                  <CategoryIsoArt categoryName={detail.category} className="h-14 w-20" />
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <h3 className="font-display text-base font-bold leading-snug text-navy">{selected.title}</h3>
+                <h3 className="font-display text-base font-bold leading-snug text-navy">{detail.title}</h3>
                 <p className="mt-0.5 text-xs font-medium text-muted">
-                  Kecamatan {selected.area} · Koordinat {selected.lat.toFixed(4)}, {selected.lng.toFixed(4)}
+                  Kecamatan {detail.area} ·{' '}
+                  {detail.lat != null && detail.lng != null
+                    ? `Koordinat ${detail.lat.toFixed(4)}, ${detail.lng.toFixed(4)}`
+                    : 'Lokasi manual (tanpa koordinat)'}
                 </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-navy">{selected.description}</p>
+                <p className="mt-1.5 text-xs leading-relaxed text-navy">{detail.description}</p>
               </div>
             </div>
 
-            {/* Deteksi kandidat duplikat otomatis (FR-03 & FR-08) */}
-            {duplicateCandidates.length > 0 && selected.status !== 'Duplikat' && (
+            {/* Moderasi foto masuk (PRD 12.3 & FR-06) */}
+            {(detail.images ?? []).length > 0 && (
+              <div className="space-y-2 rounded-2xl border border-line bg-cloud/40 p-3 text-xs dark:bg-slate-800/40">
+                <p className="font-bold text-navy">Moderasi Foto Laporan ({detail.images!.length})</p>
+                {detail.images!.map((img) => (
+                  <div key={img.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 dark:bg-slate-900">
+                    <span>
+                      <strong>{img.imageType}</strong> · Status: <strong>{img.moderationStatus}</strong>
+                    </span>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleModerate(img.id, 'APPROVED')}
+                        className="rounded-lg bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-950 hover:bg-emerald-200"
+                      >
+                        Setujui
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleModerate(img.id, 'REJECTED')}
+                        className="rounded-lg bg-red-100 px-2.5 py-1 text-[11px] font-bold text-red-900 hover:bg-red-200"
+                      >
+                        Tolak
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Kandidat duplikat */}
+            {duplicateCandidates.length > 0 && detail.status !== 'Duplikat' && (
               <div className="rounded-2xl border border-amber-300/80 bg-amber-50/90 p-3.5 text-xs text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-200">
                 <p className="flex items-center gap-1.5 font-bold">
                   <CopyCheck className="size-4 text-amber-700 dark:text-amber-300" aria-hidden="true" />
@@ -220,15 +322,14 @@ export function AdminActionPanel({
               </div>
             )}
 
-            {/* Pintasan aksi cepat verifikasi */}
-            {selected.status === 'Menunggu Verifikasi' && (
+            {detail.status === 'Menunggu Verifikasi' && (
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     setNextStatus('Terverifikasi')
                     if (!priority) setPriority('Sedang')
-                    if (!note) setNote(' Bukti foto dan titik lokasi lengkap; laporan dinyatakan terverifikasi.')
+                    if (!note) setNote('Bukti foto dan titik lokasi lengkap; laporan dinyatakan terverifikasi.')
                   }}
                   className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-civic/35 bg-haze px-3 py-1.5 text-xs font-bold text-civic hover:bg-civic hover:text-white dark:bg-blue-950/60 dark:text-blue-200"
                 >
@@ -248,8 +349,7 @@ export function AdminActionPanel({
               </div>
             )}
 
-            {/* Formulir pengelolaan lengkap (FR-08, FR-09, FR-10) */}
-            <form onSubmit={handleSubmit} className="space-y-3.5 border-t border-line pt-4" noValidate>
+            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5 border-t border-line pt-4" noValidate>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="adm-status" className="mb-1 block text-xs font-bold text-navy">
@@ -315,10 +415,11 @@ export function AdminActionPanel({
                   <select
                     id="adm-vis"
                     value={visibility}
-                    onChange={(e) => setVisibility(e.target.value as 'PUBLIC' | 'RESTRICTED')}
+                    onChange={(e) => setVisibility(e.target.value as Visibility)}
                     className={`${inputCls} text-xs`}
                   >
-                    <option value="PUBLIC">Publik (Aman ditampilkan)</option>
+                    <option value="PUBLIC">Publik (Koordinat penuh)</option>
+                    <option value="GENERALIZED">Digeneralisasi (Koordinat dibulatkan)</option>
                     <option value="RESTRICTED">Dibatasi (Area sensitif/privat)</option>
                   </select>
                 </div>
@@ -333,7 +434,7 @@ export function AdminActionPanel({
                     id="adm-dup"
                     value={duplicateOf}
                     onChange={(e) => setDuplicateOf(e.target.value)}
-                    placeholder="Contoh: LOK-0042"
+                    placeholder="Contoh: LKR-20261207-XXXXXX"
                     className={`${inputCls} text-xs`}
                   />
                 </div>
@@ -371,7 +472,6 @@ export function AdminActionPanel({
                 />
               </div>
 
-              {/* Unggah foto bukti tindak lanjut / penyelesaian (FR-10) */}
               <div className="rounded-xl border border-line bg-cloud/50 p-3 text-xs dark:bg-slate-800/50">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="adm-evidence" className="flex items-center gap-1.5 font-bold text-navy">
@@ -380,7 +480,7 @@ export function AdminActionPanel({
                   </label>
                   <button
                     type="button"
-                    onClick={() => setEvidencePhoto(makeSimulatedPhotoDataUrl('after'))}
+                    onClick={() => void handleSimulatedEvidence()}
                     className="rounded-lg border border-line bg-white px-2.5 py-1 text-[11px] font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-900"
                   >
                     Isi Contoh Bukti Simulasi
@@ -390,12 +490,12 @@ export function AdminActionPanel({
                   id="adm-evidence"
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => handleEvidenceUpload(e.target.files?.[0])}
+                  onChange={(e) => void handleEvidenceUpload(e.target.files?.[0])}
                   className="mt-2 w-full text-xs text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-civic/10 file:px-2.5 file:py-1 file:font-bold file:text-civic"
                 />
-                {evidencePhoto && (
-                  <img
-                    src={evidencePhoto}
+                {evidencePreview && (
+                  <AuthImg
+                    src={evidencePreview}
                     alt="Pratinjau bukti penyelesaian"
                     width={320}
                     height={112}
@@ -432,16 +532,15 @@ export function AdminActionPanel({
                 </div>
               )}
 
-              <motion.button whileTap={{ scale: 0.98 }} type="submit" className={`${btnPrimary} w-full !py-3 text-sm`}>
-                Simpan Keputusan &amp; Catat Riwayat
+              <motion.button whileTap={{ scale: 0.98 }} disabled={saving} type="submit" className={`${btnPrimary} w-full !py-3 text-sm`}>
+                {saving ? 'Menyimpan...' : 'Simpan Keputusan & Catat Riwayat'}
               </motion.button>
             </form>
 
-            {/* Log perubahan terakhir */}
             <div className="border-t border-line pt-3">
-              <p className="text-xs font-bold text-muted">Riwayat Terakhir ({selected.history.length} catatan)</p>
+              <p className="text-xs font-bold text-muted">Riwayat Terakhir ({detail.history.length} catatan)</p>
               <ul className="mt-2 space-y-2 text-xs">
-                {[...selected.history].reverse().slice(0, 3).map((h, i) => (
+                {[...detail.history].reverse().slice(0, 3).map((h, i) => (
                   <li key={i} className="rounded-xl bg-cloud/60 px-3 py-2 dark:bg-slate-800/60">
                     <div className="flex items-center justify-between font-bold text-navy">
                       <span>{h.status}</span>

@@ -15,17 +15,16 @@ import { DashboardShell } from '../components/dashboard/DashboardShell'
 import { Panel } from '../components/dashboard/Panel'
 import { CategoryIsoArt, EmptyCityArt } from '../components/dashboard/CivicIllustrations'
 import { CountUp } from '../components/fx'
-import { StatusBadge, btnGhost, btnPrimary } from '../components/ui'
+import { AuthImg, StatusBadge, btnGhost, btnPrimary } from '../components/ui'
 import { flow, statusHex, type Status } from '../data'
 import { useAuth } from '../lib/auth'
 import {
   fmt,
   fmtDateTime,
-  getCitizenNotifications,
-  loadReports,
   markAllNotificationsRead,
   markNotificationRead,
-  subscribeReports,
+  useNotificationsFeed,
+  useReportsFeed,
 } from '../lib/store'
 
 const CivicBeacon3D = lazy(() =>
@@ -38,11 +37,10 @@ type StatusBucket = 'ALL' | 'PENDING' | 'ACTIVE' | 'DONE'
 export default function Dashboard() {
   const { user } = useAuth()
   const rootRef = useRef<HTMLDivElement>(null)
-  const [tick, setTick] = useState(0)
   const [bucket, setBucket] = useState<StatusBucket>('ALL')
-  const [uiState, setUiState] = useState<'ready' | 'loading' | 'error'>('ready')
-
-  useEffect(() => subscribeReports(() => setTick((t) => t + 1)), [])
+  const { reports: myReports, loading: myLoading, error: myError, reload: reloadMy } = useReportsFeed('my', Boolean(user))
+  const { reports: publicReports, reload: reloadPublic } = useReportsFeed('public', true)
+  const { items: notifications, reload: reloadNotifs } = useNotificationsFeed(Boolean(user))
 
   useLayoutEffect(() => {
     if (!rootRef.current) return
@@ -60,19 +58,9 @@ export default function Dashboard() {
     return () => ctx.revert()
   }, [])
 
-  const { all, mine, sim, items, notifications } = useMemo(() => {
-    void tick
-    const loaded = loadReports()
-    const own = loaded.filter((r) => r.owner === user?.email)
-    const isSim = own.length === 0
-    return {
-      all: loaded,
-      mine: own,
-      sim: isSim,
-      items: isSim ? loaded : own,
-      notifications: getCitizenNotifications(user?.email),
-    }
-  }, [user?.email, tick])
+  const sim = myReports.length === 0
+  const items = sim ? publicReports : myReports
+  const uiState = myError ? 'error' : myLoading && items.length === 0 ? 'loading' : 'ready'
 
   const pendingCount = items.filter((r) => r.status === 'Menunggu Verifikasi').length
   const activeCount = items.filter((r) => PROSES_LIST.includes(r.status)).length
@@ -92,11 +80,7 @@ export default function Dashboard() {
   const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id)
 
   const triggerReload = () => {
-    setUiState('loading')
-    window.setTimeout(() => {
-      setTick((t) => t + 1)
-      setUiState('ready')
-    }, 300)
+    void Promise.all([reloadMy(), reloadPublic(), reloadNotifs()])
   }
 
   return (
@@ -128,8 +112,8 @@ export default function Dashboard() {
             className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/90 px-5 py-3.5 text-xs font-semibold text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-200"
           >
             <p>
-              Kamu belum memiliki laporan pribadi ({mine.length}). Kartu di bawah menampilkan{' '}
-              <strong className="font-extrabold">{all.length} contoh simulasi Kota Palu</strong>.
+              Kamu belum memiliki laporan pribadi ({myReports.length}). Kartu di bawah menampilkan{' '}
+              <strong className="font-extrabold">{publicReports.length} laporan publik Kota Palu</strong>.
             </p>
             <Link
               to="/dashboard/reports/create"
@@ -322,7 +306,7 @@ export default function Dashboard() {
                         >
                           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                             {r.photo ? (
-                              <img
+                              <AuthImg
                                 src={r.photo}
                                 alt={`Foto ${r.title}`}
                                 width={96}
@@ -402,7 +386,7 @@ export default function Dashboard() {
               unreadIds.length > 0 ? (
                 <button
                   type="button"
-                  onClick={() => markAllNotificationsRead(unreadIds)}
+                  onClick={() => void markAllNotificationsRead()}
                   className="text-xs font-bold text-civic hover:underline"
                 >
                   Tandai dibaca ({unreadIds.length})
@@ -426,17 +410,16 @@ export default function Dashboard() {
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-extrabold text-civic tabular-nums">{notif.reportCode}</span>
+                          <span className="font-extrabold text-civic tabular-nums">{notif.title}</span>
                           <span className="text-muted tabular-nums">{fmtDateTime(notif.at)}</span>
                         </div>
                         <Link
-                          to={`/dashboard/reports/${notif.reportId}`}
-                          onClick={() => markNotificationRead(notif.id)}
+                          to={notif.reportId ? `/dashboard/reports/${notif.reportId}` : '/dashboard/notifications'}
+                          onClick={() => void markNotificationRead(notif.id)}
                           className="mt-1 block truncate font-display text-sm font-bold text-navy hover:text-civic"
                         >
-                          {notif.reportTitle}
+                          {notif.message}
                         </Link>
-                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{notif.message}</p>
                       </div>
                     </div>
                   </li>

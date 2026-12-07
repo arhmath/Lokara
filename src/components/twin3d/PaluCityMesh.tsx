@@ -187,9 +187,11 @@ export function PaluCityMesh({
       ))}
 
       {/* Pin laporan warga */}
-      {reports.map((r) => (
-        <ReportPin3D key={r.id} report={r} active={r.id === selectedId} onSelect={onSelect} />
-      ))}
+      {reports
+        .filter((r) => r.lat != null && r.lng != null)
+        .map((r) => (
+          <ReportPin3D key={r.id} report={r} active={r.id === selectedId} onSelect={onSelect} />
+        ))}
     </group>
   )
 }

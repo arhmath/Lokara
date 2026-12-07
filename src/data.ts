@@ -54,6 +54,7 @@ export const flow: { name: Status; text: string; tone: Tone }[] = [
 
 export type CategoryItem = {
   id: string
+  slug: string
   name: string
   shortName: string
   description: string
@@ -66,6 +67,7 @@ export type CategoryItem = {
 export const categories: CategoryItem[] = [
   {
     id: 'cat-pothole',
+    slug: 'jalan-berlubang',
     name: 'Jalan berlubang',
     shortName: 'Jalan Berlubang',
     description: 'Lubang pada badan jalan aspal atau beton yang membahayakan pengendara.',
@@ -75,6 +77,7 @@ export const categories: CategoryItem[] = [
   },
   {
     id: 'cat-crack',
+    slug: 'retakan-jalan',
     name: 'Retakan atau kerusakan permukaan jalan',
     shortName: 'Retakan Jalan',
     description: 'Permukaan aspal mengelupas, bergelombang, atau retak memanjang.',
@@ -84,6 +87,7 @@ export const categories: CategoryItem[] = [
   },
   {
     id: 'cat-sidewalk',
+    slug: 'trotoar-rusak',
     name: 'Trotoar atau jalur pedestrian rusak',
     shortName: 'Trotoar Rusak',
     description: 'Ubin trotoar pecah, guiding block terlepas, atau jalur pejalan kaki amblas.',
@@ -93,6 +97,7 @@ export const categories: CategoryItem[] = [
   },
   {
     id: 'cat-lamp',
+    slug: 'lampu-jalan-mati',
     name: 'Lampu penerangan jalan tidak berfungsi',
     shortName: 'Lampu Jalan Mati',
     description: 'Lampu PJU padam pada malam hari, berkedip, atau tiang miring.',
@@ -102,6 +107,7 @@ export const categories: CategoryItem[] = [
   },
   {
     id: 'cat-drain',
+    slug: 'drainase-tersumbat',
     name: 'Drainase tersumbat atau rusak',
     shortName: 'Drainase Tersumbat',
     description: 'Saluran air mampet endapan, penutup selokan pecah, atau meluap.',
@@ -111,6 +117,7 @@ export const categories: CategoryItem[] = [
   },
   {
     id: 'cat-sign',
+    slug: 'rambu-rusak',
     name: 'Rambu atau fasilitas lalu lintas rusak',
     shortName: 'Rambu Lalu Lintas',
     description: 'Rambu jalan roboh, cermin tikungan pecah, atau marka pengaman rusak.',
@@ -120,6 +127,7 @@ export const categories: CategoryItem[] = [
   },
   {
     id: 'cat-trash',
+    slug: 'penumpukan-sampah',
     name: 'Penumpukan sampah di area publik',
     shortName: 'Tumpukan Sampah',
     description: 'Tumpukan sampah liar di bahu jalan, taman kota, atau fasilitas umum.',
@@ -129,6 +137,7 @@ export const categories: CategoryItem[] = [
   },
   {
     id: 'cat-other',
+    slug: 'fasilitas-umum-lainnya',
     name: 'Kerusakan fasilitas umum lainnya',
     shortName: 'Fasilitas Umum Lain',
     description: 'Bangku taman kota, halte bus, pagar pengaman, atau fasilitas ruang publik lain.',

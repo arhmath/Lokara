@@ -19,44 +19,37 @@ import { Panel } from '../components/dashboard/Panel'
 import { TwinSection } from '../components/dashboard/TwinSection'
 import { CategoryIsoArt, EmptyCityArt } from '../components/dashboard/CivicIllustrations'
 import type { CameraPreset } from '../components/twin3d/geometry'
-import { PriorityBadge, StatusBadge, btnGhost, btnPrimary, inputCls } from '../components/ui'
+import { AuthImg, PriorityBadge, StatusBadge, btnGhost, btnPrimary, inputCls } from '../components/ui'
 import { allStatuses, categories, regions, type Status } from '../data'
 import { useAuth } from '../lib/auth'
 import { useTheme } from '../lib/theme'
 import {
   fmt,
   fmtDateTime,
-  getCitizenNotifications,
-  loadReports,
   markAllNotificationsRead,
   markNotificationRead,
-  subscribeReports,
+  useNotificationsFeed,
+  useReportsFeed,
   type Report,
 } from '../lib/store'
 
 /** Halaman /dashboard/reports: Daftar laporan warga di dalam kerangka navigasi kanan/bawah (FR-05). */
 export function CitizenReportsPage() {
   const { user } = useAuth()
-  const [tick, setTick] = useState(0)
   const [q, setQ] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ALL' | Status>('ALL')
   const [catFilter, setCatFilter] = useState('ALL')
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards')
 
-  useEffect(() => subscribeReports(() => setTick((t) => t + 1)), [])
+  const { reports: mine } = useReportsFeed('my', Boolean(user))
+  const { reports: pub } = useReportsFeed('public', true)
+  const [includeSim, setIncludeSim] = useState<boolean>(false)
 
-  const { all, mine } = useMemo(() => {
-    void tick
-    const loaded = loadReports()
-    return {
-      all: loaded,
-      mine: loaded.filter((r) => r.owner === user?.email),
-    }
-  }, [user?.email, tick])
-
-  const [includeSim, setIncludeSim] = useState<boolean>(() => mine.length === 0)
-
-  const baseList = includeSim ? all : mine
+  const baseList = useMemo(() => {
+    if (!includeSim) return mine
+    const seen = new Set(mine.map((r) => r.id))
+    return [...mine, ...pub.filter((r) => !seen.has(r.id))]
+  }, [includeSim, mine, pub])
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return baseList.filter((r) => {
@@ -150,7 +143,7 @@ export function CitizenReportsPage() {
               className="size-4 rounded border-line accent-civic"
             />
             <span>
-              Sertakan contoh data simulasi Kota Palu ({mine.length} milikmu · {all.length - mine.length} simulasi)
+              Sertakan laporan publik &amp; simulasi ({mine.length} milikmu · {pub.length} publik)
             </span>
           </label>
 
@@ -238,7 +231,7 @@ export function CitizenReportsPage() {
                   <div>
                     <div className="flex items-start gap-3.5">
                       {r.photo ? (
-                        <img
+                        <AuthImg
                           src={r.photo}
                           alt={`Foto ${r.title}`}
                           width={96}
@@ -352,18 +345,16 @@ export function CitizenReportsPage() {
 
 /** Halaman /dashboard/map: Peta sebaran sekitar + Miniatur 3D + Alternatif Daftar (PRD FR-04 & 12.4). */
 export function CitizenMapPage() {
-  const [tick, setTick] = useState(0)
   const [area, setArea] = useState('ALL')
   const [cat, setCat] = useState('ALL')
   const [status, setStatus] = useState<'ALL' | Status>('ALL')
   const [preset, setPreset] = useState<CameraPreset>('overview')
 
-  useEffect(() => subscribeReports(() => setTick((t) => t + 1)), [])
-
-  const publicReports = useMemo(() => {
-    void tick
-    return loadReports().filter((r) => r.visibility !== 'RESTRICTED')
-  }, [tick])
+  const { reports: allPublic } = useReportsFeed('public', true)
+  const publicReports = useMemo(
+    () => allPublic.filter((r) => r.visibility !== 'RESTRICTED'),
+    [allPublic],
+  )
 
   const filtered = useMemo(() => {
     return publicReports.filter((r) => {
@@ -514,15 +505,7 @@ export function CitizenMapPage() {
 /** Halaman /dashboard/notifications: Pusat notifikasi perubahan status laporan (PRD FR-12). */
 export function CitizenNotificationsPage() {
   const { user } = useAuth()
-  const [tick, setTick] = useState(0)
-
-  useEffect(() => subscribeReports(() => setTick((t) => t + 1)), [])
-
-  const notifications = useMemo(() => {
-    void tick
-    return getCitizenNotifications(user?.email)
-  }, [user?.email, tick])
-
+  const { items: notifications } = useNotificationsFeed(Boolean(user))
   const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id)
 
   return (
@@ -534,7 +517,7 @@ export function CitizenNotificationsPage() {
         unreadIds.length > 0 ? (
           <button
             type="button"
-            onClick={() => markAllNotificationsRead(unreadIds)}
+            onClick={() => void markAllNotificationsRead()}
             className={`${btnGhost} !px-4 !py-2.5 text-sm`}
           >
             <CheckCircle2 className="size-4 text-progress-deep" aria-hidden="true" />
@@ -565,18 +548,16 @@ export function CitizenNotificationsPage() {
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-extrabold text-civic tabular-nums">{n.reportCode}</span>
-                      <StatusBadge status={n.status} />
+                      <span className="text-xs font-extrabold text-civic tabular-nums">{n.title}</span>
                       <span className="text-[11px] text-muted tabular-nums">{fmtDateTime(n.at)}</span>
                     </div>
                     <Link
-                      to={`/dashboard/reports/${n.reportId}`}
-                      onClick={() => markNotificationRead(n.id)}
+                      to={n.reportId ? `/dashboard/reports/${n.reportId}` : '/dashboard/notifications'}
+                      onClick={() => void markNotificationRead(n.id)}
                       className="mt-1 block font-display text-sm font-bold text-navy hover:text-civic"
                     >
-                      {n.reportTitle}
+                      {n.message}
                     </Link>
-                    <p className="mt-1 text-xs leading-relaxed text-muted">{n.message}</p>
                   </div>
                 </div>
               </li>
@@ -599,7 +580,7 @@ export function CitizenProfilePage() {
   const [saved, setSaved] = useState('')
   const [err, setErr] = useState('')
 
-  const handleSave = (e: FormEvent) => {
+  const handleSave = async (e: FormEvent) => {
     e.preventDefault()
     if (name.trim().length < 2) {
       setErr('Nama tampilan minimal 2 karakter.')
@@ -607,8 +588,13 @@ export function CitizenProfilePage() {
       return
     }
     setErr('')
-    updateProfile({ name: name.trim(), phone: phone.trim() || undefined })
-    setSaved('Profil berhasil diperbarui pada sesi ini.')
+    const res = await updateProfile({ name: name.trim(), phone: phone.trim() || undefined })
+    if (!res.ok) {
+      setErr(res.error)
+      setSaved('')
+      return
+    }
+    setSaved('Profil berhasil disimpan ke server.')
   }
 
   return (

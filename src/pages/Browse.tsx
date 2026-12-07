@@ -4,8 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Legend, Page, StatusBadge, card, inputCls } from '../components/ui'
 import { ReportMap } from '../components/ReportMap'
 import { allStatuses, categories, type Status } from '../data'
-import { fmt, loadReports, type Report } from '../lib/store'
-import { useAuth } from '../lib/auth'
+import { fmt, useReportsFeed, type Report } from '../lib/store'
 
 function Row({ r, i }: { r: Report; i: number }) {
   return (
@@ -13,7 +12,10 @@ function Row({ r, i }: { r: Report; i: number }) {
       <Link to={`/reports/${r.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-line bg-white p-4 shadow-soft transition hover:border-civic/50 hover:shadow-lift dark:bg-slate-900">
         <div className="min-w-0 flex-1 basis-48">
           <p className="truncate font-semibold">{r.title}</p>
-          <p className="mt-1 text-sm text-muted">{r.code} · {r.area} · {fmt(r.createdAt)}{r.demo && ' · Simulasi'}</p>
+          <p className="mt-1 text-sm text-muted">
+            {r.code} · {r.area} · {fmt(r.createdAt)}
+            {r.demo && ' · Simulasi'}
+          </p>
         </div>
         <span className="shrink-0"><StatusBadge status={r.status} /></span>
       </Link>
@@ -39,26 +41,46 @@ function Filters({ q, setQ, st, setSt, cat, setCat }: { q: string; setQ: (v: str
   )
 }
 
-function useFiltered(mine: boolean) {
-  const { user } = useAuth()
-  const [q, setQ] = useState(''), [st, setSt] = useState(''), [cat, setCat] = useState('')
-  const all = useMemo(() => loadReports(), [])
-  const list = all.filter((r) =>
-    (!mine || r.owner === user?.email) && (!st || r.status === (st as Status)) && (!cat || r.category === cat) &&
-    (!q || `${r.title} ${r.code}`.toLowerCase().includes(q.toLowerCase())))
-  return { list, q, setQ, st, setSt, cat, setCat }
+function useFiltered() {
+  const { reports, loading, error, reload } = useReportsFeed('public')
+  const [q, setQ] = useState('')
+  const [st, setSt] = useState('')
+  const [cat, setCat] = useState('')
+  const list = useMemo(
+    () =>
+      reports.filter(
+        (r) =>
+          r.visibility !== 'RESTRICTED' &&
+          (!st || r.status === (st as Status)) &&
+          (!cat || r.category === cat) &&
+          (!q || `${r.title} ${r.code} ${r.publicLocationLabel ?? ''}`.toLowerCase().includes(q.toLowerCase())),
+      ),
+    [reports, st, cat, q],
+  )
+  return { list, loading, error, reload, q, setQ, st, setSt, cat, setCat }
 }
 
-export function ReportsPage({ mine = false }: { mine?: boolean }) {
-  const f = useFiltered(mine)
+export function ReportsPage() {
+  const f = useFiltered()
   return (
-    <Page wide title={mine ? 'Laporan saya' : 'Laporan publik'} intro={mine ? 'Pantau status dan riwayat laporan yang kamu kirim.' : 'Laporan yang boleh dipublikasikan. Identitas pelapor tidak ditampilkan.'}>
-      <Filters {...f} />
-      {f.list.length ? (
+    <Page wide title="Laporan publik" intro="Laporan yang boleh dipublikasikan. Identitas pelapor tidak ditampilkan.">
+      <Filters q={f.q} setQ={f.setQ} st={f.st} setSt={f.setSt} cat={f.cat} setCat={f.setCat} />
+      {f.error ? (
+        <div role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
+          <p className="font-bold">{f.error}</p>
+          <button type="button" onClick={() => void f.reload()} className="mt-3 rounded-xl bg-red-800 px-3.5 py-2 text-xs font-bold text-white">
+            Muat Ulang
+          </button>
+        </div>
+      ) : f.loading && f.list.length === 0 ? (
+        <div role="status" className="mt-6 grid gap-3 md:grid-cols-2">
+          {[1, 2, 3, 4].map((n) => <div key={n} className="h-20 animate-pulse rounded-2xl bg-white dark:bg-slate-900" />)}
+        </div>
+      ) : f.list.length ? (
         <ul className="mt-6 grid gap-3 md:grid-cols-2"><AnimatePresence mode="popLayout" initial>{f.list.map((r, i) => <Row key={r.id} r={r} i={i} />)}</AnimatePresence></ul>
       ) : (
         <p className="mt-8 rounded-2xl border border-dashed border-line bg-white p-8 text-center text-muted dark:bg-slate-900">
-          {mine ? 'Kamu belum punya laporan. Temukan fasilitas rusak? Buat laporan pertamamu.' : 'Tidak ada laporan yang cocok dengan filter ini.'}
+          Tidak ada laporan publik yang cocok dengan filter ini.
         </p>
       )}
     </Page>
@@ -66,16 +88,20 @@ export function ReportsPage({ mine = false }: { mine?: boolean }) {
 }
 
 export function MapPage() {
-  const f = useFiltered(false)
+  const f = useFiltered()
+  const geoList = useMemo(() => f.list.filter((r) => r.lat != null && r.lng != null), [f.list])
   return (
-    <Page wide title="Peta laporan" intro="Titik berwarna menunjukkan status laporan. Daftar di samping adalah alternatif peta.">
-      <Filters {...f} />
-      <div className="mt-4"><Legend /></div>
+    <Page wide title="Peta laporan" intro="Titik berwarna menunjukkan status laporan. Daftar di samping adalah alternatif aksesibel peta.">
+      <Filters q={f.q} setQ={f.setQ} st={f.st} setSt={f.setSt} cat={f.cat} setCat={f.setCat} />
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <Legend />
+        <span className="text-xs text-muted tabular-nums">{geoList.length} titik di peta · {f.list.length} total di daftar</span>
+      </div>
       <div className="mt-4 grid gap-6 lg:grid-cols-12">
-        <ReportMap reports={f.list} className="z-0 h-[420px] lg:col-span-8 lg:h-[620px]" />
+        <ReportMap reports={geoList} className="z-0 h-[420px] lg:col-span-8 lg:h-[620px]" />
         <ul className="grid max-h-[620px] grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-y-auto pb-1 lg:col-span-4"><AnimatePresence mode="popLayout" initial>{f.list.map((r, i) => <Row key={r.id} r={r} i={i} />)}</AnimatePresence></ul>
       </div>
-      <p className="mt-4 text-xs text-muted">Titik pada peta berasal dari data simulasi.</p>
+      <p className="mt-4 text-xs text-muted">Laporan bertanda Simulasi adalah data contoh berlabel; laporan dengan lokasi manual tampil pada daftar.</p>
     </Page>
   )
 }
