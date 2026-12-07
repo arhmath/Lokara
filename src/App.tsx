@@ -1,0 +1,180 @@
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
+import { AuthProvider, useAuth, type Role } from './lib/auth'
+import { ThemeProvider } from './lib/theme'
+import Landing from './pages/Landing'
+
+const Auth = lazy(() => import('./pages/Auth'))
+const Detail = lazy(() => import('./pages/Detail'))
+const Create = lazy(() => import('./pages/Create'))
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const CitizenReportsPage = lazy(() =>
+  import('./pages/CitizenPages').then((m) => ({ default: m.CitizenReportsPage })),
+)
+const CitizenMapPage = lazy(() =>
+  import('./pages/CitizenPages').then((m) => ({ default: m.CitizenMapPage })),
+)
+const CitizenNotificationsPage = lazy(() =>
+  import('./pages/CitizenPages').then((m) => ({ default: m.CitizenNotificationsPage })),
+)
+const CitizenProfilePage = lazy(() =>
+  import('./pages/CitizenPages').then((m) => ({ default: m.CitizenProfilePage })),
+)
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'))
+const AdminReportsPage = lazy(() =>
+  import('./pages/AdminPages').then((m) => ({ default: m.AdminReportsPage })),
+)
+const AdminStatisticsPage = lazy(() =>
+  import('./pages/AdminPages').then((m) => ({ default: m.AdminStatisticsPage })),
+)
+const AdminCategoriesPage = lazy(() =>
+  import('./pages/AdminPages').then((m) => ({ default: m.AdminCategoriesPage })),
+)
+const AdminSettingsPage = lazy(() =>
+  import('./pages/AdminPages').then((m) => ({ default: m.AdminSettingsPage })),
+)
+const ReportsPage = lazy(() => import('./pages/Browse').then((m) => ({ default: m.ReportsPage })))
+const MapPage = lazy(() => import('./pages/Browse').then((m) => ({ default: m.MapPage })))
+
+function Guard({ children, allowRole }: { children: ReactNode; allowRole?: Role }) {
+  const { user } = useAuth()
+  const loc = useLocation()
+  if (!user) return <Navigate to="/login" state={{ from: loc.pathname }} replace />
+  if (allowRole && user.role !== allowRole) {
+    return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/dashboard'} replace />
+  }
+  return <>{children}</>
+}
+
+const TITLES: [RegExp, string][] = [
+  [/^\/$/, 'Beranda'],
+  [/^\/map$/, 'Peta Laporan'],
+  [/^\/reports$/, 'Laporan Publik'],
+  [/^\/reports\//, 'Detail Laporan'],
+  [/^\/login$/, 'Masuk'],
+  [/^\/register$/, 'Daftar Akun'],
+  [/^\/dashboard$/, 'Ringkasan Warga'],
+  [/^\/dashboard\/reports\/create$/, 'Buat Laporan'],
+  [/^\/dashboard\/reports\//, 'Rincian Laporan'],
+  [/^\/dashboard\/reports$/, 'Laporan Saya'],
+  [/^\/dashboard\/map$/, 'Peta Sekitar'],
+  [/^\/dashboard\/notifications$/, 'Notifikasi'],
+  [/^\/dashboard\/profile$/, 'Profil Akun'],
+  [/^\/admin$/, 'Konsol Admin'],
+  [/^\/admin\/reports\//, 'Rincian Verifikasi'],
+  [/^\/admin\/reports$/, 'Verifikasi Laporan'],
+  [/^\/admin\/statistics$/, 'Analitik & Sebaran'],
+  [/^\/admin\/categories$/, 'Kategori & AI'],
+  [/^\/admin\/settings$/, 'Pengaturan Konsol'],
+]
+
+const titleOf = (path: string) => TITLES.find(([r]) => r.test(path))?.[1] ?? 'LOKARA'
+
+/**
+ * Tirai transisi dari bawah ke atas dengan teks "Menuju <Fitur>" untuk setiap perpindahan halaman/fitur.
+ * `<Routes>` tetap merender rute terbaru secara langsung agar login & StrictMode selalu konsisten.
+ */
+function Shell() {
+  const loc = useLocation()
+  const reduce = useReducedMotion()
+  const prevPath = useRef(loc.pathname)
+  const [curtain, setCurtain] = useState<{ key: number; label: string } | null>(null)
+  const seq = useRef(0)
+
+  useEffect(() => {
+    if (loc.pathname === prevPath.current) return
+    prevPath.current = loc.pathname
+    window.scrollTo(0, 0)
+
+    if (reduce) {
+      setCurtain(null)
+      return
+    }
+
+    seq.current += 1
+    const id = seq.current
+    setCurtain({ key: id, label: titleOf(loc.pathname) })
+    const timer = window.setTimeout(() => {
+      setCurtain((c) => (c?.key === id ? null : c))
+    }, 1350)
+    return () => window.clearTimeout(timer)
+  }, [loc.pathname, reduce])
+
+  return (
+    <>
+      <Suspense
+        fallback={
+          <div role="status" className="grid min-h-[40vh] place-items-center p-10 text-sm font-semibold text-muted">
+            Memuat tampilan LOKARA...
+          </div>
+        }
+      >
+        <Routes>
+          <Route path="/" element={<Landing />} />
+          <Route path="/map" element={<MapPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/reports/:id" element={<Detail />} />
+          <Route path="/login" element={<Auth mode="login" />} />
+          <Route path="/register" element={<Auth mode="register" />} />
+
+          {/* Area Warga (Mock Role: CITIZEN) */}
+          <Route path="/dashboard" element={<Guard allowRole="CITIZEN"><Dashboard /></Guard>} />
+          <Route path="/dashboard/reports" element={<Guard allowRole="CITIZEN"><CitizenReportsPage /></Guard>} />
+          <Route path="/dashboard/reports/create" element={<Guard allowRole="CITIZEN"><Create /></Guard>} />
+          <Route path="/dashboard/reports/:id" element={<Guard allowRole="CITIZEN"><Detail /></Guard>} />
+          <Route path="/dashboard/map" element={<Guard allowRole="CITIZEN"><CitizenMapPage /></Guard>} />
+          <Route path="/dashboard/notifications" element={<Guard allowRole="CITIZEN"><CitizenNotificationsPage /></Guard>} />
+          <Route path="/dashboard/profile" element={<Guard allowRole="CITIZEN"><CitizenProfilePage /></Guard>} />
+
+          {/* Area Admin (Mock Role: ADMIN) */}
+          <Route path="/admin" element={<Guard allowRole="ADMIN"><AdminDashboard /></Guard>} />
+          <Route path="/admin/reports" element={<Guard allowRole="ADMIN"><AdminReportsPage /></Guard>} />
+          <Route path="/admin/reports/:id" element={<Guard allowRole="ADMIN"><Detail /></Guard>} />
+          <Route path="/admin/statistics" element={<Guard allowRole="ADMIN"><AdminStatisticsPage /></Guard>} />
+          <Route path="/admin/categories" element={<Guard allowRole="ADMIN"><AdminCategoriesPage /></Guard>} />
+          <Route path="/admin/settings" element={<Guard allowRole="ADMIN"><AdminSettingsPage /></Guard>} />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+
+      <AnimatePresence>
+        {curtain && (
+          <motion.div
+            key={curtain.key}
+            role="status"
+            aria-label={`Membuka fitur ${curtain.label}`}
+            initial={{ y: '110%' }}
+            animate={{ y: ['110%', '0%', '0%', '-115%'] }}
+            transition={{ duration: 1.25, times: [0, 0.32, 0.68, 1], ease: [0.76, 0, 0.24, 1] }}
+            onAnimationComplete={() => setCurtain((c) => (c?.key === curtain.key ? null : c))}
+            className="pointer-events-none fixed inset-0 z-[100] grid place-items-center bg-[#172b4d] text-white dark:bg-slate-950"
+          >
+            <div aria-hidden="true" className="absolute inset-x-0 -top-[6vw] h-[6vw] rounded-t-[100%] bg-[#172b4d] dark:bg-slate-950" />
+            <div aria-hidden="true" className="absolute inset-x-0 -bottom-[6vw] h-[6vw] rounded-b-[100%] bg-[#172b4d] dark:bg-slate-950" />
+            <div className="px-6 text-center">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/70">Menuju</p>
+              <p className="mt-2 font-display text-4xl font-extrabold tracking-tight sm:text-6xl">{curtain.label}</p>
+              <span className="mx-auto mt-5 block h-1 w-16 rounded-full bg-progress" />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  )
+}
+
+export default function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <ThemeProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <Shell />
+          </BrowserRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    </MotionConfig>
+  )
+}

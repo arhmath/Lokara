@@ -1,0 +1,665 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { motion } from 'motion/react'
+import {
+  Activity,
+  AlertCircle,
+  CheckCircle2,
+  Clock3,
+  MapPin,
+  Moon,
+  RefreshCcw,
+  Search,
+  Sparkles,
+  Sun,
+  X,
+} from 'lucide-react'
+import { DashboardShell } from '../components/dashboard/DashboardShell'
+import { AdminQueueTable } from '../components/dashboard/AdminQueueTable'
+import { AdminActionPanel } from '../components/dashboard/AdminActionPanel'
+import { InflowChart } from '../components/dashboard/InflowChart'
+import { StatusMixChart } from '../components/dashboard/StatusMixChart'
+import { CategoryRankChart } from '../components/dashboard/CategoryRankChart'
+import { AreaDistributionChart } from '../components/dashboard/AreaDistributionChart'
+import { Panel } from '../components/dashboard/Panel'
+import { CategoryIsoArt, EmptyCityArt } from '../components/dashboard/CivicIllustrations'
+import { CountUp } from '../components/fx'
+import { btnGhost, inputCls } from '../components/ui'
+import {
+  allPriorities,
+  allStatuses,
+  categories,
+  regions,
+  type Priority,
+  type Status,
+} from '../data'
+import { useTheme } from '../lib/theme'
+import { loadReports, resetDemoReports, subscribeReports, type Report } from '../lib/store'
+
+/** Halaman /admin/reports: Meja manajemen & verifikasi laporan lengkap (FR-08, FR-09, FR-10). */
+export function AdminReportsPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [reports, setReports] = useState<Report[]>(() => loadReports())
+
+  const [q, setQ] = useState('')
+  const [areaFilter, setAreaFilter] = useState('ALL')
+  const [catFilter, setCatFilter] = useState(() => searchParams.get('category') ?? 'ALL')
+  const [statusFilter, setStatusFilter] = useState<'ALL' | Status>(
+    () => (searchParams.get('status') as Status) || 'ALL',
+  )
+  const [priorityFilter, setPriorityFilter] = useState<'ALL' | 'UNSET' | Priority>('ALL')
+
+  useEffect(() => subscribeReports(() => setReports(loadReports())), [])
+
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    return reports.filter((r) => {
+      if (areaFilter !== 'ALL' && r.area !== areaFilter) return false
+      if (catFilter !== 'ALL' && r.category !== catFilter) return false
+      if (statusFilter !== 'ALL' && r.status !== statusFilter) return false
+      if (priorityFilter === 'UNSET' && r.priority) return false
+      if (priorityFilter !== 'ALL' && priorityFilter !== 'UNSET' && r.priority !== priorityFilter) return false
+      if (needle && !`${r.code} ${r.title} ${r.area} ${r.category}`.toLowerCase().includes(needle)) return false
+      return true
+    })
+  }, [reports, q, areaFilter, catFilter, statusFilter, priorityFilter])
+
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => searchParams.get('select') ?? loadReports()[0]?.id ?? null,
+  )
+
+  const selected = filtered.find((r) => r.id === selectedId) ?? filtered[0] ?? null
+
+  const resetFilters = () => {
+    setQ('')
+    setAreaFilter('ALL')
+    setCatFilter('ALL')
+    setStatusFilter('ALL')
+    setPriorityFilter('ALL')
+    setSearchParams({})
+  }
+
+  return (
+    <DashboardShell
+      role="admin"
+      title="Manajemen & Verifikasi Laporan"
+      subtitle="Saring laporan warga menurut kecamatan, kategori, status, dan tingkat prioritas, lalu perbarui tindak lanjut."
+      headerActions={
+        (q || areaFilter !== 'ALL' || catFilter !== 'ALL' || statusFilter !== 'ALL' || priorityFilter !== 'ALL') ? (
+          <button type="button" onClick={resetFilters} className={`${btnGhost} !px-4 !py-2 text-xs`}>
+            Reset Penyaring
+          </button>
+        ) : undefined
+      }
+    >
+      {/* Bar Penyaring Multi-Dimensi */}
+      <section
+        aria-label="Filter manajemen laporan admin"
+        className="mb-6 rounded-2xl border border-line bg-white p-4 shadow-soft dark:bg-slate-900"
+      >
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-12">
+          <div className="sm:col-span-2 lg:col-span-4 xl:col-span-4">
+            <label htmlFor="adm-q" className="mb-1 block text-xs font-bold text-muted">
+              Cari kode atau lokasi
+            </label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+              <input
+                id="adm-q"
+                type="search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Mis. LOK-0042 atau Diponegoro"
+                className={`${inputCls} pl-10 text-sm`}
+              />
+            </div>
+          </div>
+
+          <div className="xl:col-span-2">
+            <label htmlFor="adm-area" className="mb-1 block text-xs font-bold text-muted">
+              Kecamatan
+            </label>
+            <select
+              id="adm-area"
+              value={areaFilter}
+              onChange={(e) => setAreaFilter(e.target.value)}
+              className={`${inputCls} text-sm`}
+            >
+              <option value="ALL">Semua Kecamatan</option>
+              {regions.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="xl:col-span-2">
+            <label htmlFor="adm-cat-f" className="mb-1 block text-xs font-bold text-muted">
+              Kategori
+            </label>
+            <select
+              id="adm-cat-f"
+              value={catFilter}
+              onChange={(e) => setCatFilter(e.target.value)}
+              className={`${inputCls} text-sm`}
+            >
+              <option value="ALL">Semua Kategori</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.name}>
+                  {c.shortName}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="xl:col-span-2">
+            <label htmlFor="adm-st-f" className="mb-1 block text-xs font-bold text-muted">
+              Status
+            </label>
+            <select
+              id="adm-st-f"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as 'ALL' | Status)}
+              className={`${inputCls} text-sm`}
+            >
+              <option value="ALL">Semua Status</option>
+              {allStatuses.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="xl:col-span-2">
+            <label htmlFor="adm-pr-f" className="mb-1 block text-xs font-bold text-muted">
+              Prioritas
+            </label>
+            <select
+              id="adm-pr-f"
+              value={priorityFilter}
+              onChange={(e) => setPriorityFilter(e.target.value as 'ALL' | 'UNSET' | Priority)}
+              className={`${inputCls} text-sm`}
+            >
+              <option value="ALL">Semua Prioritas</option>
+              <option value="UNSET">Belum ditetapkan</option>
+              {allPriorities.map((p) => (
+                <option key={p} value={p}>
+                  Prioritas {p}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid gap-6 xl:grid-cols-12">
+        <AdminQueueTable
+          reports={filtered}
+          selectedId={selected?.id ?? null}
+          onSelect={(r) => setSelectedId(r.id)}
+          onResetFilters={resetFilters}
+        />
+        <AdminActionPanel
+          selected={selected}
+          allReports={reports}
+          onUpdated={(next) => setReports(next)}
+        />
+      </div>
+    </DashboardShell>
+  )
+}
+
+/** Halaman /admin/statistics: Statistik & sebaran laporan (FR-07 & FR-11). */
+export function AdminStatisticsPage() {
+  const [reports, setReports] = useState<Report[]>(() => loadReports())
+  const [selectedArea, setSelectedArea] = useState<string | null>(null)
+  useEffect(() => subscribeReports(() => setReports(loadReports())), [])
+
+  const scoped = useMemo(
+    () => (selectedArea ? reports.filter((r) => r.area === selectedArea) : reports),
+    [reports, selectedArea],
+  )
+
+  const summary = useMemo(() => {
+    const total = scoped.length
+    const waiting = scoped.filter((r) => r.status === 'Menunggu Verifikasi').length
+    const active = scoped.filter((r) =>
+      ['Terverifikasi', 'Dalam Koordinasi', 'Dalam Penanganan'].includes(r.status),
+    ).length
+    const done = scoped.filter((r) => r.status === 'Selesai').length
+    const rate = total ? Math.round((done / total) * 100) : 0
+    return { total, waiting, active, done, rate }
+  }, [scoped])
+
+  const regionTable = useMemo(() => {
+    return regions.map((reg) => {
+      const subset = reports.filter((r) => r.area === reg)
+      return {
+        region: reg,
+        total: subset.length,
+        waiting: subset.filter((r) => r.status === 'Menunggu Verifikasi').length,
+        active: subset.filter((r) =>
+          ['Terverifikasi', 'Dalam Koordinasi', 'Dalam Penanganan'].includes(r.status),
+        ).length,
+        done: subset.filter((r) => r.status === 'Selesai').length,
+      }
+    })
+  }, [reports])
+
+  return (
+    <DashboardShell
+      role="admin"
+      title="Analitik & Sebaran Laporan"
+      subtitle="Ringkasan tren harian, proporsi verifikasi, serta distribusi masalah per kategori dan kecamatan di Kota Palu."
+      headerActions={
+        selectedArea ? (
+          <button
+            type="button"
+            onClick={() => setSelectedArea(null)}
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-civic/35 bg-haze px-3.5 py-2 text-xs font-bold text-civic transition-colors hover:bg-civic hover:text-white dark:bg-blue-950/60"
+          >
+            <MapPin className="size-3.5" aria-hidden="true" />
+            <span>Filter: {selectedArea}</span>
+            <X className="size-3.5" aria-hidden="true" />
+          </button>
+        ) : undefined
+      }
+    >
+      {/* Ringkasan Eksekutif 4 Metrik dengan CountUp */}
+      <section aria-label="Ringkasan metrik analitik" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          {
+            label: 'Total Laporan Tercatat',
+            value: summary.total,
+            suffix: '',
+            hint: selectedArea ? `Khusus Kecamatan ${selectedArea}` : 'Seluruh Kota Palu',
+            icon: Activity,
+            accent: 'text-civic',
+            badgeBg: 'bg-haze text-civic dark:bg-blue-950/70 dark:text-blue-200',
+          },
+          {
+            label: 'Baru Masuk (Menunggu)',
+            value: summary.waiting,
+            suffix: '',
+            hint: 'Belum diverifikasi admin',
+            icon: Clock3,
+            accent: 'text-amber-700 dark:text-amber-300',
+            badgeBg: 'bg-amber-100/80 text-amber-900 dark:bg-amber-950/70 dark:text-amber-200',
+          },
+          {
+            label: 'Diverifikasi & Diproses',
+            value: summary.active,
+            suffix: '',
+            hint: 'Koordinasi & penanganan aktif',
+            icon: AlertCircle,
+            accent: 'text-coral',
+            badgeBg: 'bg-orange-100/80 text-coral dark:bg-orange-950/70 dark:text-orange-200',
+          },
+          {
+            label: 'Tingkat Penyelesaian',
+            value: summary.rate,
+            suffix: '%',
+            hint: `${summary.done} laporan berstatus Selesai`,
+            icon: CheckCircle2,
+            accent: 'text-progress-deep',
+            badgeBg: 'bg-emerald-100/80 text-progress-deep dark:bg-emerald-950/70 dark:text-emerald-200',
+          },
+        ].map((cardItem, idx) => {
+          const Icon = cardItem.icon
+          return (
+            <motion.div
+              key={cardItem.label}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
+              className="rounded-3xl border border-line bg-white p-5 shadow-soft dark:border-slate-800 dark:bg-slate-900"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-muted">{cardItem.label}</span>
+                <span className={`grid size-8 place-items-center rounded-xl ${cardItem.badgeBg}`}>
+                  <Icon className="size-4" aria-hidden="true" />
+                </span>
+              </div>
+              <p className={`mt-3 font-display text-3xl font-extrabold tracking-tight tabular-nums ${cardItem.accent}`}>
+                <CountUp to={cardItem.value} />
+                {cardItem.suffix}
+              </p>
+              <p className="mt-1 text-xs font-medium text-muted">{cardItem.hint}</p>
+            </motion.div>
+          )
+        })}
+      </section>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-12">
+        <InflowChart items={scoped} regionLabel={selectedArea ?? undefined} />
+        <StatusMixChart items={scoped} />
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-12">
+        <CategoryRankChart items={scoped} />
+        <AreaDistributionChart
+          items={reports}
+          selectedArea={selectedArea}
+          onSelectArea={setSelectedArea}
+        />
+      </div>
+
+      <Panel
+        title="Rekapitulasi Status per Kecamatan (Alternatif Tekstual Grafik)"
+        subtitle="Klik baris kecamatan untuk memfokuskan seluruh grafik di atas ke wilayah tersebut"
+        className="mt-6"
+        aside={
+          <span className="text-[11px] font-semibold text-muted">
+            Simulasi Kota Palu · PRD FR-11
+          </span>
+        }
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-line text-xs font-bold text-muted">
+              <tr>
+                <th className="pb-3 pr-3">Kecamatan</th>
+                <th className="pb-3 pr-3 text-right">Total</th>
+                <th className="pb-3 pr-3 text-right">Baru Masuk</th>
+                <th className="pb-3 pr-3 text-right">Diverifikasi / Diproses</th>
+                <th className="pb-3 pr-4 text-right">Selesai</th>
+                <th className="hidden pb-3 sm:table-cell">Proporsi Penanganan</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {regionTable.map((row, idx) => {
+                const isSelected = selectedArea === row.region
+                const rowTotal = Math.max(row.total, 1)
+                const donePct = (row.done / rowTotal) * 100
+                const activePct = (row.active / rowTotal) * 100
+                const waitPct = Math.max(0, 100 - donePct - activePct)
+
+                return (
+                  <motion.tr
+                    key={row.region}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.28, delay: idx * 0.03 }}
+                    onClick={() => setSelectedArea(isSelected ? null : row.region)}
+                    className={`cursor-pointer transition-colors ${
+                      isSelected
+                        ? 'bg-haze/70 dark:bg-blue-950/40'
+                        : 'hover:bg-cloud/60 dark:hover:bg-slate-800/50'
+                    }`}
+                  >
+                    <td className="py-3 pr-3 font-bold text-navy">
+                      <span className="inline-flex items-center gap-2">
+                        {isSelected && <span className="size-2 rounded-full bg-civic" aria-hidden="true" />}
+                        {row.region}
+                      </span>
+                    </td>
+                    <td className="py-3 pr-3 text-right font-bold text-navy tabular-nums">{row.total}</td>
+                    <td className="py-3 pr-3 text-right text-amber-800 tabular-nums dark:text-amber-300">{row.waiting}</td>
+                    <td className="py-3 pr-3 text-right text-civic tabular-nums dark:text-blue-300">{row.active}</td>
+                    <td className="py-3 pr-4 text-right font-bold text-progress-deep tabular-nums">{row.done}</td>
+                    <td className="hidden w-44 py-3 sm:table-cell">
+                      <div className="flex h-2 w-full overflow-hidden rounded-full bg-haze dark:bg-slate-800" aria-hidden="true">
+                        {row.total > 0 && (
+                          <>
+                            <span style={{ width: `${donePct}%` }} className="h-full bg-progress" />
+                            <span style={{ width: `${activePct}%` }} className="h-full bg-civic" />
+                            <span style={{ width: `${waitPct}%` }} className="h-full bg-amber-500" />
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </motion.tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    </DashboardShell>
+  )
+}
+
+/** Halaman /admin/categories: Pengelolaan 8 kategori & dukungan AI Computer Vision (PRD Bagian 7 & FR-03). */
+export function AdminCategoriesPage() {
+  const [reports, setReports] = useState<Report[]>(() => loadReports())
+  useEffect(() => subscribeReports(() => setReports(loadReports())), [])
+
+  return (
+    <DashboardShell
+      role="admin"
+      title="Kategori Kerusakan & Asisten AI"
+      subtitle="Daftar delapan kategori fasilitas publik MVP beserta cakupan asisten klasifikasi awal berbasis foto (PRD Bagian 7 & FR-03)."
+    >
+      <div className="mb-6 rounded-2xl border border-line bg-white p-5 shadow-soft dark:bg-slate-900">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-2xl">
+            <p className="inline-flex items-center gap-1.5 text-xs font-extrabold text-civic">
+              <Sparkles className="size-4" aria-hidden="true" />
+              Peran AI Computer Vision pada MVP
+            </p>
+            <h2 className="mt-1 font-display text-lg font-extrabold text-navy">
+              AI bertugas memberi rekomendasi awal, bukan memutus validitas laporan
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Tiga kategori permukaan jalan dan trotoar menjadi fokus rekomendasi awal foto beserta pemeriksaan kecerahan/kontras dasar. Lima kategori lainnya tetap dilaporkan manual dan seluruhnya wajib melalui verifikasi admin.
+            </p>
+          </div>
+          <span className="rounded-xl bg-haze px-3.5 py-2 text-xs font-extrabold text-civic tabular-nums dark:bg-blue-950/60 dark:text-blue-200">
+            3 Didukung Saran AI · 5 Manual
+          </span>
+        </div>
+      </div>
+
+      <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {categories.map((cat) => {
+          const count = reports.filter((r) => r.category === cat.name).length
+          return (
+            <li
+              key={cat.id}
+              className="flex flex-col justify-between rounded-2xl border border-line bg-white p-5 shadow-soft transition-shadow hover:shadow-lift dark:bg-slate-900"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="grid h-16 w-20 place-items-center rounded-xl border border-line bg-cloud/70 dark:bg-slate-800">
+                    <CategoryIsoArt categoryName={cat.name} className="h-14 w-18" />
+                  </div>
+                  <span className="rounded-lg bg-cloud px-2.5 py-1 font-display text-xs font-extrabold text-navy tabular-nums dark:bg-slate-800">
+                    {count} laporan
+                  </span>
+                </div>
+
+                <h3 className="mt-4 font-display text-base font-extrabold leading-snug text-navy">
+                  {cat.name}
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-muted">{cat.description}</p>
+              </div>
+
+              <div className="mt-4 space-y-2.5 border-t border-line/80 pt-3.5 text-xs">
+                <div>
+                  <span className="block text-[11px] font-bold text-muted">Unit Koordinasi Utama:</span>
+                  <span className="font-semibold text-navy">{cat.unit}</span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  {cat.ai ? (
+                    <span className="rounded-full border border-emerald-300/80 bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-200">
+                      Saran Awal AI
+                    </span>
+                  ) : (
+                    <span className="rounded-full border border-line bg-cloud px-2.5 py-0.5 text-[11px] font-semibold text-muted dark:bg-slate-800">
+                      Kategori Manual
+                    </span>
+                  )}
+                  <Link
+                    to={`/admin/reports?category=${encodeURIComponent(cat.name)}`}
+                    className="font-bold text-civic hover:underline"
+                  >
+                    Lihat Antrean
+                  </Link>
+                </div>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </DashboardShell>
+  )
+}
+
+/** Halaman /admin/settings: Pengaturan dasar konsol, simulasi UI States (R-27), dan reset data demo. */
+export function AdminSettingsPage() {
+  const { theme, toggle } = useTheme()
+  const [previewState, setPreviewState] = useState<'normal' | 'empty' | 'loading' | 'error'>('normal')
+  const [resetDone, setResetDone] = useState('')
+
+  const doReset = () => {
+    resetDemoReports()
+    setResetDone('Seluruh data laporan simulasi Kota Palu berhasil dikembalikan ke kondisi awal.')
+  }
+
+  return (
+    <DashboardShell
+      role="admin"
+      title="Pengaturan Konsol Admin"
+      subtitle="Atur tema tampilan operator, tinjau panduan verifikasi, dan kelola data simulasi demonstrasi."
+    >
+      <div className="grid gap-6 xl:grid-cols-12">
+        <div className="space-y-6 xl:col-span-6">
+          <Panel title="Tema & Pengelolaan Data Simulasi" accentTop="civic">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
+              <div>
+                <p className="text-sm font-bold text-navy">Mode Warna Konsol</p>
+                <p className="text-xs text-muted">
+                  Mode aktif: {theme === 'dark' ? 'Gelap' : 'Terang'}. Seluruh komponen diuji pada kedua tema.
+                </p>
+              </div>
+              <button type="button" onClick={toggle} className={`${btnGhost} !px-4 !py-2.5 text-xs`}>
+                {theme === 'dark' ? <Sun className="size-4" aria-hidden="true" /> : <Moon className="size-4" aria-hidden="true" />}
+                Ubah ke {theme === 'dark' ? 'Terang' : 'Gelap'}
+              </button>
+            </div>
+
+            <div className="pt-4">
+              <p className="text-sm font-bold text-navy">Pulihkan Data Simulasi Kota Palu</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                Mengembalikan sembilan contoh laporan awal beserta riwayat statusnya untuk keperluan presentasi atau pengujian ulang.
+              </p>
+              <button
+                type="button"
+                onClick={doReset}
+                className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-orange-300 bg-orange-50 px-4 py-2.5 text-xs font-bold text-orange-950 transition-colors hover:bg-coral hover:text-white dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-200"
+              >
+                <RefreshCcw className="size-4" aria-hidden="true" />
+                Reset Data Demo Sekarang
+              </button>
+              {resetDone && (
+                <p role="status" className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-progress-deep">
+                  <CheckCircle2 className="size-4" aria-hidden="true" />
+                  {resetDone}
+                </p>
+              )}
+            </div>
+          </Panel>
+
+          <Panel title="Standar Operasional Verifikasi (PRD Bagian 8 & 19)" accentTop="amber">
+            <ol className="space-y-2.5 text-xs leading-relaxed text-navy">
+              <li className="rounded-xl bg-cloud/70 p-3 dark:bg-slate-800/70">
+                <strong className="font-bold">1. Verifikasi Awal:</strong> Pastikan objek foto relevan, tidak mengandung data pribadi sensitif, dan lokasi berada di ruang publik.
+              </li>
+              <li className="rounded-xl bg-cloud/70 p-3 dark:bg-slate-800/70">
+                <strong className="font-bold">2. Dalam Koordinasi vs Dalam Penanganan:</strong> Gunakan Dalam Koordinasi saat pesan baru diteruskan. Pindahkan ke Dalam Penanganan hanya sesudah unit terkait memberi konfirmasi tindakan.
+              </li>
+              <li className="rounded-xl bg-cloud/70 p-3 dark:bg-slate-800/70">
+                <strong className="font-bold">3. Bukti Penyelesaian:</strong> Status Selesai wajib menyertakan keterangan sumber konfirmasi atau foto sebelum/sesudah yang telah diperiksa.
+              </li>
+            </ol>
+          </Panel>
+        </div>
+
+        {/* Simulator 3 State Data (Empty, Loading, Error) untuk pengujian ketahanan antarmuka (R-27) */}
+        <Panel
+          title="Pratinjau Ketahanan Status Antarmuka"
+          subtitle="Uji tampilan saat data sedang dimuat, kosong, atau mengalami gangguan penyimpanan"
+          accentTop="coral"
+          className="xl:col-span-6"
+        >
+          <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Pilih kondisi antarmuka">
+            {([
+              ['normal', 'Kondisi Normal'],
+              ['loading', 'Sedang Memuat'],
+              ['empty', 'Data Kosong'],
+              ['error', 'Gangguan Akses'],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={previewState === key}
+                onClick={() => setPreviewState(key)}
+                className={`min-h-10 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                  previewState === key
+                    ? 'border-civic bg-civic text-white'
+                    : 'border-line bg-cloud/60 text-navy hover:border-civic dark:bg-slate-800'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="rounded-2xl border border-line bg-cloud/40 p-5 dark:bg-slate-800/40">
+            {previewState === 'normal' && (
+              <div className="space-y-2 text-xs">
+                <p className="inline-flex items-center gap-1.5 font-bold text-progress-deep">
+                  <CheckCircle2 className="size-4" aria-hidden="true" />
+                  Penyimpanan lokal aktif &amp; sinkron
+                </p>
+                <p className="leading-relaxed text-muted">
+                  Seluruh komponen tabel antrean, peta 2D, dan diorama 3D menerima pembaruan status secara langsung tanpa memuat ulang halaman.
+                </p>
+              </div>
+            )}
+
+            {previewState === 'loading' && (
+              <div role="status" className="space-y-3">
+                <p className="text-xs font-bold text-navy">Memuat antrean verifikasi Kota Palu...</p>
+                <div className="h-12 animate-pulse rounded-xl bg-line/80" />
+                <div className="h-12 animate-pulse rounded-xl bg-line/60" />
+              </div>
+            )}
+
+            {previewState === 'empty' && (
+              <div className="text-center">
+                <EmptyCityArt className="mx-auto h-24 w-36" />
+                <p className="mt-2 font-display text-sm font-bold text-navy">Belum ada laporan pada antrean ini</p>
+                <p className="mt-1 text-xs text-muted">
+                  Semua laporan yang masuk telah selesai diverifikasi atau belum ada kiriman baru hari ini.
+                </p>
+              </div>
+            )}
+
+            {previewState === 'error' && (
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200">
+                <p className="flex items-center gap-1.5 font-bold">
+                  <AlertCircle className="size-4" aria-hidden="true" />
+                  Gagal memuat daftar laporan dari penyimpanan
+                </p>
+                <p className="mt-1 leading-relaxed">
+                  Periksa izin penyimpanan browser atau pulihkan data simulasi untuk mencoba kembali.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setPreviewState('normal')}
+                  className="mt-3 rounded-lg bg-red-800 px-3 py-1.5 font-bold text-white"
+                >
+                  Coba Lagi
+                </button>
+              </div>
+            )}
+          </div>
+        </Panel>
+      </div>
+    </DashboardShell>
+  )
+}

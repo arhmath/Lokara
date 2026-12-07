@@ -85,3 +85,11 @@ Desktop.ini
 # LOCAL TOOLING
 # ==========================================
 .python-version
+
+# ==========================================
+# EXTRA NODEJS
+# ==========================================
+node_modules/
+dist/
+.env
+.DS_Store
