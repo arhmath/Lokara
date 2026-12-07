@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlparse
 
 from lokara.ai_client import AIClient
 from lokara.config import Settings
-from lokara.constants import DIY_REGIONS, PRIORITIES, REPORT_STATUSES
+from lokara.constants import PALU_REGIONS, PRIORITIES, REPORT_STATUSES
 from lokara.db import create_connection, init_db
 from lokara.security import PersistentRateLimiter, RateLimiter
 from lokara.services import AppError, ForbiddenError, LokaraService, ValidationError
@@ -187,7 +187,7 @@ def make_handler(service: LokaraService, limiter: RateLimiter, settings: Setting
                 self._send_json(
                     200,
                     {
-                        "regions": list(DIY_REGIONS),
+                        "regions": list(PALU_REGIONS),
                         "statuses": list(REPORT_STATUSES),
                         "priorities": list(PRIORITIES),
                     },

@@ -5,7 +5,7 @@ import sqlite3
 import threading
 import uuid
 
-from lokara.constants import INITIAL_CATEGORIES
+from lokara.constants import INITIAL_CATEGORIES, PALU_REGIONS
 
 
 SCHEMA_SQL = """
@@ -359,7 +359,7 @@ def init_db(conn, enable_postgis: bool = True) -> None:
             (str(uuid.uuid4()), slug, name, desc, 1 if is_ai else 0, now),
         )
     defaults = {
-        "pilot_regions": "Kota Yogyakarta,Kabupaten Sleman,Kabupaten Bantul,Kabupaten Kulon Progo,Kabupaten Gunungkidul",
+        "pilot_regions": ",".join(PALU_REGIONS),
         "ai_enabled": "true",
         "auto_approve_initial_images": "false",
         "retention_days": "365",

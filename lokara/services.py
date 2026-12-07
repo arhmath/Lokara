@@ -13,7 +13,7 @@ from ai_service.analyzer import haversine_meters
 from lokara.ai_client import AIClient
 from lokara.config import Settings
 from lokara.constants import (
-    DIY_REGIONS,
+    PALU_REGIONS,
     IMAGE_TYPES,
     MODERATION_STATUSES,
     PRIORITIES,
@@ -317,8 +317,8 @@ class LokaraService:
             raise ValidationError("Title must be between 5 and 150 characters")
         if len(description) < 10 or len(description) > 2000:
             raise ValidationError("Description must be between 10 and 2000 characters")
-        if region not in DIY_REGIONS:
-            raise ValidationError(f"Region must be one of DIY areas: {', '.join(DIY_REGIONS)}")
+        if region not in PALU_REGIONS:
+            raise ValidationError(f"Region must be one of Kota Palu areas: {', '.join(PALU_REGIONS)}")
         if len(public_location_label) < 3 or len(public_location_label) > 200:
             raise ValidationError("public_location_label must be between 3 and 200 characters")
         if visibility not in VISIBILITIES:
@@ -1048,7 +1048,7 @@ class LokaraService:
             )
         ]
 
-        by_region_map = {reg: 0 for reg in DIY_REGIONS}
+        by_region_map = {reg: 0 for reg in PALU_REGIONS}
         for r in self.conn.execute(f"SELECT region, COUNT(*) AS cnt FROM reports r {demo_filter} GROUP BY region"):
             by_region_map[r["region"]] = r["cnt"]
 

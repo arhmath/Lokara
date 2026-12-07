@@ -89,7 +89,7 @@ def evaluate_model(dataset_dir: str | None = None) -> dict:
     else:
         dataset = _make_synthetic_dataset()
         dataset_type = "synthetic_benchmark_only"
-        note = "Evaluated on synthetic test fixtures only; field accuracy requires labeled Yogyakarta field photos."
+        note = "Evaluated on synthetic test fixtures only; field accuracy requires labeled Kota Palu field photos."
 
     labels = list(SUPPORTED_CATEGORIES)
     idx = {label: i for i, label in enumerate(labels)}

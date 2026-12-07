@@ -19,13 +19,13 @@ python3 -m lokara.server
 # Or run with Docker Compose
 docker compose up --build
 
-# Optional: seed explicitly labeled demo data for DIY regions
+# Optional: seed explicitly labeled demo data for Kota Palu regions
 python3 -m lokara.seed
 ```
 
 ## Implementasi PRD (Non-Frontend)
 
-- [x] **Section 5 & 7 — Wilayah DIY & Kategori Awal:** Validasi 5 wilayah DIY (`Kota Yogyakarta`, `Kabupaten Sleman`, `Kabupaten Bantul`, `Kabupaten Kulon Progo`, `Kabupaten Gunungkidul`) dan seeding 8 kategori awal (`Category` table).
+- [x] **Section 5 & 7 — Wilayah Kota Palu & Kategori Awal:** Validasi 8 kecamatan Kota Palu (`Palu Timur`, `Palu Barat`, `Palu Selatan`, `Palu Utara`, `Mantikulore`, `Tatanga`, `Ulujadi`, `Tawaeli`) dan seeding 8 kategori awal (`Category` table).
 - [x] **Section 7.1 — Prioritas Laporan:** Prioritas (`LOW`, `MEDIUM`, `HIGH`) default `null` saat laporan dibuat dan hanya dapat ditetapkan oleh admin.
 - [x] **FR-01 — Autentikasi, Profil & RBAC:** Register (`CITIZEN` only), login JWT, logout dengan token revocation, update profil/password, dan proteksi endpoint `/api/admin/*`.
 - [x] **FR-02 — Pembuatan Laporan & Validasi:** Validasi judul/deskripsi/kategori/lokasi, kode laporan unik `LKR-YYYYMMDD-XXXXXX`, validasi magic-byte foto (JPEG/PNG/WebP), batas ukuran, stripping EXIF, dan kompresi gambar.

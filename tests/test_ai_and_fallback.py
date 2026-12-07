@@ -126,10 +126,10 @@ class TestAIAndFallback(unittest.TestCase):
                 "Lubang jalan tetap terkirim",
                 "Walaupun layanan AI mati, laporan manual harus berhasil.",
                 "jalan-berlubang",
-                "Kota Yogyakarta",
-                "Jalan Magelang",
-                latitude=-7.77,
-                longitude=110.36,
+                "Palu Timur",
+                "Jalan Sam Ratulangi",
+                latitude=-0.8965,
+                longitude=119.8765,
                 image_bytes=buf.getvalue(),
             )
             self.assertEqual(rep["ai_analysis"]["status"], "UNAVAILABLE")

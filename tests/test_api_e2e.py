@@ -91,13 +91,13 @@ class TestApiEndToEnd(unittest.TestCase):
             "POST",
             f"{self.base_url}/api/reports",
             {
-                "title": "Jalan berlubang di Gejayan",
+                "title": "Jalan berlubang di Jl. Sam Ratulangi",
                 "description": "Lubang cukup dalam di sebelah timur jalan.",
                 "category_id": "jalan-berlubang",
-                "region": "Kabupaten Sleman",
-                "public_location_label": "Jalan Affandi (Gejayan), Sleman",
-                "latitude": -7.7685,
-                "longitude": 110.3895,
+                "region": "Palu Timur",
+                "public_location_label": "Jl. Sam Ratulangi, Palu Timur",
+                "latitude": -0.8965,
+                "longitude": 119.8765,
                 "image_base64": b64_img,
             },
             citizen_token,
@@ -130,7 +130,7 @@ class TestApiEndToEnd(unittest.TestCase):
             "POST",
             f"{self.base_url}/api/admin/reports/{report_id}/follow-ups",
             {
-                "responsible_party": "Tim Reaksi Cepat Jalan Sleman",
+                "responsible_party": "Tim Reaksi Cepat Jalan Palu Timur",
                 "coordination_status": "SELESAI_DITAMBAL",
                 "description": "Lubang telah ditambal aspal dingin.",
                 "evidence_reference": "DOK-SLM-88",
@@ -153,7 +153,7 @@ class TestApiEndToEnd(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(pub_map["total"], 1)
 
-        status, near_map = _http_json("GET", f"{self.base_url}/api/map/reports?near_lat=-7.7686&near_lng=110.3896&radius_m=500")
+        status, near_map = _http_json("GET", f"{self.base_url}/api/map/reports?near_lat=-0.8966&near_lng=119.8766&radius_m=500")
         self.assertEqual(status, 200)
         self.assertEqual(near_map["total"], 1)
         self.assertIn("distance_meters", near_map["items"][0])
@@ -186,10 +186,10 @@ class TestApiEndToEnd(unittest.TestCase):
             f"--{boundary}\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nUpload multipart trotoar\r\n".encode(),
             f"--{boundary}\r\nContent-Disposition: form-data; name=\"description\"\r\n\r\nDikirim lewat multipart form data untuk frontend.\r\n".encode(),
             f"--{boundary}\r\nContent-Disposition: form-data; name=\"category_id\"\r\n\r\ntrotoar-rusak\r\n".encode(),
-            f"--{boundary}\r\nContent-Disposition: form-data; name=\"region\"\r\n\r\nKota Yogyakarta\r\n".encode(),
-            f"--{boundary}\r\nContent-Disposition: form-data; name=\"public_location_label\"\r\n\r\nKotabaru, Yogyakarta\r\n".encode(),
-            f"--{boundary}\r\nContent-Disposition: form-data; name=\"latitude\"\r\n\r\n-7.786\r\n".encode(),
-            f"--{boundary}\r\nContent-Disposition: form-data; name=\"longitude\"\r\n\r\n110.375\r\n".encode(),
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"region\"\r\n\r\nMantikulore\r\n".encode(),
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"public_location_label\"\r\n\r\nTaman Vatulemo, Mantikulore\r\n".encode(),
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"latitude\"\r\n\r\n-0.8992\r\n".encode(),
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"longitude\"\r\n\r\n119.8835\r\n".encode(),
             f"--{boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"foto.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".encode() + raw_jpg + b"\r\n",
             f"--{boundary}--\r\n".encode(),
         ]

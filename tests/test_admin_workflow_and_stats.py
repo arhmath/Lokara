@@ -36,13 +36,13 @@ class TestAdminWorkflowAndStats(unittest.TestCase):
     def test_status_invariants_and_completion_evidence(self) -> None:
         rep = self.service.create_report(
             self.citizen["id"],
-            "Jalan berlubang di Jalan Solo",
+            "Jalan berlubang di Jl. Soekarno-Hatta",
             "Lubang cukup dalam membahayakan pengendara motor.",
             "jalan-berlubang",
-            "Kabupaten Sleman",
-            "Jalan Solo KM 9, Sleman",
-            latitude=-7.783,
-            longitude=110.425,
+            "Mantikulore",
+            "Jl. Soekarno-Hatta, Mantikulore",
+            latitude=-0.8810,
+            longitude=119.8920,
         )
 
         # Verify & set priority
@@ -57,7 +57,7 @@ class TestAdminWorkflowAndStats(unittest.TestCase):
         self.service.add_follow_up(
             self.admin_id,
             rep["id"],
-            responsible_party="Dinas PUPR Kabupaten Sleman",
+            responsible_party="Dinas PUPR Kota Palu (Bina Marga)",
             coordination_status="DITINDAKLANJUTI",
             description="Tim lapangan menambal lubang jalan.",
             evidence_reference="BA-2026-001",
@@ -82,20 +82,20 @@ class TestAdminWorkflowAndStats(unittest.TestCase):
             "Rambu lalu lintas roboh",
             "Rambu larangan parkir miring di simpang empat.",
             "rambu-rusak",
-            "Kota Yogyakarta",
-            "Simpang Jetis",
-            latitude=-7.78,
-            longitude=110.36,
+            "Palu Timur",
+            "Simpang Jl. Sam Ratulangi",
+            latitude=-0.8965,
+            longitude=119.8765,
         )
         r2 = self.service.create_report(
             self.citizen["id"],
-            "Rambu miring di simpang Jetis",
+            "Rambu miring di simpang Jl. Sam Ratulangi",
             "Rambu sama dilaporkan ulang.",
             "rambu-rusak",
-            "Kota Yogyakarta",
-            "Simpang Jetis",
-            latitude=-7.7801,
-            longitude=110.3601,
+            "Palu Timur",
+            "Simpang Jl. Sam Ratulangi",
+            latitude=-0.8966,
+            longitude=119.8766,
         )
         with self.assertRaises(ValidationError):
             self.service.change_report_status(self.admin_id, r2["id"], "DUPLIKAT", "Duplikat", duplicate_of_report_id=None)
@@ -115,10 +115,10 @@ class TestAdminWorkflowAndStats(unittest.TestCase):
             "Laporan warga nyata",
             "Trotoar pecah di depan terminal.",
             "trotoar-rusak",
-            "Kota Yogyakarta",
-            "Area Giwangan",
-            latitude=-7.833,
-            longitude=110.392,
+            "Palu Barat",
+            "Area Jl. Diponegoro",
+            latitude=-0.8895,
+            longitude=119.8580,
         )
         seed_info = seed_demo_data(self.service)
         self.assertTrue(seed_info["seeded"])

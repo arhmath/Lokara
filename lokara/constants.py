@@ -2,12 +2,15 @@
 
 ROLES = ("CITIZEN", "ADMIN")
 
-DIY_REGIONS = (
-    "Kota Yogyakarta",
-    "Kabupaten Sleman",
-    "Kabupaten Bantul",
-    "Kabupaten Kulon Progo",
-    "Kabupaten Gunungkidul",
+PALU_REGIONS = (
+    "Palu Timur",
+    "Palu Barat",
+    "Palu Selatan",
+    "Palu Utara",
+    "Mantikulore",
+    "Tatanga",
+    "Ulujadi",
+    "Tawaeli",
 )
 
 # PRD Section 7 initial categories

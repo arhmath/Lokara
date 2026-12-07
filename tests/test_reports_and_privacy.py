@@ -39,10 +39,10 @@ class TestReportsAndPrivacy(unittest.TestCase):
             "Saluran air tersumbat di gang",
             "Air meluap ke jalan saat hujan deras.",
             "drainase-tersumbat",
-            "Kabupaten Bantul",
-            "Area Kasihan, Bantul",
-            latitude=-7.834567,
-            longitude=110.345678,
+            "Palu Selatan",
+            "Area Petobo, Palu Selatan",
+            latitude=-0.914567,
+            longitude=119.875678,
             visibility="GENERALIZED",
             image_bytes=_sample_png(),
         )
@@ -51,10 +51,10 @@ class TestReportsAndPrivacy(unittest.TestCase):
             "Masalah di area sensitif",
             "Kerusakan pagar fasilitas dekat area privat.",
             "fasilitas-umum-lainnya",
-            "Kabupaten Bantul",
-            "Bantul Selatan",
-            latitude=-7.89,
-            longitude=110.33,
+            "Palu Selatan",
+            "Palu Selatan",
+            latitude=-0.918,
+            longitude=119.872,
             visibility="RESTRICTED",
         )
 
@@ -63,8 +63,8 @@ class TestReportsAndPrivacy(unittest.TestCase):
         self.assertNotIn("user_id", pub)
         self.assertNotIn("reporter", pub)
         self.assertTrue(pub["location_generalized"])
-        self.assertEqual(pub["latitude"], -7.83)
-        self.assertEqual(pub["longitude"], 110.35)
+        self.assertEqual(pub["latitude"], -0.91)
+        self.assertEqual(pub["longitude"], 119.88)
         self.assertEqual(len(pub["images"]), 0)
 
         # After admin approves image, public sees it
@@ -82,11 +82,11 @@ class TestReportsAndPrivacy(unittest.TestCase):
         # NFR 12.5: report without map coordinates allowed, excluded from map markers
         rep = self.service.create_report(
             self.citizen["id"],
-            "Lampu jalan padam di Wonosari",
+            "Lampu jalan padam di Tawaeli",
             "Lampu di perempatan pasar padam total.",
             "lampu-jalan-mati",
-            "Kabupaten Gunungkidul",
-            "Perempatan Pasar Wonosari",
+            "Tawaeli",
+            "Perempatan Pasar Tawaeli",
         )
         self.assertIsNone(rep["latitude"])
         self.assertIsNone(rep["priority"])
@@ -97,12 +97,12 @@ class TestReportsAndPrivacy(unittest.TestCase):
         list_res = self.service.list_reports(public_only=True)
         self.assertEqual(list_res["total"], 1)
 
-    def test_diy_region_validation_and_notifications(self) -> None:
+    def test_palu_region_validation_and_notifications(self) -> None:
         with self.assertRaises(ValidationError):
             self.service.create_report(
                 self.citizen["id"],
                 "Laporan luar wilayah",
-                "Deskripsi laporan luar DIY.",
+                "Deskripsi laporan luar Kota Palu.",
                 "jalan-berlubang",
                 "Kota Bandung",
                 "Jalan Asia Afrika",
@@ -113,10 +113,10 @@ class TestReportsAndPrivacy(unittest.TestCase):
             "Sampah menumpuk di pinggir jalan",
             "Tumpukan sampah belum diangkut selama tiga hari.",
             "penumpukan-sampah",
-            "Kabupaten Kulon Progo",
-            "Sekitar Wates",
-            latitude=-7.85,
-            longitude=110.16,
+            "Ulujadi",
+            "Sekitar Silae",
+            latitude=-0.8725,
+            longitude=119.8355,
         )
         notifs = self.service.list_notifications(self.citizen["id"])
         self.assertEqual(notifs["unread_count"], 1)
@@ -132,8 +132,8 @@ class TestReportsAndPrivacy(unittest.TestCase):
             "Laporan masih baru",
             "Deskripsi laporan yang masih baru.",
             "jalan-berlubang",
-            "Kota Yogyakarta",
-            "Area Kraton",
+            "Palu Timur",
+            "Area Besusu",
             image_bytes=_sample_png(),
         )
         rep_del = self.service.create_report(
@@ -141,8 +141,8 @@ class TestReportsAndPrivacy(unittest.TestCase):
             "Laporan salah kirim",
             "Warga ingin menghapus laporan sebelum diverifikasi.",
             "jalan-berlubang",
-            "Kota Yogyakarta",
-            "Area Pakualaman",
+            "Palu Barat",
+            "Area Lere",
             image_bytes=_sample_png(),
         )
         del_key = rep_del["images"][0]["storage_key"]
@@ -168,32 +168,32 @@ class TestReportsAndPrivacy(unittest.TestCase):
     def test_geospatial_bbox_and_radius_filtering(self) -> None:
         r_near = self.service.create_report(
             self.citizen["id"],
-            "Lubang dekat Tugu",
-            "Dekat titik pencarian Tugu Yogyakarta.",
+            "Lubang dekat Jl. Sam Ratulangi",
+            "Dekat titik pencarian Palu Timur.",
             "jalan-berlubang",
-            "Kota Yogyakarta",
-            "Sekitar Tugu",
-            latitude=-7.7829,
-            longitude=110.3670,
+            "Palu Timur",
+            "Sekitar Jl. Sam Ratulangi",
+            latitude=-0.8965,
+            longitude=119.8765,
         )
         self.service.create_report(
             self.citizen["id"],
-            "Lampu mati di Wonosari",
-            "Jauh di luar radius Kota Yogyakarta.",
+            "Lampu mati di Palu Utara",
+            "Jauh di luar radius Palu Timur.",
             "lampu-jalan-mati",
-            "Kabupaten Gunungkidul",
-            "Wonosari",
-            latitude=-7.9667,
-            longitude=110.6025,
+            "Palu Utara",
+            "Jl. Trans Sulawesi",
+            latitude=-0.7850,
+            longitude=119.8650,
         )
 
-        # Bounding box around Kota Yogyakarta
-        bbox_res = self.service.list_reports(public_only=True, bbox="-7.85,110.30,-7.75,110.42")
+        # Bounding box around Palu Timur
+        bbox_res = self.service.list_reports(public_only=True, bbox="-0.92,119.86,-0.87,119.90")
         self.assertEqual(bbox_res["total"], 1)
         self.assertEqual(bbox_res["items"][0]["id"], r_near["id"])
 
-        # Radius search within 1km of Tugu
-        near_res = self.service.list_reports(public_only=True, near_lat=-7.7830, near_lng=110.3671, radius_m=1000)
+        # Radius search within 1km of Jl. Sam Ratulangi
+        near_res = self.service.list_reports(public_only=True, near_lat=-0.8966, near_lng=119.8766, radius_m=1000)
         self.assertEqual(near_res["total"], 1)
         self.assertEqual(near_res["items"][0]["id"], r_near["id"])
         self.assertLess(near_res["items"][0]["distance_meters"], 50.0)

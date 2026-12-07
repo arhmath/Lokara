@@ -47,8 +47,8 @@ class TestAuthAndSecurity(unittest.TestCase):
         auth_user = self.service.authenticate(reg["token"])
         self.assertEqual(auth_user["id"], reg["user"]["id"])
 
-        updated = self.service.update_profile(reg["user"]["id"], name="Budi DIY", new_password="BaruPassword123", current_password="Rahasia123")
-        self.assertEqual(updated["name"], "Budi DIY")
+        updated = self.service.update_profile(reg["user"]["id"], name="Budi Palu", new_password="BaruPassword123", current_password="Rahasia123")
+        self.assertEqual(updated["name"], "Budi Palu")
 
         login_res = self.service.login("budi@example.com", "BaruPassword123")
         self.assertIn("token", login_res)
@@ -65,7 +65,7 @@ class TestAuthAndSecurity(unittest.TestCase):
                 "Laporan invalid file",
                 "Deskripsi cukup panjang untuk validasi",
                 "jalan-berlubang",
-                "Kota Yogyakarta",
+                "Palu Timur",
                 "Jalan Sudirman",
                 image_bytes=b"not-an-image-payload",
             )
@@ -76,10 +76,10 @@ class TestAuthAndSecurity(unittest.TestCase):
             "Jalan berlubang dekat Tugu",
             "Ada lubang berdiameter 50cm di lajur kiri jalan.",
             "jalan-berlubang",
-            "Kota Yogyakarta",
-            "Sekitar Tugu Yogyakarta",
-            latitude=-7.7829,
-            longitude=110.3670,
+            "Palu Timur",
+            "Sekitar Jl. Sam Ratulangi",
+            latitude=-0.8965,
+            longitude=119.8765,
             image_bytes=jpeg_with_exif,
         )
         key = rep["images"][0]["storage_key"]
@@ -98,10 +98,10 @@ class TestAuthAndSecurity(unittest.TestCase):
             "Trotoar rusak depan sekolah",
             "Paving blok lepas membahayakan pejalan kaki.",
             "trotoar-rusak",
-            "Kabupaten Sleman",
-            "Depan SD Negeri Depok",
-            latitude=-7.76,
-            longitude=110.39,
+            "Mantikulore",
+            "Depan SD Negeri Mantikulore",
+            latitude=-0.8855,
+            longitude=119.8895,
             visibility="RESTRICTED",
             image_bytes=_make_jpeg_bytes(),
         )
@@ -268,8 +268,8 @@ class TestAuthAndSecurity(unittest.TestCase):
             "Jalan rusak tersimpan di Supabase",
             "Foto diupload lewat SupabaseObjectStorage.",
             "jalan-berlubang",
-            "Kota Yogyakarta",
-            "Area Tugu",
+            "Palu Timur",
+            "Area Taman Vatulemo",
             image_bytes=_make_jpeg_bytes(),
         )
         key = rep["images"][0]["storage_key"]
