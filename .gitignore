@@ -1,0 +1,99 @@
+
+# ==========================================
+# ENVIRONMENT & SECRETS
+# ==========================================
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# ==========================================
+# PYTHON
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pytype/
+.hypothesis/
+*.pyc
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
+pip-wheel-metadata/
+.Python
+
+# ==========================================
+# TESTING & COVERAGE
+# ==========================================
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+nosetests.xml
+
+# ==========================================
+# DATABASE & RUNTIME DATA
+# ==========================================
+data/
+datasets/
+models/
+*.db
+*.sqlite
+*.sqlite3
+uploads/
+instance/
+
+# ==========================================
+# LOGS & TEMPORARY FILES
+# ==========================================
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.swp
+*.swo
+*~
+
+# ==========================================
+# IDE & EDITORS
+# ==========================================
+.idea/
+.vscode/
+*.code-workspace
+
+# ==========================================
+# OPERATING SYSTEM
+# ==========================================
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ==========================================
+# LOCAL TOOLING
+# ==========================================
+.python-version
+
+# ==========================================
+# EXTRA NODEJS
+# ==========================================
+node_modules/
+dist/
+.env
+.DS_Store
+docs/

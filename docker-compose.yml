@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: lokara
+      POSTGRES_USER: lokara
+      POSTGRES_PASSWORD: lokara_dev_password
+    volumes:
+      - lokara_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lokara -d lokara"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ai:
+    build: .
+    command: ["python3", "-m", "ai_service.server"]
+    environment:
+      LOKARA_AI_HOST: 0.0.0.0
+      LOKARA_AI_PORT: 8001
+    ports:
+      - "8001:8001"
+
+  backend:
+    build: .
+    command: ["python3", "-m", "lokara.server"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai:
+        condition: service_started
+    env_file:
+      - .env.example
+    environment:
+      LOKARA_HOST: 0.0.0.0
+      LOKARA_PORT: 8000
+      LOKARA_DATABASE_URL: postgresql://lokara:lokara_dev_password@postgres:5432/lokara
+      LOKARA_AI_URL: http://ai:8001
+    volumes:
+      - lokara_data:/app/data
+    ports:
+      - "8000:8000"
+
+volumes:
+  lokara_pgdata:
+  lokara_data:

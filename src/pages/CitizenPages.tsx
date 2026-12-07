@@ -1,0 +1,716 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { AnimatePresence, motion } from 'motion/react'
+import {
+  Bell,
+  CheckCircle2,
+  FilePlus2,
+  LayoutGrid,
+  List,
+  Moon,
+  Phone,
+  Search,
+  ShieldAlert,
+  Sun,
+  UserCheck,
+} from 'lucide-react'
+import { DashboardShell } from '../components/dashboard/DashboardShell'
+import { Panel } from '../components/dashboard/Panel'
+import { TwinSection } from '../components/dashboard/TwinSection'
+import { CategoryIsoArt, EmptyCityArt } from '../components/dashboard/CivicIllustrations'
+import type { CameraPreset } from '../components/twin3d/geometry'
+import { AuthImg, PriorityBadge, StatusBadge, btnGhost, btnPrimary, inputCls } from '../components/ui'
+import { allStatuses, categories, regions, type Status } from '../data'
+import { useAuth } from '../lib/auth'
+import { useTheme } from '../lib/theme'
+import {
+  fmt,
+  fmtDateTime,
+  markAllNotificationsRead,
+  markNotificationRead,
+  useNotificationsFeed,
+  useReportsFeed,
+  type Report,
+} from '../lib/store'
+
+/** Halaman /dashboard/reports: Daftar laporan warga di dalam kerangka navigasi kanan/bawah (FR-05). */
+export function CitizenReportsPage() {
+  const { user } = useAuth()
+  const [q, setQ] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'ALL' | Status>('ALL')
+  const [catFilter, setCatFilter] = useState('ALL')
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards')
+
+  const { reports: mine } = useReportsFeed('my', Boolean(user))
+  const { reports: pub } = useReportsFeed('public', true)
+  const [includeSim, setIncludeSim] = useState<boolean>(false)
+
+  const baseList = useMemo(() => {
+    if (!includeSim) return mine
+    const seen = new Set(mine.map((r) => r.id))
+    return [...mine, ...pub.filter((r) => !seen.has(r.id))]
+  }, [includeSim, mine, pub])
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    return baseList.filter((r) => {
+      if (statusFilter !== 'ALL' && r.status !== statusFilter) return false
+      if (catFilter !== 'ALL' && r.category !== catFilter) return false
+      if (needle && !`${r.code} ${r.title} ${r.area} ${r.category}`.toLowerCase().includes(needle)) return false
+      return true
+    })
+  }, [baseList, q, statusFilter, catFilter])
+
+  return (
+    <DashboardShell
+      role="citizen"
+      title="Laporan Saya"
+      subtitle="Cari kode laporan, saring menurut tahap penanganan, dan buka rincian tindak lanjut yang dipublikasikan."
+      headerActions={
+        <Link to="/dashboard/reports/create" className={`${btnPrimary} !px-4 !py-2.5 text-sm`}>
+          <FilePlus2 className="size-4" aria-hidden="true" />
+          Buat Laporan Baru
+        </Link>
+      }
+    >
+      {/* Kontrol Pencarian, Filter, dan Sumber Data */}
+      <section
+        aria-label="Penyaring daftar laporan warga"
+        className="rounded-2xl border border-line bg-white p-4 shadow-soft dark:bg-slate-900"
+      >
+        <div className="grid gap-3 md:grid-cols-12">
+          <div className="relative md:col-span-5">
+            <label htmlFor="cit-search" className="mb-1 block text-xs font-bold text-muted">
+              Cari judul atau kode laporan
+            </label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+              <input
+                id="cit-search"
+                type="search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Contoh: LOK-0042 atau Sam Ratulangi"
+                className={`${inputCls} pl-10 text-sm`}
+              />
+            </div>
+          </div>
+
+          <div className="md:col-span-3">
+            <label htmlFor="cit-status" className="mb-1 block text-xs font-bold text-muted">
+              Filter status
+            </label>
+            <select
+              id="cit-status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as 'ALL' | Status)}
+              className={`${inputCls} text-sm`}
+            >
+              <option value="ALL">Semua status ({baseList.length})</option>
+              {allStatuses.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-4">
+            <label htmlFor="cit-cat" className="mb-1 block text-xs font-bold text-muted">
+              Filter kategori fasilitas
+            </label>
+            <select
+              id="cit-cat"
+              value={catFilter}
+              onChange={(e) => setCatFilter(e.target.value)}
+              className={`${inputCls} text-sm`}
+            >
+              <option value="ALL">Semua kategori</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.name}>
+                  {c.shortName}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-line/80 pt-3">
+          <label className="inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-navy">
+            <input
+              type="checkbox"
+              checked={includeSim}
+              onChange={(e) => setIncludeSim(e.target.checked)}
+              className="size-4 rounded border-line accent-civic"
+            />
+            <span>
+              Sertakan laporan publik &amp; simulasi ({mine.length} milikmu · {pub.length} publik)
+            </span>
+          </label>
+
+          <div className="inline-flex rounded-xl border border-line bg-cloud/60 p-1 dark:bg-slate-800" role="group" aria-label="Tampilan daftar">
+            <button
+              type="button"
+              aria-pressed={viewMode === 'cards'}
+              onClick={() => setViewMode('cards')}
+              className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${
+                viewMode === 'cards' ? 'bg-white text-civic shadow-sm dark:bg-slate-900' : 'text-muted hover:text-navy'
+              }`}
+            >
+              <LayoutGrid className="size-3.5" aria-hidden="true" />
+              Kartu
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'table'}
+              onClick={() => setViewMode('table')}
+              className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${
+                viewMode === 'table' ? 'bg-white text-civic shadow-sm dark:bg-slate-900' : 'text-muted hover:text-navy'
+              }`}
+            >
+              <List className="size-3.5" aria-hidden="true" />
+              Tabel
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Hasil Daftar Laporan */}
+      {filtered.length === 0 ? (
+        <div className="mt-6 rounded-2xl border border-dashed border-line bg-white p-8 text-center shadow-soft dark:bg-slate-900">
+          <EmptyCityArt />
+          <h2 className="mt-4 font-display text-lg font-extrabold text-navy">
+            {!includeSim && mine.length === 0
+              ? 'Kamu belum mengirim laporan pribadi'
+              : 'Tidak ada laporan yang cocok dengan pencarian'}
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-muted">
+            {!includeSim && mine.length === 0
+              ? 'Temukan jalan berlubang, lampu jalan padam, atau drainase tersumbat di sekitarmu? Unggah foto dan tandai titiknya agar tercatat.'
+              : 'Coba kosongkan kata kunci pencarian, ubah filter status, atau tampilkan contoh data simulasi.'}
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            {!includeSim && (
+              <button type="button" onClick={() => setIncludeSim(true)} className={`${btnGhost} !px-4 !py-2.5 text-xs`}>
+                Lihat Contoh Simulasi Kota Palu
+              </button>
+            )}
+            {(q || statusFilter !== 'ALL' || catFilter !== 'ALL') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQ('')
+                  setStatusFilter('ALL')
+                  setCatFilter('ALL')
+                }}
+                className={`${btnGhost} !px-4 !py-2.5 text-xs`}
+              >
+                Reset Filter
+              </button>
+            )}
+            <Link to="/dashboard/reports/create" className={`${btnPrimary} !px-5 !py-2.5 text-xs`}>
+              Buat Laporan Pertamamu
+            </Link>
+          </div>
+        </div>
+      ) : viewMode === 'cards' ? (
+        <ul className="mt-6 grid gap-4 md:grid-cols-2">
+          <AnimatePresence mode="popLayout">
+            {filtered.map((r, i) => (
+              <motion.li
+                key={r.id}
+                layout
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{ delay: Math.min(i, 8) * 0.035 }}
+              >
+                <Link
+                  to={`/dashboard/reports/${r.id}`}
+                  className="group flex h-full flex-col justify-between rounded-2xl border border-line bg-white p-4 shadow-soft transition-all hover:-translate-y-0.5 hover:border-civic/50 hover:shadow-lift dark:bg-slate-900"
+                >
+                  <div>
+                    <div className="flex items-start gap-3.5">
+                      {r.photo ? (
+                        <AuthImg
+                          src={r.photo}
+                          alt={`Foto ${r.title}`}
+                          width={96}
+                          height={76}
+                          loading="lazy"
+                          className="h-[76px] w-24 shrink-0 rounded-xl border border-line object-cover"
+                        />
+                      ) : (
+                        <div className="grid h-[76px] w-24 shrink-0 place-items-center rounded-xl border border-line bg-cloud/70 dark:bg-slate-800">
+                          <CategoryIsoArt categoryName={r.category} className="h-14 w-20" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-md bg-civic/10 px-2 py-0.5 text-xs font-extrabold text-civic tabular-nums dark:bg-civic/20 dark:text-blue-200">
+                            {r.code}
+                          </span>
+                          <StatusBadge status={r.status} />
+                          {r.demo && (
+                            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                              Simulasi
+                            </span>
+                          )}
+                        </div>
+                        <h2 className="mt-1.5 line-clamp-2 font-display text-base font-bold leading-snug text-navy group-hover:text-civic">
+                          {r.title}
+                        </h2>
+                      </div>
+                    </div>
+                    <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-muted">{r.description}</p>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3 text-xs text-muted">
+                    <span>
+                      {r.area} · {fmt(r.createdAt)}
+                    </span>
+                    <span className="font-bold text-civic group-hover:underline">
+                      Lihat riwayat ({r.history.length} catatan)
+                    </span>
+                  </div>
+                </Link>
+              </motion.li>
+            ))}
+          </AnimatePresence>
+        </ul>
+      ) : (
+        <Panel title="Tabel Laporan Warga" subtitle={`Menampilkan ${filtered.length} laporan`} className="mt-6">
+          <ul className="divide-y divide-line md:hidden" aria-label="Daftar laporan warga">
+            {filtered.map((r) => (
+              <li key={r.id} className="py-3.5 first:pt-0 last:pb-0">
+                <Link to={`/dashboard/reports/${r.id}`} className="block space-y-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-bold text-navy">{r.title}</span>
+                    <span className="text-xs font-semibold text-muted tabular-nums">{fmt(r.createdAt)}</span>
+                  </div>
+                  <p className="text-xs text-muted tabular-nums">
+                    {r.code} · {r.area} · {r.category}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge status={r.status} />
+                    <PriorityBadge priority={r.priority} />
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line text-xs font-bold text-muted">
+                <tr>
+                  <th className="pb-3 pr-3">Kode &amp; Judul</th>
+                  <th className="pb-3 pr-3">Kecamatan</th>
+                  <th className="pb-3 pr-3">Prioritas</th>
+                  <th className="pb-3 pr-3">Status</th>
+                  <th className="pb-3 text-right">Tanggal</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {filtered.map((r) => (
+                  <tr key={r.id} className="hover:bg-cloud/60 dark:hover:bg-slate-800/50">
+                    <td className="py-3.5 pr-3">
+                      <Link to={`/dashboard/reports/${r.id}`} className="font-bold text-navy hover:text-civic">
+                        {r.title}
+                      </Link>
+                      <p className="text-xs text-muted tabular-nums">
+                        {r.code} · {r.category}
+                        {r.demo ? ' · Simulasi' : ''}
+                      </p>
+                    </td>
+                    <td className="whitespace-nowrap py-3.5 pr-3 text-xs font-medium text-muted">{r.area}</td>
+                    <td className="whitespace-nowrap py-3.5 pr-3">
+                      <PriorityBadge priority={r.priority} />
+                    </td>
+                    <td className="whitespace-nowrap py-3.5 pr-3">
+                      <StatusBadge status={r.status} />
+                    </td>
+                    <td className="whitespace-nowrap py-3.5 text-right text-xs font-semibold text-muted tabular-nums">
+                      {fmt(r.createdAt)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      )}
+    </DashboardShell>
+  )
+}
+
+/** Halaman /dashboard/map: Peta sebaran sekitar + Miniatur 3D + Alternatif Daftar (PRD FR-04 & 12.4). */
+export function CitizenMapPage() {
+  const [area, setArea] = useState('ALL')
+  const [cat, setCat] = useState('ALL')
+  const [status, setStatus] = useState<'ALL' | Status>('ALL')
+  const [preset, setPreset] = useState<CameraPreset>('overview')
+
+  const { reports: allPublic } = useReportsFeed('public', true)
+  const publicReports = useMemo(
+    () => allPublic.filter((r) => r.visibility !== 'RESTRICTED'),
+    [allPublic],
+  )
+
+  const filtered = useMemo(() => {
+    return publicReports.filter((r) => {
+      if (area !== 'ALL' && r.area !== area) return false
+      if (cat !== 'ALL' && r.category !== cat) return false
+      if (status !== 'ALL' && r.status !== status) return false
+      return true
+    })
+  }, [publicReports, area, cat, status])
+
+  const [selectedId, setSelectedId] = useState<string | null>(() => publicReports[0]?.id ?? null)
+  const selected = filtered.find((r) => r.id === selectedId) ?? filtered[0] ?? null
+
+  const handleSelect = (r: Report) => {
+    setSelectedId(r.id)
+    setPreset('focus')
+  }
+
+  return (
+    <DashboardShell
+      role="citizen"
+      title="Peta Sebaran Fasilitas Publik"
+      subtitle="Pantau laporan warga di sekitar kecamatanmu melalui miniatur 3D Teluk Palu, peta 2D interaktif, atau daftar aksesibel."
+      headerActions={
+        <Link to="/dashboard/reports/create" className={`${btnPrimary} !px-4 !py-2.5 text-sm`}>
+          <FilePlus2 className="size-4" aria-hidden="true" />
+          Laporkan Titik Baru
+        </Link>
+      }
+    >
+      <section aria-label="Filter peta laporan" className="mb-6 rounded-2xl border border-line bg-white p-4 shadow-soft dark:bg-slate-900">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label htmlFor="map-area" className="mb-1 block text-xs font-bold text-muted">
+              Kecamatan
+            </label>
+            <select id="map-area" value={area} onChange={(e) => setArea(e.target.value)} className={`${inputCls} text-sm`}>
+              <option value="ALL">Semua Kecamatan Kota Palu</option>
+              {regions.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="map-cat" className="mb-1 block text-xs font-bold text-muted">
+              Kategori kerusakan
+            </label>
+            <select id="map-cat" value={cat} onChange={(e) => setCat(e.target.value)} className={`${inputCls} text-sm`}>
+              <option value="ALL">Semua kategori</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.name}>
+                  {c.shortName}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="map-st" className="mb-1 block text-xs font-bold text-muted">
+              Status penanganan
+            </label>
+            <select
+              id="map-st"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as 'ALL' | Status)}
+              className={`${inputCls} text-sm`}
+            >
+              <option value="ALL">Semua status</option>
+              {allStatuses.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <TwinSection
+        title="Kembar Spasial & Peta 2D Kota Palu"
+        subtitle="Identitas pelapor dan alamat rumah privat tidak ditampilkan demi perlindungan privasi warga (PRD FR-04)"
+        reports={filtered}
+        selected={selected}
+        onSelect={handleSelect}
+        preset={preset}
+        onPreset={setPreset}
+        detailBase="/dashboard/reports"
+        layoutPrefix="citizen-map"
+      />
+
+      {/* Alternatif daftar untuk aksesibilitas non-peta (PRD FR-04 & 12.4) */}
+      <Panel
+        title="Daftar Titik Laporan (Alternatif Aksesibel Peta)"
+        subtitle="Pilih laporan dari daftar untuk memfokuskan kamera peta atau membuka halaman pelacakan"
+        accentTop="civic"
+        className="mt-6"
+      >
+        {filtered.length ? (
+          <ul className="grid gap-3 md:grid-cols-2">
+            {filtered.map((r) => {
+              const isSelected = r.id === selected?.id
+              return (
+                <li
+                  key={r.id}
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 transition-colors ${
+                    isSelected
+                      ? 'border-civic bg-haze/70 dark:bg-blue-950/50'
+                      : 'border-line bg-cloud/40 hover:border-civic/40 dark:bg-slate-800/40'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSelect(r)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-extrabold text-civic tabular-nums">{r.code}</span>
+                      <StatusBadge status={r.status} />
+                    </div>
+                    <p className="mt-1 truncate font-display text-sm font-bold text-navy">{r.title}</p>
+                    <p className="text-xs text-muted">
+                      {r.area} · {r.category}
+                    </p>
+                  </button>
+                  <Link
+                    to={`/dashboard/reports/${r.id}`}
+                    className="inline-flex min-h-10 items-center rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-bold text-civic hover:border-civic dark:bg-slate-900"
+                  >
+                    Detail
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="py-6 text-center text-sm text-muted">
+            Tidak ada titik laporan publik yang cocok dengan kombinasi filter di atas.
+          </p>
+        )}
+      </Panel>
+    </DashboardShell>
+  )
+}
+
+/** Halaman /dashboard/notifications: Pusat notifikasi perubahan status laporan (PRD FR-12). */
+export function CitizenNotificationsPage() {
+  const { user } = useAuth()
+  const { items: notifications } = useNotificationsFeed(Boolean(user))
+  const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id)
+
+  return (
+    <DashboardShell
+      role="citizen"
+      title="Notifikasi Laporan"
+      subtitle="Pantau setiap pemberitahuan perubahan status dan catatan tindak lanjut dari admin."
+      headerActions={
+        unreadIds.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => void markAllNotificationsRead()}
+            className={`${btnGhost} !px-4 !py-2.5 text-sm`}
+          >
+            <CheckCircle2 className="size-4 text-progress-deep" aria-hidden="true" />
+            Tandai Semua Dibaca ({unreadIds.length})
+          </button>
+        ) : undefined
+      }
+    >
+      <Panel
+        title="Riwayat Notifikasi Dalam Aplikasi (FR-12)"
+        subtitle="Klik judul laporan untuk membuka halaman pelacakan statusnya"
+        accentTop="civic"
+        aside={
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted">
+            <Bell className="size-3.5" aria-hidden="true" />
+            {unreadIds.length > 0 ? `${unreadIds.length} belum dibaca` : 'Semua terbaca'}
+          </span>
+        }
+      >
+        {notifications.length ? (
+          <ul className="divide-y divide-line">
+            {notifications.map((n) => (
+              <li key={n.id} className="py-4 first:pt-0 last:pb-0">
+                <div className="flex items-start gap-3">
+                  <span
+                    className={`mt-1.5 size-2.5 shrink-0 rounded-full ${!n.read ? 'bg-coral' : 'bg-line'}`}
+                    aria-label={!n.read ? 'Belum dibaca' : undefined}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-extrabold text-civic tabular-nums">{n.title}</span>
+                      <span className="text-[11px] text-muted tabular-nums">{fmtDateTime(n.at)}</span>
+                    </div>
+                    <Link
+                      to={n.reportId ? `/dashboard/reports/${n.reportId}` : '/dashboard/notifications'}
+                      onClick={() => void markNotificationRead(n.id)}
+                      className="mt-1 block font-display text-sm font-bold text-navy hover:text-civic"
+                    >
+                      {n.message}
+                    </Link>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="py-8 text-center text-sm text-muted">Belum ada notifikasi yang tercatat.</p>
+        )}
+      </Panel>
+    </DashboardShell>
+  )
+}
+
+/** Halaman /dashboard/profile: Pengaturan profil warga dan preferensi tampilan (PRD FR-01 & 7.1). */
+export function CitizenProfilePage() {
+  const { user, updateProfile } = useAuth()
+  const { theme, toggle } = useTheme()
+  const [name, setName] = useState(user?.name ?? '')
+  const [phone, setPhone] = useState(user?.phone ?? '')
+  const [saved, setSaved] = useState('')
+  const [err, setErr] = useState('')
+
+  const handleSave = async (e: FormEvent) => {
+    e.preventDefault()
+    if (name.trim().length < 2) {
+      setErr('Nama tampilan minimal 2 karakter.')
+      setSaved('')
+      return
+    }
+    setErr('')
+    const res = await updateProfile({ name: name.trim(), phone: phone.trim() || undefined })
+    if (!res.ok) {
+      setErr(res.error)
+      setSaved('')
+      return
+    }
+    setSaved('Profil berhasil disimpan ke server.')
+  }
+
+  return (
+    <DashboardShell
+      role="citizen"
+      title="Profil & Pengaturan Akun"
+      subtitle="Kelola identitas dasar akun pelapor dan preferensi tampilan aplikasi."
+    >
+      <div className="grid gap-6 xl:grid-cols-12">
+        <Panel
+          title="Data Dasar Pelapor (PRD FR-01)"
+          subtitle="Kami hanya meminta data minimum yang relevan untuk pelaporan"
+          accentTop="civic"
+          className="xl:col-span-7"
+        >
+          <form onSubmit={handleSave} className="space-y-4" noValidate>
+            <div>
+              <label htmlFor="prof-name" className="mb-1 block text-xs font-bold text-navy">
+                Nama tampilan
+              </label>
+              <input
+                id="prof-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className={`${inputCls} text-sm`}
+                autoComplete="name"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="prof-email" className="mb-1 block text-xs font-bold text-navy">
+                Alamat email akun
+              </label>
+              <input
+                id="prof-email"
+                value={user?.email ?? ''}
+                readOnly
+                className={`${inputCls} bg-cloud/80 text-sm text-muted dark:bg-slate-800/80`}
+              />
+              <p className="mt-1 text-xs text-muted">
+                Email tidak ditampilkan kepada publik pada halaman peta maupun daftar laporan.
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="prof-phone" className="mb-1 block text-xs font-bold text-navy">
+                Nomor telepon tindak lanjut (opsional)
+              </label>
+              <div className="relative">
+                <Phone className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+                <input
+                  id="prof-phone"
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="Opsional, mis. 0812xxxx"
+                  autoComplete="tel"
+                  className={`${inputCls} pl-10 text-sm`}
+                />
+              </div>
+              <p className="mt-1 text-xs text-muted">
+                Boleh dikosongkan. Hanya dicatat apabila admin membutuhkan konfirmasi titik lokasi.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-line bg-cloud/60 px-3.5 py-2.5 text-xs text-muted dark:bg-slate-800/60">
+              Terdaftar pada sesi browser:{' '}
+              <strong className="font-bold text-navy">
+                {user?.createdAt ? fmt(user.createdAt) : fmt(new Date().toISOString())}
+              </strong>
+            </div>
+
+            {err && (
+              <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-900">
+                {err}
+              </p>
+            )}
+            {saved && (
+              <p role="status" className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+                <CheckCircle2 className="size-4" aria-hidden="true" />
+                {saved}
+              </p>
+            )}
+
+            <div className="pt-1">
+              <button type="submit" className={`${btnPrimary} !px-5 !py-2.5 text-sm`}>
+                <UserCheck className="size-4" aria-hidden="true" />
+                Simpan Perubahan Profil
+              </button>
+            </div>
+          </form>
+        </Panel>
+
+        <Panel title="Preferensi Tampilan & Informasi Darurat" accentTop="amber" className="xl:col-span-5 self-start">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-bold text-navy">Mode Tema Antarmuka</p>
+              <p className="text-xs text-muted">
+                Saat ini menggunakan mode {theme === 'dark' ? 'gelap' : 'terang'} dengan kontras teruji.
+              </p>
+            </div>
+            <button type="button" onClick={toggle} className={`${btnGhost} !px-4 !py-2.5 text-xs`}>
+              {theme === 'dark' ? <Sun className="size-4" aria-hidden="true" /> : <Moon className="size-4" aria-hidden="true" />}
+              Ganti ke Mode {theme === 'dark' ? 'Terang' : 'Gelap'}
+            </button>
+          </div>
+
+          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-orange-200 bg-surface-warm p-4 text-xs leading-relaxed text-orange-950 dark:border-orange-900/50 dark:bg-slate-800 dark:text-orange-200">
+            <ShieldAlert className="mt-0.5 size-5 shrink-0 text-coral" aria-hidden="true" />
+            <p>
+              <strong className="font-bold">Bukan layanan keadaan darurat (PRD 7.1):</strong> Apabila kerusakan fasilitas
+              menimbulkan bahaya keselamatan langsung atau kecelakaan, segera hubungi layanan darurat 112 atau otoritas resmi setempat.
+            </p>
+          </div>
+        </Panel>
+      </div>
+    </DashboardShell>
+  )
+}
