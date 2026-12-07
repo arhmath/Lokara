@@ -1,0 +1,651 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "LOKARA Civic Issue Reporting & Monitoring API",
+    "version": "2.0.0",
+    "description": "REST API untuk pelaporan kerusakan fasilitas publik Kota Palu, moderasi admin, peta publik, statistik, notifikasi, dan analisis awal AI Computer Vision."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Vite proxy (/api -> http://127.0.0.1:8000) atau origin produksi"
+    }
+  ],
+  "tags": [
+    { "name": "Meta & Categories", "description": "Health check, metadata wilayah Kota Palu, dan kategori kerusakan" },
+    { "name": "Auth", "description": "Registrasi warga, login JWT, logout, dan profil pengguna" },
+    { "name": "Public Reports & Map", "description": "Laporan publik, filter geospasial peta 2D, statistik, dan unduh file terotorisasi" },
+    { "name": "Citizen", "description": "Aksi pelapor warga: analisis foto AI, buat/hapus laporan, dan notifikasi" },
+    { "name": "Admin", "description": "Dashboard, verifikasi, moderasi foto, tindak lanjut, kategori, pengaturan, dan retensi" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": { "type": "string" },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "RegionEnum": {
+        "type": "string",
+        "enum": [
+          "Palu Timur",
+          "Palu Barat",
+          "Palu Selatan",
+          "Palu Utara",
+          "Mantikulore",
+          "Tatanga",
+          "Ulujadi",
+          "Tawaeli"
+        ]
+      },
+      "StatusEnum": {
+        "type": "string",
+        "enum": [
+          "MENUNGGU_VERIFIKASI",
+          "TERVERIFIKASI",
+          "DALAM_KOORDINASI",
+          "DALAM_PENANGANAN",
+          "SELESAI",
+          "DITOLAK",
+          "DUPLIKAT"
+        ]
+      },
+      "PriorityEnum": {
+        "type": "string",
+        "enum": ["LOW", "MEDIUM", "HIGH"]
+      },
+      "VisibilityEnum": {
+        "type": "string",
+        "enum": ["PUBLIC", "GENERALIZED", "RESTRICTED"]
+      }
+    }
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": ["Meta & Categories"],
+        "summary": "Health check backend",
+        "responses": { "200": { "description": "Status layanan OK" } }
+      }
+    },
+    "/api/meta": {
+      "get": {
+        "tags": ["Meta & Categories"],
+        "summary": "Ambil daftar wilayah Kota Palu, status, dan prioritas",
+        "responses": { "200": { "description": "Metadata domain" } }
+      }
+    },
+    "/api/categories": {
+      "get": {
+        "tags": ["Meta & Categories"],
+        "summary": "Daftar kategori fasilitas publik aktif",
+        "responses": { "200": { "description": "Daftar kategori" } }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Registrasi akun warga baru (role CITIZEN)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "email", "password"],
+                "properties": {
+                  "name": { "type": "string", "example": "Rizky Pratama" },
+                  "email": { "type": "string", "example": "rizky@example.com" },
+                  "password": { "type": "string", "minLength": 8, "example": "Password123" },
+                  "phone": { "type": "string", "example": "08123456789" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Akun berhasil dibuat beserta JWT token" },
+          "400": { "description": "Validasi gagal" },
+          "409": { "description": "Email sudah terdaftar" }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Login warga atau admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": { "type": "string", "example": "user@example.com" },
+                  "password": { "type": "string", "example": "[PASSWORD]" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Login berhasil dengan token JWT" },
+          "401": { "description": "Email atau kata sandi salah" }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Logout dan cabut token JWT aktif",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Token dicabut" } }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Ambil profil pengguna yang sedang login",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Data profil pengguna" },
+          "401": { "description": "Token tidak valid atau kedaluwarsa" }
+        }
+      },
+      "patch": {
+        "tags": ["Auth"],
+        "summary": "Perbarui nama, telepon, atau kata sandi pengguna",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "phone": { "type": "string" },
+                  "current_password": { "type": "string" },
+                  "new_password": { "type": "string", "minLength": 8 }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Profil diperbarui" } }
+      }
+    },
+    "/api/reports": {
+      "get": {
+        "tags": ["Public Reports & Map"],
+        "summary": "Daftar laporan publik (tanpa PII pelapor dan laporan RESTRICTED)",
+        "parameters": [
+          { "name": "category_id", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/StatusEnum" } },
+          { "name": "region", "in": "query", "schema": { "$ref": "#/components/schemas/RegionEnum" } },
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "bbox", "in": "query", "schema": { "type": "string" }, "description": "min_lat,min_lng,max_lat,max_lng" },
+          { "name": "near_lat", "in": "query", "schema": { "type": "number" } },
+          { "name": "near_lng", "in": "query", "schema": { "type": "number" } },
+          { "name": "radius_m", "in": "query", "schema": { "type": "number" } },
+          { "name": "include_demo", "in": "query", "schema": { "type": "boolean", "default": true } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": { "200": { "description": "Daftar laporan publik" } }
+      },
+      "post": {
+        "tags": ["Citizen"],
+        "summary": "Buat laporan kerusakan baru (JSON atau multipart/form-data)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["title", "description", "category_id", "region", "public_location_label"],
+                "properties": {
+                  "title": { "type": "string", "example": "Jalan berlubang di Jl. Sam Ratulangi" },
+                  "description": { "type": "string", "example": "Lubang cukup lebar di lajur kiri dekat simpang." },
+                  "category_id": { "type": "string", "example": "jalan-berlubang" },
+                  "region": { "$ref": "#/components/schemas/RegionEnum" },
+                  "public_location_label": { "type": "string", "example": "Jl. Sam Ratulangi, Palu Timur" },
+                  "latitude": { "type": "number", "nullable": true, "example": -0.8965 },
+                  "longitude": { "type": "number", "nullable": true, "example": 119.8765 },
+                  "visibility": { "$ref": "#/components/schemas/VisibilityEnum" },
+                  "image_base64": { "type": "string", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Laporan dibuat dengan kode unik" },
+          "400": { "description": "Validasi input gagal" },
+          "429": { "description": "Rate limit terlampaui" }
+        }
+      }
+    },
+    "/api/map/reports": {
+      "get": {
+        "tags": ["Public Reports & Map"],
+        "summary": "Titik laporan publik berkoordinat untuk peta 2D",
+        "parameters": [
+          { "name": "category_id", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/StatusEnum" } },
+          { "name": "region", "in": "query", "schema": { "$ref": "#/components/schemas/RegionEnum" } },
+          { "name": "bbox", "in": "query", "schema": { "type": "string" } },
+          { "name": "near_lat", "in": "query", "schema": { "type": "number" } },
+          { "name": "near_lng", "in": "query", "schema": { "type": "number" } },
+          { "name": "radius_m", "in": "query", "schema": { "type": "number" } },
+          { "name": "include_demo", "in": "query", "schema": { "type": "boolean", "default": true } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 100 } }
+        ],
+        "responses": { "200": { "description": "Daftar titik laporan peta" } }
+      }
+    },
+    "/api/reports/{id}": {
+      "get": {
+        "tags": ["Public Reports & Map"],
+        "summary": "Detail laporan publik berdasarkan UUID atau report_code",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Detail laporan publik" },
+          "404": { "description": "Tidak ditemukan atau dibatasi" }
+        }
+      }
+    },
+    "/api/statistics": {
+      "get": {
+        "tags": ["Public Reports & Map"],
+        "summary": "Statistik publik dengan pemisahan laporan nyata dan data demo",
+        "parameters": [
+          { "name": "include_demo", "in": "query", "schema": { "type": "boolean", "default": false } }
+        ],
+        "responses": { "200": { "description": "Ringkasan statistik publik" } }
+      }
+    },
+    "/api/files/{key}": {
+      "get": {
+        "tags": ["Public Reports & Map"],
+        "summary": "Unduh foto bukti terproteksi (cek moderasi APPROVED & visibilitas)",
+        "parameters": [
+          { "name": "key", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Konten gambar JPEG/PNG/WebP" },
+          "403": { "description": "Akses ditolak untuk foto PENDING/RESTRICTED" },
+          "404": { "description": "File tidak ditemukan" }
+        }
+      }
+    },
+    "/api/ai/analyze": {
+      "post": {
+        "tags": ["Citizen"],
+        "summary": "Analisis kualitas foto dan saran kategori awal lewat ai_service",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["image_base64"],
+                "properties": {
+                  "image_base64": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Hasil analisis AI atau fallback UNAVAILABLE" } }
+      }
+    },
+    "/api/my/reports": {
+      "get": {
+        "tags": ["Citizen"],
+        "summary": "Daftar laporan milik pengguna yang sedang login",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/StatusEnum" } },
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": { "200": { "description": "Daftar laporan pribadi" } }
+      }
+    },
+    "/api/my/reports/{id}": {
+      "get": {
+        "tags": ["Citizen"],
+        "summary": "Detail lengkap laporan milik sendiri (termasuk analisis AI & foto PENDING)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Detail laporan pribadi" } }
+      },
+      "delete": {
+        "tags": ["Citizen"],
+        "summary": "Hapus laporan milik sendiri jika masih MENUNGGU_VERIFIKASI atau DITOLAK",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Laporan dan file bukti terhapus" },
+          "409": { "description": "Status laporan sudah diproses" }
+        }
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "tags": ["Citizen"],
+        "summary": "Daftar notifikasi dalam aplikasi milik pengguna",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Daftar notifikasi dan unread_count" } }
+      }
+    },
+    "/api/notifications/read-all": {
+      "post": {
+        "tags": ["Citizen"],
+        "summary": "Tandai semua notifikasi sebagai dibaca",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Berhasil" } }
+      }
+    },
+    "/api/notifications/{id}/read": {
+      "post": {
+        "tags": ["Citizen"],
+        "summary": "Tandai satu notifikasi sebagai dibaca",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Berhasil" } }
+      }
+    },
+    "/api/admin/dashboard": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Ringkasan dashboard admin",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Statistik dan laporan terbaru" }, "403": { "description": "Memerlukan role ADMIN" } }
+      }
+    },
+    "/api/admin/statistics": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Statistik gabungan untuk konsol admin",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Statistik admin" } }
+      }
+    },
+    "/api/admin/reports": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Daftar seluruh laporan untuk verifikasi admin",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "category_id", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/StatusEnum" } },
+          { "name": "region", "in": "query", "schema": { "$ref": "#/components/schemas/RegionEnum" } },
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "include_demo", "in": "query", "schema": { "type": "boolean", "default": true } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20 } }
+        ],
+        "responses": { "200": { "description": "Antrean laporan admin" } }
+      }
+    },
+    "/api/admin/reports/{id}": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Detail lengkap laporan untuk admin",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Detail laporan admin" } }
+      },
+      "patch": {
+        "tags": ["Admin"],
+        "summary": "Ubah kategori, prioritas, visibilitas, atau label lokasi",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "category_id": { "type": "string" },
+                  "priority": { "$ref": "#/components/schemas/PriorityEnum" },
+                  "visibility": { "$ref": "#/components/schemas/VisibilityEnum" },
+                  "public_location_label": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Metadata laporan diperbarui" } }
+      }
+    },
+    "/api/admin/reports/{id}/status": {
+      "patch": {
+        "tags": ["Admin"],
+        "summary": "Perbarui status laporan dan catat ke report_status_history",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["status", "note"],
+                "properties": {
+                  "status": { "$ref": "#/components/schemas/StatusEnum" },
+                  "note": { "type": "string", "example": "Foto dan koordinat dinyatakan lengkap." },
+                  "duplicate_of_report_id": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Status diperbarui" }, "400": { "description": "Syarat bukti atau catatan tidak terpenuhi" } }
+      }
+    },
+    "/api/admin/reports/{id}/follow-ups": {
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Catat koordinasi dan bukti tindak lanjut",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["responsible_party", "coordination_status", "description"],
+                "properties": {
+                  "responsible_party": { "type": "string", "example": "Dinas PUPR Kota Palu (Bina Marga)" },
+                  "coordination_status": { "type": "string", "example": "DALAM_PENANGANAN" },
+                  "description": { "type": "string", "example": "Tim lapangan mulai menambal jalan." },
+                  "evidence_reference": { "type": "string" },
+                  "confirmation_source": { "type": "string" },
+                  "is_public": { "type": "boolean", "default": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Catatan tindak lanjut ditambahkan" } }
+      }
+    },
+    "/api/admin/reports/{id}/images": {
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Unggah foto perkembangan atau penyelesaian (PROGRESS/COMPLETION)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["image_base64"],
+                "properties": {
+                  "image_type": { "type": "string", "enum": ["INITIAL", "PROGRESS", "COMPLETION"] },
+                  "moderation_status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+                  "image_base64": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Foto diunggah" } }
+      }
+    },
+    "/api/admin/images/{id}": {
+      "patch": {
+        "tags": ["Admin"],
+        "summary": "Moderasi foto laporan (APPROVED / REJECTED / PENDING)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["moderation_status"],
+                "properties": {
+                  "moderation_status": { "type": "string", "enum": ["APPROVED", "REJECTED", "PENDING"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Status moderasi diperbarui" } }
+      }
+    },
+    "/api/admin/categories": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Daftar seluruh kategori termasuk nonaktif",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Daftar kategori" } }
+      },
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Tambah kategori baru",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "description"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "description": { "type": "string" },
+                  "is_ai_supported": { "type": "boolean", "default": false }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Kategori dibuat" } }
+      }
+    },
+    "/api/admin/categories/{id}": {
+      "patch": {
+        "tags": ["Admin"],
+        "summary": "Perbarui status aktif atau dukungan AI kategori",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "description": { "type": "string" },
+                  "is_ai_supported": { "type": "boolean" },
+                  "is_active": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Kategori diperbarui" } }
+      }
+    },
+    "/api/admin/settings": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Ambil pengaturan konsol admin",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Key-value pengaturan" } }
+      },
+      "patch": {
+        "tags": ["Admin"],
+        "summary": "Simpan pengaturan AI, moderasi otomatis, dan retensi",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pilot_regions": { "type": "string" },
+                  "ai_enabled": { "type": "string", "enum": ["true", "false"] },
+                  "auto_approve_initial_images": { "type": "string", "enum": ["true", "false"] },
+                  "retention_days": { "type": "string", "example": "365" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Pengaturan diperbarui" } }
+      }
+    },
+    "/api/admin/maintenance/retention": {
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Jalankan pembersihan data kedaluwarsa, token dicabut, dan rate limit lama",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "retention_days": { "type": "integer", "example": 365 }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Ringkasan hasil pembersihan retensi" } }
+      }
+    }
+  }
+}

@@ -37,6 +37,7 @@ const AdminSettingsPage = lazy(() =>
 const ReportsPage = lazy(() => import('./pages/Browse').then((m) => ({ default: m.ReportsPage })))
 const MapPage = lazy(() => import('./pages/Browse').then((m) => ({ default: m.MapPage })))
 const StatisticsPage = lazy(() => import('./pages/Statistics'))
+const ApiDocsPage = lazy(() => import('./pages/ApiDocs'))
 
 function Guard({ children, allowRole }: { children: ReactNode; allowRole?: Role }) {
   const { user, ready } = useAuth()
@@ -61,6 +62,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/reports$/, 'Laporan Publik'],
   [/^\/reports\//, 'Detail Laporan'],
   [/^\/statistics$/, 'Statistik Publik'],
+  [/^\/docs$/, 'Dokumentasi API'],
   [/^\/login$/, 'Masuk'],
   [/^\/register$/, 'Daftar Akun'],
   [/^\/dashboard$/, 'Ringkasan Warga'],
@@ -144,6 +146,7 @@ function Shell() {
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/reports/:id" element={<Detail />} />
           <Route path="/statistics" element={<StatisticsPage />} />
+          <Route path="/docs" element={<ApiDocsPage />} />
           <Route path="/login" element={<Auth mode="login" />} />
           <Route path="/register" element={<Auth mode="register" />} />
 

@@ -234,7 +234,8 @@ export function Footer() {
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-10 text-sm text-muted md:flex-row md:items-center md:justify-between">
         <Wordmark />
         <p className="max-w-xl leading-relaxed">
-          LOKARA bukan kanal pengaduan resmi pemerintah. Untuk keadaan darurat atau ancaman langsung, hubungi layanan darurat atau otoritas yang berwenang.
+          LOKARA bukan kanal pengaduan resmi pemerintah. Untuk keadaan darurat atau ancaman langsung, hubungi layanan darurat atau otoritas yang berwenang.{' '}
+          <Link to="/docs" className="font-semibold text-civic hover:underline">API Docs</Link>
         </p>
       </div>
     </footer>
