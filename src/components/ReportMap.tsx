@@ -118,7 +118,7 @@ export function ReportMap({
                   <p className="text-xs font-bold text-navy">{r.code} · {r.title}</p>
                   <p className="text-xs text-muted">{r.area} · {r.status}</p>
                   <Link to={`/reports/${r.id}`} className="inline-block pt-1 text-xs font-semibold text-civic hover:underline">
-                    Lihat detail →
+                    Buka rincian laporan
                   </Link>
                 </div>
               </MarkerPopup>

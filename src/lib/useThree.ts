@@ -34,6 +34,8 @@ export function useThree(
     const renderer = new THREE.WebGLRenderer({ antialias: !lite, alpha: true })
     renderer.setPixelRatio(Math.min(devicePixelRatio, lite ? 1.5 : 2))
     renderer.domElement.style.display = 'block'
+    renderer.domElement.style.width = '100%'
+    renderer.domElement.style.height = '100%'
     el.appendChild(renderer.domElement)
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(opts.fov ?? 40, 1, 0.1, 120)
@@ -49,7 +51,7 @@ export function useThree(
     addEventListener('pointermove', move)
     const fit = () => {
       const w = el.clientWidth || 1, h = el.clientHeight || 1
-      renderer.setSize(w, h)
+      renderer.setSize(w, h, false)
       camera.aspect = w / h
       // Wadah sempit/potret: perkecil objek supaya tidak terpotong di sisi kiri-kanan.
       camera.zoom = opts.fitAspect ? Math.min(1, camera.aspect / opts.fitAspect) : 1

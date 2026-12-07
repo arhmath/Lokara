@@ -1,183 +1,264 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Footer, Header, btnGhost, btnPrimary, inputCls } from '../components/ui'
-import { SplitWords } from '../components/fx'
-import type { CameraPreset } from '../components/twin3d/geometry'
-import { KpiStrip, type KpiItem } from '../components/dashboard/KpiStrip'
-import { TwinSection } from '../components/dashboard/TwinSection'
-import { AdminQueueTable } from '../components/dashboard/AdminQueueTable'
-import { AdminActionPanel } from '../components/dashboard/AdminActionPanel'
-import { AreaDistributionChart } from '../components/dashboard/AreaDistributionChart'
+import gsap from 'gsap'
+import { motion } from 'motion/react'
+import {
+  AlertTriangle,
+  BarChart3,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  RefreshCcw,
+  Wrench,
+} from 'lucide-react'
+import { DashboardShell } from '../components/dashboard/DashboardShell'
 import { Panel } from '../components/dashboard/Panel'
-import { allStatuses, regions, type Status } from '../data'
-import { loadReports, resetDemoReports, updateReportStatus, type Report } from '../lib/store'
-import { useAuth } from '../lib/auth'
+import { TwinSection } from '../components/dashboard/TwinSection'
+import { CountUp } from '../components/fx'
+import type { CameraPreset } from '../components/twin3d/geometry'
+import { PriorityBadge, StatusBadge, btnGhost, btnPrimary } from '../components/ui'
+import { statusHex, type Status } from '../data'
+import { fmt, loadReports, resetDemoReports, subscribeReports, type Report } from '../lib/store'
 
-const proses: Status[] = ['Terverifikasi', 'Dalam Koordinasi', 'Dalam Penanganan']
+const CivicBeacon3D = lazy(() =>
+  import('../components/dashboard/CivicBeacon3D').then((m) => ({ default: m.CivicBeacon3D })),
+)
+
+const HANDLING: Status[] = ['Dalam Koordinasi', 'Dalam Penanganan']
 
 export default function AdminDashboard() {
-  const { user } = useAuth()
+  const rootRef = useRef<HTMLDivElement>(null)
   const [reports, setReports] = useState<Report[]>(() => loadReports())
-  const [q, setQ] = useState('')
-  const [areaFilter, setAreaFilter] = useState('ALL')
-  const [statusFilter, setStatusFilter] = useState<'ALL' | Status>('ALL')
   const [selectedId, setSelectedId] = useState<string | null>(() => loadReports()[0]?.id ?? null)
   const [preset, setPreset] = useState<CameraPreset>('overview')
-  const [nextStatus, setNextStatus] = useState<Status>('Terverifikasi')
-  const [note, setNote] = useState('')
-  const [savedMsg, setSavedMsg] = useState('')
+  const [toast, setToast] = useState('')
 
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase()
-    return reports.filter((r) => {
-      if (areaFilter !== 'ALL' && r.area !== areaFilter) return false
-      if (statusFilter !== 'ALL' && r.status !== statusFilter) return false
-      if (needle && !`${r.code} ${r.title} ${r.area} ${r.category}`.toLowerCase().includes(needle)) return false
-      return true
-    })
-  }, [reports, q, areaFilter, statusFilter])
+  useEffect(() => subscribeReports(() => setReports(loadReports())), [])
 
-  const selected = filtered.find((r) => r.id === selectedId) ?? filtered[0] ?? null
+  useLayoutEffect(() => {
+    if (!rootRef.current) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const ctx = gsap.context(() => {
+      gsap.from('.adm-stagger', {
+        y: 18,
+        opacity: 0,
+        duration: 0.55,
+        stagger: 0.08,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+      })
+    }, rootRef)
+    return () => ctx.revert()
+  }, [])
+
+  const selected = reports.find((r) => r.id === selectedId) ?? reports[0] ?? null
 
   const pickReport = (r: Report) => {
     setSelectedId(r.id)
-    setNextStatus(r.status)
     setPreset('focus')
-    setSavedMsg('')
-  }
-
-  const handleSave = (e: FormEvent) => {
-    e.preventDefault()
-    if (!selected) return
-    const updated = updateReportStatus(selected.id, nextStatus, note)
-    setReports(updated)
-    setNote('')
-    setSavedMsg(`Status ${selected.code} diperbarui ke "${nextStatus}".`)
   }
 
   const handleReset = () => {
     const fresh = resetDemoReports()
     setReports(fresh)
     setSelectedId(fresh[0]?.id ?? null)
-    setSavedMsg('Data simulasi Kota Palu dipulihkan.')
+    setToast('Data simulasi Kota Palu dipulihkan.')
+    window.setTimeout(() => setToast(''), 3500)
   }
 
-  const total = reports.length
-  const pendingCount = reports.filter((r) => r.status === 'Menunggu Verifikasi').length
-  const activeCount = reports.filter((r) => proses.includes(r.status)).length
-  const doneCount = reports.filter((r) => r.status === 'Selesai').length
-  const donePct = total ? Math.round((doneCount / total) * 100) : 0
+  const stats = useMemo(() => {
+    const total = reports.length
+    const waiting = reports.filter((r) => r.status === 'Menunggu Verifikasi').length
+    const verified = reports.filter((r) => r.status === 'Terverifikasi').length
+    const handling = reports.filter((r) => HANDLING.includes(r.status)).length
+    const done = reports.filter((r) => r.status === 'Selesai').length
+    return { total, waiting, verified, handling, done }
+  }, [reports])
 
-  const kpis: KpiItem[] = [
-    { label: 'Total laporan', value: total, note: 'Kota Palu', dotColor: '#2563eb' },
-    { label: 'Perlu verifikasi', value: pendingCount, note: 'antrean prioritas', dotColor: '#f59e0b', valueClass: pendingCount > 0 ? 'text-amber-700' : 'text-navy' },
-    { label: 'Dalam penanganan', value: activeCount, note: 'koordinasi & lapangan', dotColor: '#6366f1' },
-    { label: 'Selesai (%)', value: donePct, note: `${doneCount} dari ${total} laporan`, dotColor: '#35b779', valueClass: 'text-progress-deep' },
-  ]
+  const triageList = useMemo(() => {
+    return [...reports]
+      .filter((r) => r.status === 'Menunggu Verifikasi' || r.priority === 'Tinggi')
+      .slice(0, 4)
+  }, [reports])
+
+  const beaconColor = selected ? statusHex[selected.status] : '#be123c'
 
   return (
-    <>
-      <Header />
-      <main className="mx-auto max-w-6xl px-6 py-10">
-        <section className="relative overflow-hidden rounded-3xl border border-white bg-gradient-to-br from-white via-[#f7faff] to-[#e9f1ff] p-7 shadow-soft dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800/90 sm:p-9">
-          <div className="flex flex-wrap items-end justify-between gap-6">
-            <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-civic/20 bg-white px-3 py-1 text-xs font-semibold text-civic shadow-sm dark:bg-slate-800">
-                <span className="size-2 rounded-full bg-civic" aria-hidden="true" />
-                Konsol Admin · Kota Palu, Sulawesi Tengah
+    <DashboardShell
+      role="admin"
+      title="Pusat Kendali Verifikasi"
+      subtitle="Periksa antrean laporan baru, tetapkan prioritas, dan dokumentasikan tindak lanjut unit terkait."
+      headerActions={
+        <>
+          <button type="button" onClick={handleReset} className={`${btnGhost} !px-4 !py-2.5 text-sm`}>
+            <RefreshCcw className="size-4" aria-hidden="true" />
+            Reset Simulasi
+          </button>
+          <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}>
+            <Link to="/admin/reports" className={`${btnPrimary} !px-5 !py-2.5 text-sm`}>
+              <ClipboardCheck className="size-4" aria-hidden="true" />
+              Buka Meja Verifikasi
+            </Link>
+          </motion.div>
+        </>
+      }
+    >
+      <div ref={rootRef} className="space-y-8">
+        {toast && (
+          <motion.div
+            role="status"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
+          >
+            {toast}
+          </motion.div>
+        )}
+
+        {/* Bagian 1: Fokus Tindakan Admin + Diorama Arsitektural 3D */}
+        <section
+          aria-label="Fokus operasional admin dan diorama 3D"
+          className="adm-stagger grid items-stretch gap-6 rounded-3xl border border-line bg-white p-6 shadow-sm sm:p-8 lg:grid-cols-12 dark:border-slate-800 dark:bg-slate-900"
+        >
+          <div className="flex flex-col justify-between gap-6 lg:col-span-7">
+            <div className="space-y-3">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-orange-100/90 px-3 py-1 text-xs font-extrabold text-orange-950 dark:bg-orange-950/70 dark:text-orange-200">
+                <AlertTriangle className="size-3.5 text-coral" aria-hidden="true" />
+                Antrean Prioritas Hari Ini
               </span>
-              <SplitWords as="h1" delay={0.05} text="Pusat kendali tindak lanjut." className="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-4xl" />
-              <p className="mt-1.5 text-sm text-muted">Masuk sebagai {user?.name ?? 'Admin Kota Palu'}</p>
+              <h2 className="font-display text-2xl font-extrabold tracking-tight text-navy sm:text-3xl">
+                {stats.waiting} laporan baru menunggu verifikasi awal.
+              </h2>
+              <p className="max-w-lg text-sm leading-relaxed text-muted">
+                Periksa kejelasan foto dan titik lokasi sebelum meneruskan koordinasi ke dinas terkait.
+              </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button type="button" onClick={handleReset} className={btnGhost}>Reset data demo</button>
-              <Link to="/dashboard" className={btnPrimary}>Lihat Dashboard Warga</Link>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                to="/admin/reports?status=Menunggu+Verifikasi"
+                className="inline-flex min-h-11 items-center rounded-xl bg-coral px-5 py-2.5 text-sm font-bold text-white shadow-warm transition-transform hover:-translate-y-0.5"
+              >
+                Proses Antrean Baru
+              </Link>
+              <Link to="/admin/statistics" className={`${btnGhost} !px-4 !py-2.5 text-sm`}>
+                <BarChart3 className="size-4 text-civic" aria-hidden="true" />
+                Lihat Analitik
+              </Link>
             </div>
           </div>
-        </section>
 
-        <KpiStrip items={kpis} ariaLabel="Ringkasan operasi admin" />
-
-        <section className="mt-6 rounded-3xl border border-line bg-white p-4 shadow-soft dark:bg-slate-900" aria-label="Filter laporan">
-          <div className="grid gap-3 md:grid-cols-12">
-            <div className="md:col-span-5">
-              <label htmlFor="admin-q" className="sr-only">Cari laporan</label>
-              <input
-                id="admin-q"
-                type="search"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Cari kode (LOK-0042), jalan, atau masalah…"
-                className={inputCls}
+          <div className="lg:col-span-5">
+            <Suspense
+              fallback={
+                <div className="grid h-60 place-items-center rounded-2xl border border-line bg-haze text-xs font-semibold text-muted lg:h-full lg:min-h-[240px]">
+                  Memuat diorama konsol 3D...
+                </div>
+              }
+            >
+              <CivicBeacon3D
+                mode="admin"
+                accentColor={beaconColor}
+                caption={selected ? `Fokus titik: ${selected.code}` : 'Diorama Teluk Palu 3D'}
+                className="h-60 w-full lg:h-full lg:min-h-[240px]"
               />
-            </div>
-            <div className="md:col-span-4">
-              <label htmlFor="admin-area" className="sr-only">Filter kecamatan</label>
-              <select id="admin-area" value={areaFilter} onChange={(e) => setAreaFilter(e.target.value)} className={inputCls}>
-                <option value="ALL">Semua Kecamatan Kota Palu</option>
-                {regions.map((r) => <option key={r} value={r}>{r}</option>)}
-              </select>
-            </div>
-            <div className="md:col-span-3">
-              <label htmlFor="admin-status" className="sr-only">Filter status</label>
-              <select id="admin-status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as 'ALL' | Status)} className={inputCls}>
-                <option value="ALL">Semua Status</option>
-                {allStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-            </div>
+            </Suspense>
           </div>
         </section>
 
-        <TwinSection
-          title="Pemantauan Spasial Kota Palu"
-          subtitle="Klik pin 3D atau marker Leaflet untuk langsung membuka panel tindak lanjut"
-          reports={filtered}
-          selected={selected}
-          onSelect={pickReport}
-          preset={preset}
-          onPreset={setPreset}
-          detailBase="/reports"
-          layoutPrefix="admin"
-        />
+        {/* Bagian 2: Empat Kartu Metrik Lapang */}
+        <dl aria-label="Metrik laporan admin" className="adm-stagger grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {[
+            { label: 'Total Laporan', val: stats.total, note: 'Simulasi Kota Palu', icon: null, cls: 'text-navy' },
+            { label: 'Terverifikasi', val: stats.verified, note: 'Siap dikoordinasikan', icon: Clock, cls: 'text-civic' },
+            { label: 'Dalam Penanganan', val: stats.handling, note: 'Koordinasi & lapangan', icon: Wrench, cls: 'text-amber-deep' },
+            { label: 'Selesai', val: stats.done, note: 'Bukti terverifikasi', icon: CheckCircle2, cls: 'text-progress-deep' },
+          ].map((m) => {
+            const Icon = m.icon
+            return (
+              <motion.div
+                key={m.label}
+                whileHover={{ y: -3 }}
+                className="rounded-2xl border border-line border-b-2 border-b-slate-300/90 bg-white p-5 shadow-soft transition-shadow hover:shadow-lift dark:border-slate-800 dark:border-b-slate-950 dark:bg-slate-900"
+              >
+                <dt className="flex items-center justify-between text-xs font-bold text-muted">
+                  <span>{m.label}</span>
+                  {Icon && <Icon className="size-4" aria-hidden="true" />}
+                </dt>
+                <dd className={`mt-2 font-display text-3xl font-extrabold tabular-nums sm:text-4xl ${m.cls}`}>
+                  <CountUp to={m.val} />
+                </dd>
+                <span className="mt-1 block text-xs text-muted">{m.note}</span>
+              </motion.div>
+            )
+          })}
+        </dl>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-12">
-          <AdminQueueTable reports={filtered} selectedId={selected?.id ?? null} onSelect={pickReport} />
-          <AdminActionPanel
+        {/* Bagian 3: Pemantauan Spasial 3D & Peta 2D */}
+        <div className="adm-stagger">
+          <TwinSection
+            title="Pemantauan Spasial Kota Palu"
+            subtitle="Klik pin pada miniatur 3D atau peta 2D untuk memilih laporan"
+            reports={reports}
             selected={selected}
-            nextStatus={nextStatus}
-            onChangeStatus={setNextStatus}
-            note={note}
-            onChangeNote={setNote}
-            savedMsg={savedMsg}
-            onSave={handleSave}
+            onSelect={pickReport}
+            preset={preset}
+            onPreset={setPreset}
+            detailBase="/admin/reports"
+            layoutPrefix="admin-overview"
           />
         </div>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-12">
-          <AreaDistributionChart items={reports} />
-          <Panel title="Alur verifikasi admin Kota Palu" className="lg:col-span-7">
-            <ol className="grid gap-3 text-sm sm:grid-cols-2">
-              <li className="rounded-2xl border border-line bg-cloud/60 p-4">
-                <p className="font-semibold text-navy">1. Verifikasi awal</p>
-                <p className="mt-1 text-xs text-muted">Periksa kejelasan foto bukti, titik koordinat di Palu, dan cek duplikasi laporan.</p>
-              </li>
-              <li className="rounded-2xl border border-line bg-cloud/60 p-4">
-                <p className="font-semibold text-navy">2. Koordinasi instansi</p>
-                <p className="mt-1 text-xs text-muted">Teruskan ke dinas terkait (PUPR, Dishub, DLH Kota Palu) beserta catatan lokasi.</p>
-              </li>
-              <li className="rounded-2xl border border-line bg-cloud/60 p-4">
-                <p className="font-semibold text-navy">3. Pemantauan lapangan</p>
-                <p className="mt-1 text-xs text-muted">Ubah ke Dalam Penanganan saat tim sudah turun dan beri estimasi waktu.</p>
-              </li>
-              <li className="rounded-2xl border border-line bg-cloud/60 p-4">
-                <p className="font-semibold text-navy">4. Penyelesaian</p>
-                <p className="mt-1 text-xs text-muted">Tandai Selesai hanya setelah perbaikan terkonfirmasi agar warga menerima riwayat akurat.</p>
-              </li>
-            </ol>
-          </Panel>
-        </div>
-      </main>
-      <Footer />
-    </>
+        {/* Bagian 4: Antrean Tinjauan Cepat */}
+        <Panel
+          title="Perlu Tinjauan Segera"
+          subtitle="Laporan baru masuk atau berprioritas tinggi"
+          accentTop="coral"
+          className="adm-stagger"
+          aside={
+            <Link to="/admin/reports" className="text-xs font-bold text-civic hover:underline">
+              Buka semua ({reports.length})
+            </Link>
+          }
+        >
+          {triageList.length ? (
+            <ul className="divide-y divide-line">
+              {triageList.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-extrabold text-civic tabular-nums">{r.code}</span>
+                      <StatusBadge status={r.status} />
+                      <PriorityBadge priority={r.priority} />
+                    </div>
+                    <p className="mt-1 truncate font-display text-base font-bold text-navy">{r.title}</p>
+                    <p className="text-xs text-muted">
+                      Kecamatan {r.area} · {fmt(r.createdAt)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => pickReport(r)}
+                      className="min-h-10 rounded-xl border border-line bg-cloud px-3.5 py-1.5 text-xs font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
+                    >
+                      Sorot Peta
+                    </button>
+                    <Link
+                      to={`/admin/reports?select=${r.id}`}
+                      className="inline-flex min-h-10 items-center rounded-xl bg-civic px-4 py-1.5 text-xs font-bold text-white"
+                    >
+                      Verifikasi
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-6 text-center text-sm text-muted">Tidak ada antrean mendesak.</p>
+          )}
+        </Panel>
+      </div>
+    </DashboardShell>
   )
 }

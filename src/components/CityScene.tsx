@@ -222,6 +222,9 @@ export default function CityScene({ className = '' }: { className?: string }) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, lite ? 1.5 : 2))
     renderer.shadowMap.enabled = !lite
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.domElement.style.display = 'block'
+    renderer.domElement.style.width = '100%'
+    renderer.domElement.style.height = '100%'
     el.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
@@ -254,8 +257,8 @@ export default function CityScene({ className = '' }: { className?: string }) {
     const zoom = { z: 1 }
 
     const fit = () => {
-      const w = el.clientWidth, h = el.clientHeight
-      renderer.setSize(w, h)
+      const w = el.clientWidth || 1, h = el.clientHeight || 1
+      renderer.setSize(w, h, false)
       const asp = w / h
       const halfH = Math.max(9.5, 12 / asp)
       Object.assign(cam, { left: -halfH * asp, right: halfH * asp, top: halfH, bottom: -halfH })
