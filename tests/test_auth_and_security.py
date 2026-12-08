@@ -261,6 +261,9 @@ class TestAuthAndSecurity(unittest.TestCase):
             bucket="lokara-evidence",
             opener=_fake_urlopen,
         )
+        self.assertEqual(storage._headers()["Authorization"], "Bearer srv-key")
+        secret_storage = SupabaseObjectStorage("https://demo.supabase.co", "sb_secret_demo")
+        self.assertEqual(secret_storage._headers(), {"apikey": "sb_secret_demo"})
         svc = LokaraService(self.conn, self.settings, AIClient(self.settings.ai_service_url, enabled=False), storage=storage)
         citizen = svc.register("Warga Cloud", "cloud@example.com", "Password123")["user"]
         rep = svc.create_report(

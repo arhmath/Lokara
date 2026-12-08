@@ -45,6 +45,7 @@ htmlcov/
 .nox/
 coverage.xml
 nosetests.xml
+tests/
 
 # ==========================================
 # DATABASE & RUNTIME DATA

@@ -84,10 +84,10 @@ class SupabaseObjectStorage:
         return f"{self.base_url}/storage/v1/object/{self.bucket}/{key}"
 
     def _headers(self, extra: dict | None = None) -> dict:
-        hdrs = {
-            "Authorization": f"Bearer {self.service_key}",
-            "apikey": self.service_key,
-        }
+        hdrs = {"apikey": self.service_key}
+        # New Supabase sb_secret_* keys are opaque tokens (not JWTs) and must not be sent as Bearer
+        if not self.service_key.startswith("sb_secret_"):
+            hdrs["Authorization"] = f"Bearer {self.service_key}"
         if extra:
             hdrs.update(extra)
         return hdrs
