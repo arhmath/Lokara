@@ -1,5 +1,6 @@
 """Vercel Python serverless entrypoint for the Lokara REST API."""
 
+from http.server import BaseHTTPRequestHandler
 import os
 from pathlib import Path
 import sys
@@ -24,5 +25,8 @@ _conn = create_connection(_settings.effective_dsn())
 init_db(_conn, enable_postgis=_settings.enable_postgis)
 _service = LokaraService(_conn, _settings)
 _limiter = PersistentRateLimiter(_conn)
+_BaseHandler = make_handler(_service, _limiter, _settings)
 
-handler = make_handler(_service, _limiter, _settings)
+
+class handler(_BaseHandler, BaseHTTPRequestHandler):
+    """Vercel-compatible HTTP request handler delegating to Lokara's handler."""
