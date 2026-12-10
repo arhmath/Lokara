@@ -7,7 +7,7 @@ Layanan inferensi Computer Vision dan deteksi kandidat duplikat yang berjalan te
 1. **Pemeriksaan Kualitas Foto (`check_image_quality` di [`analyzer.py`](analyzer.py)):**
    - Mendeteksi masalah dasar foto: `LOW_RESOLUTION` (<200 px), `TOO_DARK`, `OVEREXPOSED`, `BLANK_OR_IRRELEVANT`, dan `BLURRY` (varians Laplacian).
 2. **Rekomendasi Kategori Awal (`classify_damage` di [`analyzer.py`](analyzer.py)):**
-   - Mendukung **1 model ONNX** lewat `cv2.dnn.readNetFromONNX` (diatur melalui `LOKARA_AI_MODEL_PATH`, default `models/lokara_classifier.onnx`) untuk kelas berdata kuat (`Jalan berlubang`, `Retakan atau kerusakan permukaan jalan`, `Trotoar atau jalur pedestrian rusak`, `Penumpukan sampah di area publik` atau daftar pada `.labels.json`).
+   - Mendukung **1 model ONNX** lewat `cv2.dnn.readNetFromONNX` (diatur melalui `LOKARA_AI_MODEL_PATH`, default `models/lokara_classifier.onnx`) untuk 3 kelas berdata kuat (`Jalan rusak`, `Trotoar atau jalur pedestrian rusak`, `Penumpukan sampah di area publik` atau daftar pada `.labels.json`).
    - Jika file `.onnx` belum tersedia, otomatis melakukan fallback ke klasifier heuristik piksel 3 kelas (`lokara-cv-heuristic-v1`).
 3. **Skor Kandidat Duplikat (`find_duplicate_candidates` di [`analyzer.py`](analyzer.py)):**
    - Menggabungkan kesamaan kategori, jarak koordinat Haversine (`<= 200 m`), selisih waktu (`<= 14 hari`), kemiripan teks judul+deskripsi (`rapidfuzz`), dan kemiripan perceptual dHash foto (`<= 12` bit).
@@ -34,10 +34,9 @@ Variabel lingkungan:
 ## Evaluasi & Training Model ONNX (Offline)
 
 Siapkan dataset berformat `ImageFolder` dengan subfolder yang dikenali:
-- `jalan-berlubang/`
-- `retakan-jalan/`
+- `jalan-rusak/` (atau `jalan-berlubang/`, `retakan-jalan/` — ketiganya dipetakan ke kelas `Jalan rusak`)
 - `trotoar-rusak/`
-- `penumpukan-sampah/` (opsional)
+- `penumpukan-sampah/`
 
 Ekstensi gambar yang didukung oleh [`evaluate.py`](evaluate.py) adalah `.jpg`, `.jpeg`, `.png`, dan `.webp`.
 

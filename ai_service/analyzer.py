@@ -20,16 +20,16 @@ except ImportError:  # pragma: no cover
 
 MODEL_VERSION = "lokara-cv-heuristic-v1"
 SUPPORTED_CATEGORIES = (
-    "Jalan berlubang",
-    "Retakan atau kerusakan permukaan jalan",
-    "Trotoar atau jalur pedestrian rusak",
-)
-DATA_BACKED_CATEGORIES = (
-    "Jalan berlubang",
-    "Retakan atau kerusakan permukaan jalan",
+    "Jalan rusak",
     "Trotoar atau jalur pedestrian rusak",
     "Penumpukan sampah di area publik",
 )
+DATA_BACKED_CATEGORIES = SUPPORTED_CATEGORIES
+_LEGACY_LABEL_MAP = {
+    "Jalan berlubang": "Jalan rusak",
+    "Jalan berlubang dan retakan jalan": "Jalan rusak",
+    "Retakan atau kerusakan permukaan jalan": "Jalan rusak",
+}
 _ONNX_CACHE: dict[str, tuple[float, object, tuple[str, ...]]] = {}
 
 
@@ -134,8 +134,10 @@ def _predict_onnx(image_bytes: bytes, net, labels: tuple[str, ...], model_name: 
     probs = exp / np.sum(exp)
     best_idx = int(np.argmax(probs))
 
+    suggested = _LEGACY_LABEL_MAP.get(labels[best_idx], labels[best_idx])
+
     return {
-        "suggested_category": labels[best_idx],
+        "suggested_category": suggested,
         "confidence": round(float(probs[best_idx]), 3),
         "is_supported": True,
         "model_version": f"onnx:{model_name}",
@@ -172,17 +174,20 @@ def classify_damage(image_bytes: bytes) -> dict:
     # Feature 3: warm/terracotta/red-brown or regular grid paving vs neutral gray asphalt (sidewalk)
     r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
     warm_ratio = float(np.mean((r - b) > 15.0))
+    cool_green_ratio = float(np.mean(((g - r) > 12.0) | ((b - r) > 12.0)))
     color_sat = float(np.mean(np.max(arr, axis=2) - np.min(arr, axis=2)))
     grid_energy = float(np.mean(np.abs(np.diff(gray[::16, :], axis=1))))
 
     pothole_score = min(1.0, dark_cavity_ratio * 2.1 + (0.2 if border_mean > 80 and dark_cavity_ratio > 0.15 else 0.0))
     crack_score = min(1.0, edge_density * 3.5 + (0.3 if dark_cavity_ratio < 0.12 and edge_density > 0.03 and color_sat < 18.0 else 0.0))
+    road_damage_score = min(1.0, max(pothole_score, crack_score))
     sidewalk_score = min(1.0, warm_ratio * 1.4 + min(0.4, max(0.0, color_sat - 12.0) / 60.0) + (min(0.25, grid_energy / 40.0) if color_sat > 12.0 else 0.0))
+    trash_score = min(1.0, cool_green_ratio * 1.8 + (0.25 if cool_green_ratio > 0.15 and warm_ratio < 0.25 else 0.0))
 
     scores = {
-        "Jalan berlubang": pothole_score,
-        "Retakan atau kerusakan permukaan jalan": crack_score,
+        "Jalan rusak": road_damage_score,
         "Trotoar atau jalur pedestrian rusak": sidewalk_score,
+        "Penumpukan sampah di area publik": trash_score,
     }
     best_cat = max(scores, key=scores.get)
     raw_best = scores[best_cat]

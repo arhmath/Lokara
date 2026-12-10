@@ -63,27 +63,17 @@ export type CategoryItem = {
   accent: string
 }
 
-// Delapan kategori sesuai bagian 7 pada PRD; tiga pertama didukung rekomendasi awal AI (FR-03).
+// Tujuh kategori sesuai pembaruan PRD; jalan berlubang & retakan jalan digabung, tiga kategori didukung rekomendasi awal AI (FR-03).
 export const categories: CategoryItem[] = [
   {
     id: 'cat-pothole',
     slug: 'jalan-berlubang',
-    name: 'Jalan berlubang',
-    shortName: 'Jalan Berlubang',
-    description: 'Lubang pada badan jalan aspal atau beton yang membahayakan pengendara.',
+    name: 'Jalan rusak',
+    shortName: 'Jalan Rusak',
+    description: 'Lubang, retakan memanjang, atau permukaan aspal mengelupas yang membahayakan pengendara.',
     ai: true,
     unit: 'Dinas PUPR Kota Palu (Bina Marga)',
     accent: '#ea580c',
-  },
-  {
-    id: 'cat-crack',
-    slug: 'retakan-jalan',
-    name: 'Retakan atau kerusakan permukaan jalan',
-    shortName: 'Retakan Jalan',
-    description: 'Permukaan aspal mengelupas, bergelombang, atau retak memanjang.',
-    ai: true,
-    unit: 'Dinas PUPR Kota Palu (Bina Marga)',
-    accent: '#d97706',
   },
   {
     id: 'cat-sidewalk',
@@ -131,7 +121,7 @@ export const categories: CategoryItem[] = [
     name: 'Penumpukan sampah di area publik',
     shortName: 'Tumpukan Sampah',
     description: 'Tumpukan sampah liar di bahu jalan, taman kota, atau fasilitas umum.',
-    ai: false,
+    ai: true,
     unit: 'Dinas Lingkungan Hidup (DLH) Kota Palu',
     accent: '#15803d',
   },

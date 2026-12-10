@@ -127,7 +127,7 @@ export default function Create() {
     await runAiAnalyze(blob, true)
   }
 
-  const useSamplePhoto = async (preset: 'pothole' | 'crack' | 'sidewalk') => {
+  const useSamplePhoto = async (preset: 'pothole' | 'sidewalk' | 'trash') => {
     setErr('')
     const url = makeSimulatedPhotoDataUrl(preset)
     const { dataUrl, blob } = await shrinkToJpeg(url)
@@ -280,14 +280,7 @@ export default function Create() {
                 onClick={() => void useSamplePhoto('pothole')}
                 className="min-h-9 rounded-lg border border-line bg-cloud px-2.5 py-1 font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
               >
-                Simulasi Jalan Berlubang
-              </button>
-              <button
-                type="button"
-                onClick={() => void useSamplePhoto('crack')}
-                className="min-h-9 rounded-lg border border-line bg-cloud px-2.5 py-1 font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
-              >
-                Simulasi Retakan Jalan
+                Simulasi Jalan Rusak
               </button>
               <button
                 type="button"
@@ -295,6 +288,13 @@ export default function Create() {
                 className="min-h-9 rounded-lg border border-line bg-cloud px-2.5 py-1 font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
               >
                 Simulasi Trotoar Rusak
+              </button>
+              <button
+                type="button"
+                onClick={() => void useSamplePhoto('trash')}
+                className="min-h-9 rounded-lg border border-line bg-cloud px-2.5 py-1 font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
+              >
+                Simulasi Penumpukan Sampah
               </button>
             </div>
 

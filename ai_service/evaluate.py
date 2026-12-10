@@ -26,7 +26,7 @@ def _make_synthetic_dataset() -> list[tuple[str, bytes]]:
         img.save(buf, format="JPEG")
         samples.append((SUPPORTED_CATEGORIES[0], buf.getvalue()))
 
-        # 2. Road crack: gray asphalt with branching dark thin lines
+        # 2. Road crack (merged into road damage): gray asphalt with branching dark thin lines
         base = rng.normal(130, 8, (256, 256, 3)).clip(85, 175).astype(np.uint8)
         img = Image.fromarray(base)
         draw = ImageDraw.Draw(img)
@@ -35,7 +35,7 @@ def _make_synthetic_dataset() -> list[tuple[str, bytes]]:
             draw.line((offset, 20, offset + 15, 236), fill=(30, 30, 30), width=2)
         buf = io.BytesIO()
         img.save(buf, format="JPEG")
-        samples.append((SUPPORTED_CATEGORIES[1], buf.getvalue()))
+        samples.append((SUPPORTED_CATEGORIES[0], buf.getvalue()))
 
         # 3. Sidewalk damage: warm terracotta/brick paving blocks with gaps
         base = np.zeros((256, 256, 3), dtype=np.uint8)
@@ -51,16 +51,32 @@ def _make_synthetic_dataset() -> list[tuple[str, bytes]]:
             draw.line((0, step, 255, step), fill=(80, 50, 40), width=2)
         buf = io.BytesIO()
         img.save(buf, format="JPEG")
+        samples.append((SUPPORTED_CATEGORIES[1], buf.getvalue()))
+
+        # 4. Waste accumulation: green bin + blue/dark waste bags
+        base = np.zeros((256, 256, 3), dtype=np.uint8)
+        base[:, :, 0] = 65
+        base[:, :, 1] = 135
+        base[:, :, 2] = 95
+        noise = rng.normal(0, 8, (256, 256, 3))
+        arr = (base.astype(np.float32) + noise).clip(0, 255).astype(np.uint8)
+        img = Image.fromarray(arr)
+        draw = ImageDraw.Draw(img)
+        draw.rectangle((40, 60, 120, 200), fill=(25, 140, 85))
+        draw.ellipse((130, 120, 215, 210), fill=(40, 75, 130))
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG")
         samples.append((SUPPORTED_CATEGORIES[2], buf.getvalue()))
 
     return samples
 
 
 FOLDER_TO_LABEL = {
+    "jalan-rusak": DATA_BACKED_CATEGORIES[0],
     "jalan-berlubang": DATA_BACKED_CATEGORIES[0],
-    "retakan-jalan": DATA_BACKED_CATEGORIES[1],
-    "trotoar-rusak": DATA_BACKED_CATEGORIES[2],
-    "penumpukan-sampah": DATA_BACKED_CATEGORIES[3],
+    "retakan-jalan": DATA_BACKED_CATEGORIES[0],
+    "trotoar-rusak": DATA_BACKED_CATEGORIES[1],
+    "penumpukan-sampah": DATA_BACKED_CATEGORIES[2],
     **{c: c for c in DATA_BACKED_CATEGORIES},
 }
 
@@ -93,8 +109,6 @@ def evaluate_model(dataset_dir: str | None = None) -> dict:
         note = "Evaluated on synthetic test fixtures only; field accuracy requires labeled Kota Palu field photos."
 
     labels = list(SUPPORTED_CATEGORIES)
-    if any(truth == DATA_BACKED_CATEGORIES[3] for truth, _ in dataset):
-        labels = list(DATA_BACKED_CATEGORIES)
     idx = {label: i for i, label in enumerate(labels)}
     matrix = [[0 for _ in labels] for _ in labels]
 

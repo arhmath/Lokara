@@ -358,6 +358,24 @@ def init_db(conn, enable_postgis: bool = True) -> None:
             """,
             (str(uuid.uuid4()), slug, name, desc, 1 if is_ai else 0, now),
         )
+    # Migrate legacy 'retakan-jalan' category into merged 'jalan-berlubang' and sync AI flags
+    merged_cat = conn.execute("SELECT id FROM categories WHERE slug = 'jalan-berlubang'").fetchone()
+    legacy_crack = conn.execute("SELECT id FROM categories WHERE slug = 'retakan-jalan'").fetchone()
+    if merged_cat and legacy_crack:
+        conn.execute(
+            "UPDATE reports SET category_id = ? WHERE category_id = ?",
+            (merged_cat["id"], legacy_crack["id"]),
+        )
+        conn.execute("DELETE FROM categories WHERE id = ?", (legacy_crack["id"],))
+    if merged_cat:
+        slug0, name0, desc0, is_ai0 = INITIAL_CATEGORIES[0]
+        conn.execute(
+            "UPDATE categories SET name = ?, description = ?, is_ai_supported = ? WHERE slug = ?",
+            (name0, desc0, 1 if is_ai0 else 0, slug0),
+        )
+    conn.execute(
+        "UPDATE categories SET is_ai_supported = 1 WHERE slug = 'penumpukan-sampah'"
+    )
     defaults = {
         "pilot_regions": ",".join(PALU_REGIONS),
         "ai_enabled": "true",

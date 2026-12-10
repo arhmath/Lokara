@@ -1,6 +1,6 @@
 import { categories } from '../../data'
 
-/** Ilustrasi SVG yang jelas dan langsung dikenali untuk 8 kategori fasilitas publik (ukuran eksplisit mencegah CLS, R-40). */
+/** Ilustrasi SVG yang jelas dan langsung dikenali untuk 7 kategori fasilitas publik (ukuran eksplisit mencegah CLS, R-40). */
 export function CategoryIsoArt({
   categoryName,
   className = 'h-16 w-20',
@@ -28,38 +28,21 @@ export function CategoryIsoArt({
           <polygon points="26,82 44,20 76,20 94,82" fill="#334155" />
           <line x1="60" y1="24" x2="60" y2="36" stroke="#f8fafc" strokeWidth="3" strokeLinecap="round" />
           <line x1="60" y1="68" x2="60" y2="78" stroke="#f8fafc" strokeWidth="3" strokeLinecap="round" />
+          {/* Retakan aspal bercabang */}
+          <path
+            d="M42 30 L49 39 L40 46"
+            fill="none"
+            stroke="#0f172a"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
           {/* Lubang aspal bergerigi */}
           <polygon points="45,52 54,44 68,46 74,55 64,62 49,60" fill="#0f172a" stroke="#ea580c" strokeWidth="2.5" strokeLinejoin="round" />
           {/* Kerucut lalu lintas oranye-putih */}
           <polygon points="84,66 90,42 96,66" fill="#ea580c" />
           <polygon points="86,58 94,58 95,62 85,62" fill="#ffffff" />
           <rect x="81" y="65" width="18" height="4" rx="1.5" fill="#c2410c" />
-        </>
-      )}
-
-      {id === 'cat-crack' && (
-        <>
-          {/* Permukaan jalan aspal */}
-          <polygon points="22,82 40,20 80,20 98,82" fill="#475569" />
-          <line x1="31" y1="78" x2="45" y2="24" stroke="#cbd5e1" strokeWidth="2.5" strokeLinecap="round" />
-          <line x1="89" y1="78" x2="75" y2="24" stroke="#cbd5e1" strokeWidth="2.5" strokeLinecap="round" />
-          {/* Retakan aspal bercabang */}
-          <path
-            d="M58 26 L52 40 L63 49 L54 62 L62 76 M52 40 L42 46 M63 49 L74 54"
-            fill="none"
-            stroke="#0f172a"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M58 26 L52 40 L63 49 L54 62 L62 76"
-            fill="none"
-            stroke="#f59e0b"
-            strokeWidth="1.3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
         </>
       )}
 
@@ -184,7 +167,7 @@ export function EmptyCityArt({ className = 'mx-auto h-28 w-40' }: { className?: 
 }
 
 /** Membuat gambar kanvas berlabel [SIMULASI] secara jujur agar pengguna demo bisa menguji unggah foto (R-23, R-38). */
-export function makeSimulatedPhotoDataUrl(preset: 'pothole' | 'crack' | 'sidewalk' | 'after'): string {
+export function makeSimulatedPhotoDataUrl(preset: 'pothole' | 'sidewalk' | 'trash' | 'after'): string {
   const c = document.createElement('canvas')
   c.width = 640
   c.height = 400
@@ -221,15 +204,19 @@ export function makeSimulatedPhotoDataUrl(preset: 'pothole' | 'crack' | 'sidewal
     ctx.strokeStyle = '#ea580c'
     ctx.lineWidth = 5
     ctx.stroke()
-  } else if (preset === 'crack') {
-    ctx.strokeStyle = '#0f172a'
-    ctx.lineWidth = 7
+  } else if (preset === 'trash') {
+    ctx.fillStyle = '#10b981'
+    ctx.fillRect(190, 210, 96, 130)
+    ctx.fillStyle = '#047857'
+    ctx.fillRect(182, 196, 112, 18)
+    ctx.fillStyle = '#1d4ed8'
     ctx.beginPath()
-    ctx.moveTo(200, 235)
-    ctx.lineTo(285, 275)
-    ctx.lineTo(255, 315)
-    ctx.lineTo(395, 350)
-    ctx.stroke()
+    ctx.ellipse(370, 310, 68, 44, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#0f172a'
+    ctx.beginPath()
+    ctx.ellipse(430, 325, 48, 34, 0, 0, Math.PI * 2)
+    ctx.fill()
   } else if (preset === 'sidewalk') {
     ctx.fillStyle = '#fbbf24'
     ctx.fillRect(250, 220, 140, 130)

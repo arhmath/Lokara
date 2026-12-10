@@ -44,7 +44,7 @@ class TestAIAndFallback(unittest.TestCase):
         img.save(buf, format="JPEG")
         res = analyze_image(buf.getvalue())
         self.assertEqual(res["image_quality_result"]["status"], "OK")
-        self.assertEqual(res["suggested_category"], "Jalan berlubang")
+        self.assertEqual(res["suggested_category"], "Jalan rusak")
 
     def test_evaluation_metrics_shape(self) -> None:
         report = evaluate_model()
@@ -67,7 +67,7 @@ class TestAIAndFallback(unittest.TestCase):
             res = evaluate_model(dataset_dir=d)
             self.assertEqual(res["dataset_type"], "custom_directory")
             self.assertEqual(res["sample_count"], 1)
-            self.assertEqual(res["per_class"]["Jalan berlubang"]["recall"], 1.0)
+            self.assertEqual(res["per_class"]["Jalan rusak"]["recall"], 1.0)
 
     def test_duplicate_candidate_ranking(self) -> None:
         target = {
@@ -153,14 +153,14 @@ class TestAIAndFallback(unittest.TestCase):
         with patch.dict(os.environ, {"LOKARA_AI_MODEL_PATH": "/nonexistent/model.onnx"}):
             fb = classify_damage(raw)
         self.assertEqual(fb["model_version"], MODEL_VERSION)
-        self.assertEqual(fb["suggested_category"], "Jalan berlubang")
+        self.assertEqual(fb["suggested_category"], "Jalan rusak")
 
         class _FakeNet:
             def setInput(self, blob):
                 self.shape = blob.shape
 
             def forward(self):
-                return np.array([[0.1, 0.2, 0.3, 4.0]], dtype=np.float32)
+                return np.array([[0.1, 0.2, 4.0]], dtype=np.float32)
 
         fake_net = _FakeNet()
         with patch("ai_service.analyzer._load_onnx_classifier", return_value=(fake_net, DATA_BACKED_CATEGORIES, "lokara_classifier.onnx")):

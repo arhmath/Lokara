@@ -1,6 +1,5 @@
 import { motion } from 'motion/react'
 import {
-  Activity,
   BarChart3,
   Camera,
   CircleAlert,
@@ -18,7 +17,6 @@ export type LottieName =
   | 'shield'
   | 'chart'
   | 'road'
-  | 'crack'
   | 'sidewalk'
   | 'lamp'
   | 'drain'
@@ -39,7 +37,6 @@ const CFG: Record<
   shield: { Icon: ShieldCheck, color: 'text-progress', animate: { scale: [1, 1.1, 1], rotate: [0, -6, 6, 0] }, duration: 2.6 },
   chart: { Icon: BarChart3, color: 'text-amber', animate: { y: [0, -3, 0] }, duration: 2.0 },
   road: { Icon: CircleAlert, color: 'text-coral', animate: { scale: [1, 1.14, 1] }, duration: 1.9 },
-  crack: { Icon: Activity, color: 'text-amber', animate: { scaleX: [1, 1.12, 1] }, duration: 2.1 },
   sidewalk: { Icon: Footprints, color: 'text-civic', animate: { y: [0, -3, 0], rotate: [0, -5, 0] }, duration: 2.2 },
   lamp: { Icon: Lightbulb, color: 'text-amber', animate: { opacity: [1, 0.45, 1], scale: [1, 1.08, 1] }, duration: 2.0 },
   drain: { Icon: Waves, color: 'text-civic', animate: { x: [-2, 2, -2] }, duration: 2.4 },

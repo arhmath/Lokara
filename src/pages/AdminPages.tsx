@@ -425,7 +425,7 @@ export function AdminStatisticsPage() {
   )
 }
 
-/** Halaman /admin/categories: Pengelolaan 8 kategori & dukungan AI Computer Vision (PRD Bagian 7 & FR-03). */
+/** Halaman /admin/categories: Pengelolaan 7 kategori & dukungan AI Computer Vision (PRD Bagian 7 & FR-03). */
 export function AdminCategoriesPage() {
   const { reports } = useReportsFeed('admin', true)
   const [catRows, setCatRows] = useState<CategoryRecord[]>([])
@@ -464,7 +464,7 @@ export function AdminCategoriesPage() {
     <DashboardShell
       role="admin"
       title="Kategori Kerusakan & Asisten AI"
-      subtitle="Daftar delapan kategori fasilitas publik MVP beserta cakupan asisten klasifikasi awal berbasis foto (PRD Bagian 7 & FR-03)."
+      subtitle="Daftar tujuh kategori fasilitas publik MVP beserta cakupan asisten klasifikasi awal berbasis foto (PRD Bagian 7 & FR-03)."
     >
       <div className="mb-6 rounded-2xl border border-line bg-white p-5 shadow-soft dark:bg-slate-900">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -477,7 +477,7 @@ export function AdminCategoriesPage() {
               AI bertugas memberi rekomendasi awal, bukan memutus validitas laporan
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-muted">
-              Tiga kategori permukaan jalan dan trotoar menjadi fokus rekomendasi awal foto beserta pemeriksaan kecerahan/kontras dasar. Lima kategori lainnya tetap dilaporkan manual dan seluruhnya wajib melalui verifikasi admin.
+              Tiga kategori utama (jalan rusak, trotoar rusak, dan penumpukan sampah) menjadi fokus rekomendasi awal foto beserta pemeriksaan kecerahan/kontras dasar. Empat kategori lainnya tetap dilaporkan manual dan seluruhnya wajib melalui verifikasi admin.
             </p>
           </div>
           <span className="rounded-xl bg-haze px-3.5 py-2 text-xs font-extrabold text-civic tabular-nums dark:bg-blue-950/60 dark:text-blue-200">

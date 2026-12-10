@@ -44,7 +44,7 @@ def seed_demo_data(
 
     samples = [
         ("Jalan berlubang di Jl. Sam Ratulangi", "Lubang cukup lebar di lajur kiri dekat simpang lampu merah, tergenang saat hujan.", "jalan-berlubang", "Palu Timur", "Jl. Sam Ratulangi, Palu Timur", -0.8965, 119.8765),
-        ("Retakan aspal Jl. Soekarno-Hatta", "Permukaan aspal retak memanjang dan mulai terkelupas di dekat area kampus.", "retakan-jalan", "Mantikulore", "Jl. Soekarno-Hatta, Mantikulore", -0.8810, 119.8920),
+        ("Retakan aspal Jl. Soekarno-Hatta", "Permukaan aspal retak memanjang dan mulai terkelupas di dekat area kampus.", "jalan-berlubang", "Mantikulore", "Jl. Soekarno-Hatta, Mantikulore", -0.8810, 119.8920),
         ("Trotoar rusak area Taman Vatulemo", "Conblock trotoar dan guiding block terangkat akibat akar pohon.", "trotoar-rusak", "Mantikulore", "Area Taman Vatulemo, Mantikulore", -0.8992, 119.8835),
         ("Lampu penerangan jalan mati di Jl. Moh. Hatta", "Empat titik lampu penerangan jalan padam sejak dua malam terakhir.", "lampu-jalan-mati", "Palu Timur", "Jl. Moh. Hatta, Palu Timur", -0.8925, 119.8780),
         ("Drainase tersumbat di Jl. Diponegoro", "Saluran air di tepi jalan tertutup sedimen dan menyebabkan genangan saat hujan.", "drainase-tersumbat", "Palu Barat", "Jl. Diponegoro, Palu Barat", -0.8895, 119.8580),

@@ -84,7 +84,7 @@ class TestApiEndToEnd(unittest.TestCase):
         status, ai_preview = _http_json("POST", f"{self.base_url}/api/ai/analyze", {"image_base64": b64_img}, citizen_token)
         self.assertEqual(status, 200)
         self.assertTrue(ai_preview["available"])
-        self.assertEqual(ai_preview["suggested_category"], "Jalan berlubang")
+        self.assertEqual(ai_preview["suggested_category"], "Jalan rusak")
 
         # 2. Citizen submits report
         status, created = _http_json(

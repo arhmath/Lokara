@@ -5,20 +5,24 @@ import { AnimatePresence, motion } from 'motion/react'
 import { categories } from '../data'
 import { Box, C } from './miniature'
 
-// Delapan maket 3D mendetail (urutan sama dengan `categories`).
+// Tujuh maket 3D mendetail (urutan sama dengan `categories`).
 const MODELS: ReactNode[] = [
-  // 0. Jalan berlubang
+  // 0. Jalan berlubang & retakan jalan
   <group key="0">
     <Box c="#334155" s={[1.15, 0.05, 0.92]} p={[0, 0.18, 0]} cast={false} />
     <Box c="#f8fafc" s={[0.24, 0.015, 0.06]} p={[-0.36, 0.23, 0]} cast={false} />
     <Box c="#f8fafc" s={[0.24, 0.015, 0.06]} p={[0.36, 0.23, 0]} cast={false} />
-    <mesh position={[-0.08, 0.235, 0.04]} scale={[0.28, 0.02, 0.22]}>
+    <mesh position={[-0.12, 0.235, 0.04]} scale={[0.26, 0.02, 0.2]}>
       <cylinderGeometry args={[1, 1, 1, 20]} />
       <meshStandardMaterial color="#0f172a" roughness={0.9} />
     </mesh>
-    <mesh position={[-0.08, 0.24, 0.04]} rotation={[-Math.PI / 2, 0, 0]}>
-      <ringGeometry args={[0.22, 0.28, 24]} />
+    <mesh position={[-0.12, 0.24, 0.04]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[0.2, 0.26, 24]} />
       <meshBasicMaterial color="#ea580c" />
+    </mesh>
+    <mesh position={[0.18, 0.235, 0.16]} rotation={[0, 0.45, 0]}>
+      <boxGeometry args={[0.32, 0.02, 0.045]} />
+      <meshStandardMaterial color="#0f172a" roughness={0.9} />
     </mesh>
     <group position={[0.38, 0.23, -0.22]}>
       <Box c="#c2410c" s={[0.24, 0.03, 0.24]} p={[0, 0, 0]} />
@@ -33,25 +37,7 @@ const MODELS: ReactNode[] = [
     </group>
   </group>,
 
-  // 1. Retakan jalan
-  <group key="1">
-    <Box c="#475569" s={[1.18, 0.05, 0.92]} p={[0, 0.18, 0]} cast={false} />
-    <Box c="#e2e8f0" s={[1.14, 0.012, 0.05]} p={[0, 0.23, -0.36]} cast={false} />
-    <Box c="#e2e8f0" s={[1.14, 0.012, 0.05]} p={[0, 0.23, 0.36]} cast={false} />
-    {[
-      { p: [-0.28, 0.235, -0.12] as [number, number, number], r: 0.45, l: 0.38 },
-      { p: [-0.02, 0.235, 0.04] as [number, number, number], r: -0.55, l: 0.34 },
-      { p: [0.22, 0.235, -0.04] as [number, number, number], r: 0.35, l: 0.36 },
-      { p: [0.06, 0.235, 0.18] as [number, number, number], r: 1.05, l: 0.25 },
-    ].map((seg, idx) => (
-      <mesh key={idx} position={seg.p} rotation={[0, seg.r, 0]}>
-        <boxGeometry args={[seg.l, 0.025, 0.055]} />
-        <meshStandardMaterial color="#0f172a" roughness={0.9} />
-      </mesh>
-    ))}
-  </group>,
-
-  // 2. Trotoar rusak
+  // 1. Trotoar rusak
   <group key="2">
     <Box c="#cbd5e1" s={[0.42, 0.1, 0.85]} p={[-0.38, 0.18, 0]} />
     <Box c="#cbd5e1" s={[0.42, 0.1, 0.85]} p={[0.38, 0.18, 0]} />
@@ -128,7 +114,12 @@ const MODELS: ReactNode[] = [
   </group>,
 ]
 
-const coordsOf = (i: number): [number, number] => [((i % 4) - 1.5) * 2.1, (Math.floor(i / 4) - 0.5) * 2.1]
+const coordsOf = (i: number): [number, number] => {
+  const row = Math.floor(i / 4)
+  const countInRow = row === 0 ? 4 : Math.max(1, categories.length - 4)
+  const col = i % 4
+  return [(col - (countInRow - 1) / 2) * 2.1, (row - 0.5) * 2.1]
+}
 
 function Plinth({
   i,

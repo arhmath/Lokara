@@ -183,9 +183,9 @@ export default function Landing() {
         {/* Kategori: maket objek interaktif (3D). */}
         <section id="kategori" className="scroll-mt-24 bg-white py-24 dark:bg-slate-900">
           <div className="mx-auto max-w-6xl px-6">
-            <SplitWords as="h2" scroll className="max-w-xl font-display text-3xl font-extrabold tracking-tight sm:text-4xl" text="Delapan jenis masalah yang bisa kamu laporkan." />
+            <SplitWords as="h2" scroll className="max-w-xl font-display text-3xl font-extrabold tracking-tight sm:text-4xl" text="Tujuh jenis masalah yang bisa kamu laporkan." />
             <p className="mt-4 max-w-xl leading-relaxed text-muted">
-              Unggah foto jalan berlubang, retakan jalan, atau trotoar rusak, dan AI akan menyarankan kategorinya. Kamu tetap bisa mengubahnya, dan admin tetap memverifikasi.
+              Unggah foto jalan rusak, trotoar rusak, atau penumpukan sampah, dan AI akan menyarankan kategorinya. Kamu tetap bisa mengubahnya, dan admin tetap memverifikasi.
             </p>
             <div className="mt-12">
               {gl ? (
