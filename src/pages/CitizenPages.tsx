@@ -588,7 +588,6 @@ export function CitizenNotificationsPage() {
 /** Halaman /dashboard/profile: Pengaturan profil warga dan preferensi tampilan (PRD FR-01 & 7.1). */
 export function CitizenProfilePage() {
   const { user, updateProfile } = useAuth()
-  const { theme, toggle } = useTheme()
   const [name, setName] = useState(user?.name ?? '')
   const [phone, setPhone] = useState(user?.phone ?? '')
   const [saved, setSaved] = useState('')
@@ -614,8 +613,8 @@ export function CitizenProfilePage() {
   return (
     <DashboardShell
       role="citizen"
-      title="Profil & Pengaturan Akun"
-      subtitle="Kelola identitas dasar akun pelapor dan preferensi tampilan aplikasi."
+      title="Profil Akun"
+      subtitle="Kelola identitas dasar akun pelapor."
     >
       <div className="grid gap-6 xl:grid-cols-12">
         <Panel
@@ -702,26 +701,20 @@ export function CitizenProfilePage() {
           </form>
         </Panel>
 
-        <Panel title="Preferensi Tampilan & Informasi Darurat" accentTop="amber" className="xl:col-span-5 self-start">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-bold text-navy">Mode Tema Antarmuka</p>
-              <p className="text-xs text-muted">
-                Saat ini menggunakan mode {theme === 'dark' ? 'gelap' : 'terang'} dengan kontras teruji.
-              </p>
-            </div>
-            <button type="button" onClick={toggle} className={`${btnGhost} !px-4 !py-2.5 text-xs`}>
-              {theme === 'dark' ? <Sun className="size-4" aria-hidden="true" /> : <Moon className="size-4" aria-hidden="true" />}
-              Ganti ke Mode {theme === 'dark' ? 'Terang' : 'Gelap'}
-            </button>
-          </div>
-
-          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-orange-200 bg-surface-warm p-4 text-xs leading-relaxed text-orange-950 dark:border-orange-900/50 dark:bg-slate-800 dark:text-orange-200">
+        <Panel title="Informasi Darurat & Pengaturan" accentTop="amber" className="xl:col-span-5 self-start">
+          <div className="flex items-start gap-3 rounded-2xl border border-orange-200 bg-surface-warm p-4 text-xs leading-relaxed text-orange-950 dark:border-orange-900/50 dark:bg-slate-800 dark:text-orange-200">
             <ShieldAlert className="mt-0.5 size-5 shrink-0 text-coral" aria-hidden="true" />
             <p>
               <strong className="font-bold">Bukan layanan keadaan darurat (PRD 7.1):</strong> Apabila kerusakan fasilitas
               menimbulkan bahaya keselamatan langsung atau kecelakaan, segera hubungi layanan darurat 112 atau otoritas resmi setempat.
             </p>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-cloud/60 px-4 py-3 text-xs dark:bg-slate-800/60">
+            <span className="text-muted">Tema gelap/terang, notifikasi, dan privasi peta ada di Pengaturan.</span>
+            <Link to="/dashboard/settings" className="font-bold text-civic hover:underline">
+              Buka Pengaturan
+            </Link>
           </div>
         </Panel>
       </div>
@@ -741,21 +734,16 @@ export function CitizenSettingsPage() {
     window.setTimeout(() => setSavedNote(''), 2600)
   }
 
-  const visOptions: { value: Visibility; label: string; desc: string }[] = [
+  const visOptions: { value: Exclude<Visibility, 'RESTRICTED'>; label: string; desc: string }[] = [
     {
       value: 'PUBLIC',
-      label: 'Publik (Default)',
-      desc: 'Lokasi dan foto yang disetujui tampil di peta publik tanpa identitas pelapor.',
+      label: 'Publik (Tampil di Peta)',
+      desc: 'Titik lokasi laporan dan foto yang disetujui tampil di peta publik & peta sekitar tanpa identitas pelapor.',
     },
     {
       value: 'GENERALIZED',
       label: 'Disamarkan ke Kecamatan',
-      desc: 'Titik lokasi digeneralisasi ke wilayah kecamatan pada tampilan publik.',
-    },
-    {
-      value: 'RESTRICTED',
-      label: 'Terbatas (Khusus Admin)',
-      desc: 'Laporan hanya ditinjau oleh admin dan tidak tampil di daftar publik.',
+      desc: 'Titik lokasi dibulatkan ke area kecamatan pada tampilan peta publik.',
     },
   ]
 

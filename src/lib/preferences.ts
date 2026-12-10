@@ -3,7 +3,7 @@ import type { Visibility } from './store'
 
 export type AppPreferences = {
   notificationsEnabled: boolean
-  defaultVisibility: Visibility
+  defaultVisibility: Exclude<Visibility, 'RESTRICTED'>
 }
 
 const PREFS_KEY = 'lokara.prefs.v1'
@@ -23,9 +23,7 @@ export function loadPreferences(): AppPreferences {
       notificationsEnabled:
         typeof parsed.notificationsEnabled === 'boolean' ? parsed.notificationsEnabled : DEFAULT_PREFS.notificationsEnabled,
       defaultVisibility:
-        parsed.defaultVisibility === 'PUBLIC' ||
-        parsed.defaultVisibility === 'GENERALIZED' ||
-        parsed.defaultVisibility === 'RESTRICTED'
+        parsed.defaultVisibility === 'PUBLIC' || parsed.defaultVisibility === 'GENERALIZED'
           ? parsed.defaultVisibility
           : DEFAULT_PREFS.defaultVisibility,
     }

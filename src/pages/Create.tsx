@@ -419,15 +419,9 @@ export default function Create() {
               <label htmlFor="vis" className="mb-1 block text-sm font-bold text-navy">
                 Privasi Lokasi Publik (FR-04)
               </label>
-              <select
-                id="vis"
-                value={visibility}
-                onChange={(e) => setVisibility(e.target.value as Visibility)}
-                className={`${inputCls} text-sm`}
-              >
-                <option value="PUBLIC">Publik (Tampilkan di peta & daftar)</option>
-                <option value="GENERALIZED">Digeneralisasi (Koordinat dibulatkan)</option>
-                <option value="RESTRICTED">Dibatasi (Hanya pelapor & admin)</option>
+              <select id="vis" value={visibility} onChange={(e) => setVisibility(e.target.value as Visibility)} className={`${inputCls} text-sm`}>
+                <option value="PUBLIC">Publik (Tampil sebagai titik di peta &amp; daftar)</option>
+                <option value="GENERALIZED">Disamarkan (Koordinat dibulatkan ke kecamatan)</option>
               </select>
             </div>
           </div>
