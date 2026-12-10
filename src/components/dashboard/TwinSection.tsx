@@ -71,7 +71,7 @@ export function TwinSection({
           <div className="inline-flex flex-wrap rounded-xl border border-line bg-white p-1 dark:bg-slate-800" role="group" aria-label="Mode tampilan spasial">
             {([
               ['split', '3D + Peta'],
-              ['3d', 'Miniatur 3D'],
+              ['3d', 'Kota 3D'],
               ['map', 'Peta 2D'],
             ] as const).map(([k, label]) => (
               <button
@@ -108,8 +108,8 @@ export function TwinSection({
         {(view === 'split' || view === '3d') && (
           <Suspense
             fallback={
-              <div className="grid h-[320px] place-items-center rounded-2xl border border-line bg-haze text-sm font-medium text-muted">
-                Memuat miniatur 3D Kota Palu...
+              <div className="grid h-[360px] place-items-center rounded-2xl border border-line bg-haze text-sm font-medium text-muted sm:h-[420px]">
+                Memuat peta Kota Palu 3D...
               </div>
             }
           >
@@ -118,7 +118,7 @@ export function TwinSection({
               selectedId={selected?.id ?? null}
               onSelect={onSelect}
               preset={preset}
-              className="h-[280px] w-full sm:h-[340px]"
+              className="h-[360px] w-full sm:h-[420px]"
             />
           </Suspense>
         )}
@@ -127,7 +127,7 @@ export function TwinSection({
             reports={reports}
             selectedId={selected?.id ?? null}
             onSelect={onSelect}
-            className="z-0 h-[280px] w-full !rounded-2xl sm:h-[340px]"
+            className="z-0 h-[360px] w-full !rounded-2xl sm:h-[420px]"
           />
         )}
       </div>
