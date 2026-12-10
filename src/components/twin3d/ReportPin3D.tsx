@@ -25,9 +25,9 @@ export function ReportPin3D({
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime()
     if (headRef.current) {
-      const targetY = (active ? 1.55 : 1.18) + Math.sin(t * 2.4 + x) * (active ? 0.11 : 0.04)
+      const targetY = (active ? 1.08 : 0.78) + Math.sin(t * 2.4 + x) * (active ? 0.08 : 0.03)
       headRef.current.position.y = THREE.MathUtils.lerp(headRef.current.position.y, targetY, 0.1)
-      const targetScale = active ? 1.32 : 1
+      const targetScale = active ? 1.28 : 1
       headRef.current.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.1)
     }
     if (ringRef.current) {
@@ -46,17 +46,17 @@ export function ReportPin3D({
       onPointerOver={() => { document.body.style.cursor = 'pointer' }}
       onPointerOut={() => { document.body.style.cursor = 'auto' }}
     >
-      <mesh position={[0, 0.58, 0]} castShadow>
-        <cylinderGeometry args={[0.04, 0.04, 1.04, 24]} />
+      <mesh position={[0, 0.39, 0]} castShadow>
+        <cylinderGeometry args={[0.024, 0.024, 0.72, 16]} />
         <meshStandardMaterial color="#172b4d" roughness={0.45} metalness={0.2} />
       </mesh>
-      <mesh ref={headRef} position={[0, 1.18, 0]} castShadow>
-        <sphereGeometry args={[0.25, 32, 24]} />
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={active ? 0.4 : 0.1} roughness={0.28} metalness={0.08} />
+      <mesh ref={headRef} position={[0, 0.78, 0]} castShadow>
+        <sphereGeometry args={[0.145, 24, 20]} />
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={active ? 0.45 : 0.12} roughness={0.28} metalness={0.08} />
       </mesh>
-      <mesh ref={ringRef} position={[0, 0.055, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.3, 0.46, 48]} />
-        <meshBasicMaterial color={color} transparent opacity={active ? 0.85 : 0.32} />
+      <mesh ref={ringRef} position={[0, 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.18, 0.29, 36]} />
+        <meshBasicMaterial color={color} transparent opacity={active ? 0.85 : 0.36} />
       </mesh>
     </group>
   )
