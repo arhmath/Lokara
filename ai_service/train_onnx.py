@@ -1,6 +1,7 @@
 """Offline PyTorch MobileNetV3-Small trainer exporting ONNX + labels for ai_service."""
 
 import argparse
+import inspect
 import json
 from pathlib import Path
 
@@ -51,9 +52,36 @@ def train_and_export(dataset_dir: str, output_onnx: str, epochs: int = 8, batch_
     model.eval().cpu()
     out_path = Path(output_onnx)
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    sidecar_data = out_path.with_name(out_path.name + ".data")
+    if sidecar_data.exists():
+        sidecar_data.unlink()
+
     dummy = torch.randn(1, 3, 224, 224)
-    torch.onnx.export(model, dummy, str(out_path), input_names=["input"], output_names=["logits"], opset_version=14)
+    export_kwargs = {
+        "input_names": ["input"],
+        "output_names": ["logits"],
+        "opset_version": 14,
+        "export_params": True,
+        "do_constant_folding": True,
+    }
+    if "dynamo" in inspect.signature(torch.onnx.export).parameters:
+        export_kwargs["dynamo"] = False
+
+    torch.onnx.export(model, dummy, str(out_path), **export_kwargs)
     out_path.with_suffix(".labels.json").write_text(json.dumps(labels, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        import cv2
+        import numpy as np
+
+        net = cv2.dnn.readNetFromONNX(str(out_path))
+        net.setInput(np.zeros((1, 3, 224, 224), dtype=np.float32))
+        logits = net.forward()
+        if logits.shape[-1] != len(labels):
+            raise RuntimeError(f"Unexpected ONNX output shape {logits.shape} for {len(labels)} labels")
+    except ImportError:
+        pass
+
     print(f"Exported {out_path} with labels={labels}")
 
 

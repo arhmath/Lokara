@@ -1,8 +1,10 @@
 """Tests for FR-03 AI Computer Vision, evaluation metrics, duplicate detection, and fallback."""
 
 import io
+import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -42,12 +44,14 @@ class TestAIAndFallback(unittest.TestCase):
         draw.ellipse((100, 100, 210, 210), fill=(30, 30, 30))
         buf = io.BytesIO()
         img.save(buf, format="JPEG")
-        res = analyze_image(buf.getvalue())
+        with patch.dict(os.environ, {"LOKARA_AI_MODEL_PATH": "/nonexistent/model.onnx"}):
+            res = analyze_image(buf.getvalue())
         self.assertEqual(res["image_quality_result"]["status"], "OK")
         self.assertEqual(res["suggested_category"], "Jalan rusak")
 
     def test_evaluation_metrics_shape(self) -> None:
-        report = evaluate_model()
+        with patch.dict(os.environ, {"LOKARA_AI_MODEL_PATH": "/nonexistent/model.onnx"}):
+            report = evaluate_model()
         self.assertEqual(report["dataset_type"], "synthetic_benchmark_only")
         self.assertEqual(len(report["confusion_matrix"]), 3)
         for cat in report["labels"]:
@@ -64,7 +68,8 @@ class TestAIAndFallback(unittest.TestCase):
             ImageDraw.Draw(img).ellipse((85, 85, 170, 170), fill=(25, 25, 25))
             img.save(pothole_dir / "sample1.jpg", format="JPEG")
 
-            res = evaluate_model(dataset_dir=d)
+            with patch.dict(os.environ, {"LOKARA_AI_MODEL_PATH": "/nonexistent/model.onnx"}):
+                res = evaluate_model(dataset_dir=d)
             self.assertEqual(res["dataset_type"], "custom_directory")
             self.assertEqual(res["sample_count"], 1)
             self.assertEqual(res["per_class"]["Jalan rusak"]["recall"], 1.0)
@@ -141,7 +146,7 @@ class TestAIAndFallback(unittest.TestCase):
     def test_onnx_classifier_and_heuristic_fallback(self) -> None:
         import os
         from unittest.mock import patch
-        from ai_service.analyzer import DATA_BACKED_CATEGORIES, MODEL_VERSION, classify_damage
+        from ai_service.analyzer import DATA_BACKED_CATEGORIES, MODEL_VERSION, classify_damage, get_active_model_version
 
         img = Image.new("RGB", (256, 256), (130, 130, 130))
         ImageDraw.Draw(img).ellipse((90, 90, 170, 170), fill=(25, 25, 25))
@@ -152,6 +157,7 @@ class TestAIAndFallback(unittest.TestCase):
         # Non-existent ONNX path falls back transparently to pixel heuristic
         with patch.dict(os.environ, {"LOKARA_AI_MODEL_PATH": "/nonexistent/model.onnx"}):
             fb = classify_damage(raw)
+            self.assertEqual(get_active_model_version(), MODEL_VERSION)
         self.assertEqual(fb["model_version"], MODEL_VERSION)
         self.assertEqual(fb["suggested_category"], "Jalan rusak")
 
@@ -165,6 +171,7 @@ class TestAIAndFallback(unittest.TestCase):
         fake_net = _FakeNet()
         with patch("ai_service.analyzer._load_onnx_classifier", return_value=(fake_net, DATA_BACKED_CATEGORIES, "lokara_classifier.onnx")):
             pred = classify_damage(raw)
+            self.assertEqual(get_active_model_version(), "onnx:lokara_classifier.onnx")
         self.assertEqual(fake_net.shape, (1, 3, 224, 224))
         self.assertEqual(pred["model_version"], "onnx:lokara_classifier.onnx")
         self.assertEqual(pred["suggested_category"], "Penumpukan sampah di area publik")

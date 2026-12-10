@@ -116,6 +116,17 @@ def _load_onnx_classifier():
     return net, labels, model_path.name
 
 
+def get_active_model_version() -> str:
+    """Return active model identifier (ONNX filename if loadable, else heuristic fallback)."""
+    try:
+        loaded = _load_onnx_classifier()
+        if loaded is not None:
+            return f"onnx:{loaded[2]}"
+    except Exception:
+        pass
+    return MODEL_VERSION
+
+
 def _predict_onnx(image_bytes: bytes, net, labels: tuple[str, ...], model_name: str) -> dict:
     with Image.open(io.BytesIO(image_bytes)) as raw:
         rgb = raw.convert("RGB").resize((224, 224), Image.Resampling.BILINEAR)
