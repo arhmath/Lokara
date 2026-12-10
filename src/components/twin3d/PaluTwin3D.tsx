@@ -308,21 +308,21 @@ export default function PaluTwin3D({
     >
       <div ref={containerRef} className="h-full w-full" />
 
-      {/* Kartu HUD Kiri Atas mengikuti tema terang/gelap Lokara */}
-      <div className="pointer-events-none absolute top-3 left-3 z-10 max-w-[235px] sm:max-w-[265px]">
-        <div className="pointer-events-auto rounded-2xl border border-line bg-white/95 px-3.5 py-2.5 text-navy shadow-lift dark:border-slate-700 dark:bg-slate-900/95 dark:text-white">
+      {/* Baris HUD Atas: Kartu status di kiri & tombol kontrol di kanan tanpa bertabrakan di HP */}
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-start justify-between gap-2">
+        <div className="pointer-events-auto min-w-0 max-w-[265px] flex-1 rounded-2xl border border-line bg-white/95 px-3 py-2 text-navy shadow-lift sm:px-3.5 sm:py-2.5 dark:border-slate-700 dark:bg-slate-900/95 dark:text-white">
           {selected ? (
             <>
-              <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-civic dark:text-blue-300">
-                <span className="inline-flex items-center gap-1 tabular-nums">
+              <div className="flex items-center justify-between gap-1.5 text-[11px] font-bold text-civic dark:text-blue-300">
+                <span className="inline-flex min-w-0 items-center gap-1 truncate tabular-nums">
                   <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-                  {selected.code}
+                  <span className="truncate">{selected.code}</span>
                 </span>
-                <span className="truncate rounded-full bg-cloud px-2 py-0.5 text-[10px] font-semibold text-muted dark:bg-slate-800 dark:text-slate-300">
+                <span className="hidden shrink-0 truncate rounded-full bg-cloud px-2 py-0.5 text-[10px] font-semibold text-muted sm:inline-block dark:bg-slate-800 dark:text-slate-300">
                   {selected.area}
                 </span>
               </div>
-              <p className="mt-1 truncate font-display text-sm font-extrabold leading-snug text-navy dark:text-white">
+              <p className="mt-0.5 truncate font-display text-xs font-extrabold leading-snug text-navy sm:mt-1 sm:text-sm dark:text-white">
                 {selected.publicLocationLabel || selected.title}
               </p>
               <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] font-medium text-muted dark:text-slate-300">
@@ -331,62 +331,61 @@ export default function PaluTwin3D({
                   style={{ backgroundColor: statusHex[selected.status] }}
                   aria-hidden="true"
                 />
-                {selected.status}
+                <span className="truncate">{selected.status}</span>
               </p>
             </>
           ) : (
             <>
-              <p className="flex items-center gap-1.5 text-[11px] font-bold text-civic dark:text-blue-300">
+              <p className="flex items-center gap-1.5 truncate text-[11px] font-bold text-civic dark:text-blue-300">
                 <Layers3 className="size-3.5 shrink-0" aria-hidden="true" />
-                Kota Palu · Kontur &amp; Gedung 3D
+                <span className="truncate">Kota Palu · 3D</span>
               </p>
-              <p className="mt-0.5 font-display text-sm font-extrabold leading-snug text-navy dark:text-white">
-                {wideValley ? 'Panorama Lembah & Teluk Palu' : 'Kawasan Kota & Gedung 3D'}
+              <p className="mt-0.5 truncate font-display text-xs font-extrabold leading-snug text-navy sm:text-sm dark:text-white">
+                {wideValley ? 'Lembah & Teluk Palu' : 'Kawasan & Gedung 3D'}
               </p>
-              <p className="mt-0.5 text-[11px] text-muted dark:text-slate-300">
-                Geser bebas atau klik pin laporan untuk fokus
+              <p className="mt-0.5 hidden truncate text-[11px] text-muted sm:block dark:text-slate-300">
+                Geser bebas atau klik pin laporan
               </p>
             </>
           )}
         </div>
-      </div>
 
-      {/* Kontrol Kanan Atas: Satu Palu <-> Gedung 3D, Kompas, dan Jeda Orbit */}
-      <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={toggleValleyZoom}
-          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-white/95 px-3.5 py-1 text-xs font-extrabold text-navy shadow-soft transition-colors hover:border-civic hover:text-civic dark:border-slate-700 dark:bg-slate-900/95 dark:text-white sm:min-h-9"
-        >
-          {wideValley ? 'Gedung 3D' : 'Satu Palu'}
-        </button>
-
-        <button
-          type="button"
-          onClick={resetNorth}
-          aria-label="Arahkan peta ke Utara"
-          title="Reset arah Utara"
-          className="grid size-11 cursor-pointer place-items-center rounded-full border border-line bg-white/95 text-xs font-extrabold text-navy shadow-soft transition-colors hover:border-civic hover:text-civic dark:border-slate-700 dark:bg-slate-900/95 dark:text-white sm:size-9"
-        >
-          <Compass
-            className="size-4 transition-transform"
-            style={{ transform: `rotate(${-bearingDeg}deg)` }}
-            aria-hidden="true"
-          />
-        </button>
-
-        {!reduceMotion && (
+        <div className="pointer-events-auto flex shrink-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setUserPaused((p) => !p)}
-            aria-pressed={userPaused}
-            aria-label={userPaused ? 'Putar rotasi kamera 3D' : 'Jeda rotasi kamera 3D'}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full border border-line bg-white/95 px-3.5 py-1 text-xs font-bold text-navy shadow-soft transition-colors hover:border-civic hover:text-civic dark:border-slate-700 dark:bg-slate-900/95 dark:text-white sm:min-h-9"
+            onClick={toggleValleyZoom}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-white/95 px-3 py-1 text-xs font-extrabold text-navy shadow-soft transition-colors hover:border-civic hover:text-civic sm:min-h-9 sm:px-3.5 dark:border-slate-700 dark:bg-slate-900/95 dark:text-white"
           >
-            {userPaused ? <Play className="size-3.5" aria-hidden="true" /> : <Pause className="size-3.5" aria-hidden="true" />}
-            <span className="hidden sm:inline">{userPaused ? 'Putar' : 'Jeda'}</span>
+            {wideValley ? 'Gedung 3D' : 'Satu Palu'}
           </button>
-        )}
+
+          <button
+            type="button"
+            onClick={resetNorth}
+            aria-label="Arahkan peta ke Utara"
+            title="Reset arah Utara"
+            className="grid size-11 cursor-pointer place-items-center rounded-full border border-line bg-white/95 text-xs font-extrabold text-navy shadow-soft transition-colors hover:border-civic hover:text-civic sm:size-9 dark:border-slate-700 dark:bg-slate-900/95 dark:text-white"
+          >
+            <Compass
+              className="size-4 transition-transform"
+              style={{ transform: `rotate(${-bearingDeg}deg)` }}
+              aria-hidden="true"
+            />
+          </button>
+
+          {!reduceMotion && (
+            <button
+              type="button"
+              onClick={() => setUserPaused((p) => !p)}
+              aria-pressed={userPaused}
+              aria-label={userPaused ? 'Putar rotasi kamera 3D' : 'Jeda rotasi kamera 3D'}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full border border-line bg-white/95 px-3 py-1 text-xs font-bold text-navy shadow-soft transition-colors hover:border-civic hover:text-civic sm:min-h-9 sm:px-3.5 dark:border-slate-700 dark:bg-slate-900/95 dark:text-white"
+            >
+              {userPaused ? <Play className="size-3.5" aria-hidden="true" /> : <Pause className="size-3.5" aria-hidden="true" />}
+              <span className="hidden sm:inline">{userPaused ? 'Putar' : 'Jeda'}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Bar Telemetri Kiri Bawah */}
@@ -406,7 +405,7 @@ export default function PaluTwin3D({
       </div>
 
       {/* Atribusi ringkas Kanan Bawah */}
-      <div className="pointer-events-none absolute right-3 bottom-3 z-10 rounded-lg border border-line/80 bg-white/90 px-2 py-0.5 text-[10px] font-medium text-muted dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-300">
+      <div className="pointer-events-none absolute right-3 bottom-3 z-10 hidden rounded-lg border border-line/80 bg-white/90 px-2 py-0.5 text-[10px] font-medium text-muted sm:block dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-300">
         OpenStreetMap · 3D Terrain
       </div>
     </div>

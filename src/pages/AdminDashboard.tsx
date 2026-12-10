@@ -163,7 +163,7 @@ export default function AdminDashboard() {
         </section>
 
         {/* Bagian 2: Empat Kartu Metrik Lapang */}
-        <dl aria-label="Metrik laporan admin" className="adm-stagger grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <dl aria-label="Metrik laporan admin" className="adm-stagger grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
           {[
             { label: 'Total Laporan', val: stats.total, note: 'Simulasi Kota Palu', icon: null, cls: 'text-navy' },
             { label: 'Terverifikasi', val: stats.verified, note: 'Siap dikoordinasikan', icon: Clock, cls: 'text-civic' },

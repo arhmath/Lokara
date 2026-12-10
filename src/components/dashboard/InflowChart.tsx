@@ -90,7 +90,7 @@ export function InflowChart({ items, regionLabel }: { items: Report[]; regionLab
   return (
     <section
       aria-label="Tren laporan masuk harian"
-      className="flex flex-col justify-between rounded-3xl border border-line bg-white p-6 shadow-soft dark:border-slate-800 dark:bg-slate-900 lg:col-span-7"
+      className="flex flex-col justify-between rounded-3xl border border-line bg-white p-4 shadow-soft sm:p-6 dark:border-slate-800 dark:bg-slate-900 lg:col-span-7"
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -136,7 +136,7 @@ export function InflowChart({ items, regionLabel }: { items: Report[]; regionLab
                   setRange(v)
                   setHoverIdx(null)
                 }}
-                className={`relative min-h-8 rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
+                className={`relative min-h-10 rounded-lg px-3 py-1 text-xs font-bold transition-colors sm:min-h-8 ${
                   isSelected ? 'text-white' : 'text-muted hover:text-navy'
                 }`}
               >

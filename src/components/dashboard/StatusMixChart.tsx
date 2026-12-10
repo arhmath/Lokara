@@ -38,7 +38,7 @@ export function StatusMixChart({ items }: { items: Report[] }) {
   return (
     <section
       aria-label="Komposisi status laporan"
-      className="flex flex-col justify-between rounded-3xl border border-line bg-white p-6 shadow-soft dark:border-slate-800 dark:bg-slate-900 lg:col-span-5"
+      className="flex flex-col justify-between rounded-3xl border border-line bg-white p-4 shadow-soft sm:p-6 dark:border-slate-800 dark:bg-slate-900 lg:col-span-5"
     >
       <div>
         <div className="flex items-center justify-between gap-2">
