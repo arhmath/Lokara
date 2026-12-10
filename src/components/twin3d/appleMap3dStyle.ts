@@ -1,28 +1,15 @@
 import type * as MapLibreGL from 'maplibre-gl'
 import type * as GeoJSON from 'geojson'
+import { statusHex } from '../../data'
+import type { Report } from '../../lib/store'
 import type { ThemeMode } from '../../lib/theme'
 
-/** Koridor pemantauan utama Kota Palu (Pantai Talise -> Sam Ratulangi -> Sudirman -> Vatulemo -> Diponegoro). */
-export const PALU_CIVIC_CORRIDOR: [number, number][] = [
-  [119.8782, -0.8815],
-  [119.8768, -0.8865],
-  [119.8765, -0.8925],
-  [119.8764, -0.8968],
-  [119.8812, -0.8982],
-  [119.8845, -0.8992],
-  [119.8762, -0.8975],
-  [119.8685, -0.8962],
-  [119.8628, -0.8948],
-  [119.8575, -0.8918],
-  [119.8532, -0.8892],
-]
-
-/** Label 8 kecamatan & Teluk Palu agar tampilan 'Satu Palu' langsung terbaca jelas. */
+/** Label 8 kecamatan, Teluk Palu, dan ruang terbuka utama. */
 export const PALU_DISTRICTS_GEOJSON: GeoJSON.FeatureCollection<GeoJSON.Point> = {
   type: 'FeatureCollection',
   features: [
-    { type: 'Feature', properties: { name: 'Teluk Palu', kind: 'water' }, geometry: { type: 'Point', coordinates: [119.863, -0.862] } },
-    { type: 'Feature', properties: { name: 'Palu Timur', kind: 'district' }, geometry: { type: 'Point', coordinates: [119.8772, -0.8942] } },
+    { type: 'Feature', properties: { name: 'Teluk Palu', kind: 'water' }, geometry: { type: 'Point', coordinates: [119.863, -0.864] } },
+    { type: 'Feature', properties: { name: 'Palu Timur', kind: 'district' }, geometry: { type: 'Point', coordinates: [119.8775, -0.8942] } },
     { type: 'Feature', properties: { name: 'Palu Barat', kind: 'district' }, geometry: { type: 'Point', coordinates: [119.8565, -0.8925] } },
     { type: 'Feature', properties: { name: 'Palu Selatan', kind: 'district' }, geometry: { type: 'Point', coordinates: [119.8745, -0.9145] } },
     { type: 'Feature', properties: { name: 'Mantikulore', kind: 'district' }, geometry: { type: 'Point', coordinates: [119.8905, -0.8855] } },
@@ -31,133 +18,186 @@ export const PALU_DISTRICTS_GEOJSON: GeoJSON.FeatureCollection<GeoJSON.Point> = 
     { type: 'Feature', properties: { name: 'Palu Utara', kind: 'district' }, geometry: { type: 'Point', coordinates: [119.882, -0.789] } },
     { type: 'Feature', properties: { name: 'Tawaeli', kind: 'district' }, geometry: { type: 'Point', coordinates: [119.872, -0.725] } },
     { type: 'Feature', properties: { name: 'Taman Vatulemo', kind: 'park' }, geometry: { type: 'Point', coordinates: [119.8842, -0.8992] } },
-    { type: 'Feature', properties: { name: 'Pantai Talise', kind: 'park' }, geometry: { type: 'Point', coordinates: [119.8775, -0.8802] } },
+    { type: 'Feature', properties: { name: 'Pantai Talise', kind: 'park' }, geometry: { type: 'Point', coordinates: [119.8775, -0.8805] } },
   ],
 }
 
-function makeBoxPoly(lng: number, lat: number, wDeg: number, dDeg: number, height: number, base = 0): GeoJSON.Feature<GeoJSON.Polygon> {
+/** Poligon berotasi / oktagonal agar landmark berundak tidak tampak kaku di zoom menengah. */
+function makeRotatedPoly(
+  lng: number,
+  lat: number,
+  wDeg: number,
+  dDeg: number,
+  angleDeg: number,
+  height: number,
+  base = 0,
+): GeoJSON.Feature<GeoJSON.Polygon> {
+  const rad = (angleDeg * Math.PI) / 180
+  const cos = Math.cos(rad)
+  const sin = Math.sin(rad)
   const hw = wDeg / 2
   const hd = dDeg / 2
+  const corners: [number, number][] = [
+    [-hw, -hd],
+    [hw, -hd],
+    [hw, hd],
+    [-hw, hd],
+    [-hw, -hd],
+  ].map(([dx, dy]) => [lng + dx * cos - dy * sin, lat + dx * sin + dy * cos])
   return {
     type: 'Feature',
     properties: { height, base },
-    geometry: {
-      type: 'Polygon',
-      coordinates: [[
-        [lng - hw, lat - hd],
-        [lng + hw, lat - hd],
-        [lng + hw, lat + hd],
-        [lng - hw, lat + hd],
-        [lng - hw, lat - hd],
-      ]],
-    },
+    geometry: { type: 'Polygon', coordinates: [corners] },
   }
 }
 
-/**
- * Jejak poligon 3D gedung landmark & blok utama Kota Palu agar skyline 3D sudah terlihat
- * sejak zoom 'Satu Palu' (zoom 12+) dan menyatu mulus dengan ribuan gedung OSM di zoom 13+.
- */
+function makeOctagonPoly(
+  lng: number,
+  lat: number,
+  rDeg: number,
+  height: number,
+  base = 0,
+): GeoJSON.Feature<GeoJSON.Polygon> {
+  const pts: [number, number][] = []
+  for (let i = 0; i <= 8; i++) {
+    const a = (i / 8) * Math.PI * 2
+    pts.push([lng + Math.cos(a) * rDeg, lat + Math.sin(a) * rDeg])
+  }
+  return {
+    type: 'Feature',
+    properties: { height, base },
+    geometry: { type: 'Polygon', coordinates: [pts] },
+  }
+}
+
+/** Kompleks landmark berundak (podium + menara + rotunda) untuk memperkaya skyline Satu Palu (zoom 10.5 - 13.5). */
 export const PALU_LANDMARK_BUILDINGS_GEOJSON: GeoJSON.FeatureCollection<GeoJSON.Polygon> = {
   type: 'FeatureCollection',
   features: [
-    // Kawasan Balai Kota & Vatulemo
-    makeBoxPoly(119.8856, -0.8992, 0.0014, 0.0009, 26),
-    makeBoxPoly(119.8856, -0.8992, 0.0008, 0.0005, 36, 26),
-    makeBoxPoly(119.8824, -0.8975, 0.0011, 0.0008, 22),
-    // Koridor Jl. Sam Ratulangi & Jl. Sudirman
-    makeBoxPoly(119.8774, -0.8952, 0.0009, 0.0008, 42),
-    makeBoxPoly(119.8756, -0.8938, 0.0008, 0.0007, 32),
-    makeBoxPoly(119.8776, -0.8915, 0.0010, 0.0008, 28),
-    makeBoxPoly(119.8754, -0.8888, 0.0009, 0.0008, 35),
-    makeBoxPoly(119.8785, -0.8862, 0.0011, 0.0007, 24),
-    makeBoxPoly(119.8732, -0.8968, 0.0010, 0.0008, 30),
-    makeBoxPoly(119.8698, -0.8958, 0.0009, 0.0008, 26),
+    // Balai Kota & Kawasan Vatulemo (berundak + rotunda)
+    makeRotatedPoly(119.8856, -0.8992, 0.0014, 0.0008, -8, 22),
+    makeRotatedPoly(119.8856, -0.8992, 0.0008, 0.0005, -8, 36, 22),
+    makeOctagonPoly(119.8856, -0.8992, 0.00024, 46, 36),
+    // Koridor Sam Ratulangi & Sudirman
+    makeRotatedPoly(119.8773, -0.8952, 0.00085, 0.00065, 12, 26),
+    makeRotatedPoly(119.8773, -0.8952, 0.00055, 0.00045, 12, 54, 26),
+    makeOctagonPoly(119.8755, -0.8935, 0.00042, 42),
+    makeRotatedPoly(119.8775, -0.8912, 0.0009, 0.0006, -6, 34),
+    makeRotatedPoly(119.8754, -0.8886, 0.00075, 0.00065, 15, 44),
+    makeRotatedPoly(119.8732, -0.8968, 0.0009, 0.00065, -10, 38),
     // Pesisir Besusu & Talise
-    makeBoxPoly(119.8712, -0.8838, 0.0010, 0.0008, 38),
-    makeBoxPoly(119.8748, -0.8832, 0.0011, 0.0007, 25),
-    // Palu Selatan (Mall Tatura / Emy Saelan / Masomba / Birobuli)
-    makeBoxPoly(119.8768, -0.9058, 0.0015, 0.0011, 24),
-    makeBoxPoly(119.8746, -0.9095, 0.0011, 0.0009, 34),
-    makeBoxPoly(119.8765, -0.9142, 0.0010, 0.0008, 28),
-    makeBoxPoly(119.8825, -0.9138, 0.0011, 0.0008, 20),
+    makeOctagonPoly(119.8712, -0.8836, 0.00048, 30),
+    makeOctagonPoly(119.8712, -0.8836, 0.00028, 48, 30),
+    makeRotatedPoly(119.8748, -0.8831, 0.00095, 0.00055, -18, 32),
+    // Palu Selatan (Tatura / Emy Saelan / Birobuli)
+    makeRotatedPoly(119.8768, -0.9058, 0.0014, 0.0009, 6, 24),
+    makeRotatedPoly(119.8768, -0.9058, 0.0008, 0.0005, 6, 38, 24),
+    makeRotatedPoly(119.8746, -0.9095, 0.0009, 0.0007, -12, 40),
+    makeRotatedPoly(119.8765, -0.9142, 0.00085, 0.00065, 8, 32),
     // Mantikulore & Kampus Untad
-    makeBoxPoly(119.8932, -0.8808, 0.0014, 0.0010, 28),
-    makeBoxPoly(119.8912, -0.8835, 0.0011, 0.0009, 22),
-    makeBoxPoly(119.8882, -0.8868, 0.0010, 0.0008, 26),
-    // Palu Barat & Diponegoro
-    makeBoxPoly(119.8582, -0.8928, 0.0010, 0.0008, 32),
-    makeBoxPoly(119.8548, -0.8898, 0.0013, 0.0009, 28),
-    makeBoxPoly(119.8562, -0.8975, 0.0010, 0.0008, 24),
-    makeBoxPoly(119.8515, -0.8945, 0.0011, 0.0008, 20),
-    // Tatanga & Ulujadi
-    makeBoxPoly(119.8545, -0.9145, 0.0011, 0.0008, 20),
-    makeBoxPoly(119.8395, -0.8765, 0.0011, 0.0008, 22),
+    makeRotatedPoly(119.8932, -0.8808, 0.0013, 0.00075, -22, 26),
+    makeOctagonPoly(119.8932, -0.8808, 0.00032, 40, 26),
+    makeRotatedPoly(119.8884, -0.8868, 0.00085, 0.00065, -14, 30),
+    // Palu Barat, Tatanga & Ulujadi
+    makeRotatedPoly(119.8582, -0.8928, 0.0009, 0.00065, 14, 38),
+    makeRotatedPoly(119.8548, -0.8898, 0.0011, 0.0007, -9, 32),
+    makeRotatedPoly(119.8545, -0.9145, 0.0009, 0.00065, 11, 26),
+    makeRotatedPoly(119.8395, -0.8765, 0.0009, 0.00065, 24, 28),
   ],
 }
 
-export function buildCorridorGeoJson(coords: [number, number][]): GeoJSON.FeatureCollection<GeoJSON.LineString> {
+/** Lingkaran aura 3D di permukaan jalan tepat di bawah setiap pin laporan agar menyatu dengan ruang 3D. */
+export function buildReportAurasGeoJson(
+  reports: Report[],
+  selectedId: string | null,
+): GeoJSON.FeatureCollection<GeoJSON.Point> {
   return {
     type: 'FeatureCollection',
-    features: [
-      {
+    features: reports
+      .filter((r) => r.lat != null && r.lng != null)
+      .map((r) => ({
         type: 'Feature',
-        properties: {},
-        geometry: {
-          type: 'LineString',
-          coordinates: coords,
+        properties: {
+          id: r.id,
+          color: statusHex[r.status],
+          selected: r.id === selectedId ? 1 : 0,
         },
-      },
-    ],
+        geometry: {
+          type: 'Point',
+          coordinates: [r.lng!, r.lat!],
+        },
+      })),
   }
 }
 
 /**
- * MapLibre StyleSpecification bergaya Apple Maps 3D Navigation:
- * - Gedung 3D slate-biru matte lembut dengan pencahayaan fasad arah
- * - Jalan berlapis (trotoar, kerb, aspal slate-periwinkle, marka lajur putus-putus)
- * - Taman hijau teal (Freeway Park style) & perairan Teluk/Sungai Palu halus
- * - Pita rute pemantauan cyan bercahaya & label jalan berbentuk kapsul
+ * MapLibre StyleSpecification 3D Halus (Terrain DEM Pegunungan Lembah Palu + Horizon Sky + Gedung 3D Bergradasi):
+ * - Kontur 3D asli Pegunungan Gawalise & Mantikulore menggunakan AWS Terrarium DEM (tanpa API key)
+ * - Atmosfer langit & kabut horizon lembut ketika kamera dimiringkan (pitch 60+)
+ * - Ekstrusi gedung OSM dengan skala proporsional, bayangan dasar (AO), dan gradasi cahaya fasad
  */
 export function buildAppleMap3dStyle(
   theme: ThemeMode,
-  corridorCoords: [number, number][] = PALU_CIVIC_CORRIDOR,
+  aurasData: GeoJSON.FeatureCollection<GeoJSON.Point> = { type: 'FeatureCollection', features: [] },
 ): MapLibreGL.StyleSpecification {
   const dark = theme === 'dark'
 
-  const cBg = dark ? '#232e42' : '#e3eaf3'
-  const cBlock = dark ? '#2a374f' : '#d8e1ee'
-  const cPark = dark ? '#185c58' : '#b8e8d4'
-  const cParkLine = dark ? '#28857f' : '#7dd3b0'
-  const cWater = dark ? '#163357' : '#7ab8f5'
+  const cBg = dark ? '#1e293b' : '#e6eef8'
+  const cBlock = dark ? '#263449' : '#dce5f2'
+  const cPark = dark ? '#165b56' : '#b7ebd6'
+  const cParkLine = dark ? '#2aa198' : '#6ee7b7'
+  const cWater = dark ? '#13315c' : '#6cb4f5'
 
-  const cRoadCurb = dark ? '#161f30' : '#bcc9dc'
-  const cSidewalk = dark ? '#374863' : '#dce4f0'
-  const cRoadMinor = dark ? '#536789' : '#f3f6fb'
-  const cRoadMajor = dark ? '#6e85ac' : '#ffffff'
-  const cLaneDash = dark ? '#b8cae8' : '#94a3b8'
+  const cRoadCurb = dark ? '#141d2e' : '#c0cde0'
+  const cSidewalk = dark ? '#344663' : '#e2e9f4'
+  const cRoadMinor = dark ? '#4d6385' : '#f5f8fd'
+  const cRoadMajor = dark ? '#6f88b2' : '#ffffff'
+  const cLaneDash = dark ? '#c7d7f2' : '#94a3b8'
 
-  const bldgLow = dark ? '#485973' : '#cbd5e4'
-  const bldgMid = dark ? '#5b7090' : '#dae2ef'
-  const bldgHigh = dark ? '#6f87ab' : '#ebf0f8'
+  const bldgShadow = dark ? '#0b1320' : '#94a7c4'
+  const bldgLow = dark ? '#445773' : '#c9d5e6'
+  const bldgMid = dark ? '#5c7599' : '#dce6f4'
+  const bldgHigh = dark ? '#7ea0cc' : '#f5f8ff'
+
+  // Ekspresi tinggi gedung OSM: mengangkat bangunan 1 lantai (3m) menjadi volume 3D yang jelas & proporsional
+  const osmHeightExpr: MapLibreGL.ExpressionSpecification = [
+    '+',
+    10,
+    ['*', ['coalesce', ['get', 'render_height'], 6], 2.2],
+  ]
 
   return {
     version: 8,
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sky: {
+      'sky-color': dark ? '#0f1b2e' : '#8ec5fc',
+      'horizon-color': dark ? '#243b5e' : '#e0f2fe',
+      'fog-color': dark ? '#1e293b' : '#e6eef8',
+      'sky-horizon-blend': 0.78,
+      'horizon-fog-blend': 0.75,
+      'fog-ground-blend': 0.68,
+    },
     light: {
       anchor: 'viewport',
-      color: '#ffffff',
-      intensity: dark ? 0.38 : 0.3,
-      position: [1.35, 215, 36],
+      color: dark ? '#e0f2fe' : '#ffffff',
+      intensity: dark ? 0.48 : 0.38,
+      position: [1.45, 220, 40],
+    },
+    terrain: {
+      source: 'palu-dem',
+      exaggeration: 1.32,
     },
     sources: {
       openmaptiles: {
         type: 'vector',
         url: 'https://tiles.openfreemap.org/planet',
       },
-      'palu-corridor': {
-        type: 'geojson',
-        data: buildCorridorGeoJson(corridorCoords),
+      'palu-dem': {
+        type: 'raster-dem',
+        tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+        tileSize: 256,
+        maxzoom: 14,
+        encoding: 'terrarium',
       },
       'palu-landmarks': {
         type: 'geojson',
@@ -167,12 +207,27 @@ export function buildAppleMap3dStyle(
         type: 'geojson',
         data: PALU_DISTRICTS_GEOJSON,
       },
+      'palu-auras': {
+        type: 'geojson',
+        data: aurasData,
+      },
     },
     layers: [
       {
         id: 'background',
         type: 'background',
         paint: { 'background-color': cBg },
+      },
+      {
+        id: 'terrain-hillshade',
+        type: 'hillshade',
+        source: 'palu-dem',
+        paint: {
+          'hillshade-exaggeration': dark ? 0.35 : 0.28,
+          'hillshade-shadow-color': dark ? '#09111e' : '#8da2c0',
+          'hillshade-highlight-color': dark ? '#476288' : '#ffffff',
+          'hillshade-accent-color': dark ? '#1e3a5f' : '#cbd5e1',
+        },
       },
       {
         id: 'landuse-blocks',
@@ -187,7 +242,7 @@ export function buildAppleMap3dStyle(
             cPark,
             cBlock,
           ],
-          'fill-opacity': 0.85,
+          'fill-opacity': 0.72,
         },
       },
       {
@@ -197,7 +252,7 @@ export function buildAppleMap3dStyle(
         'source-layer': 'park',
         paint: {
           'fill-color': cPark,
-          'fill-opacity': 0.92,
+          'fill-opacity': 0.88,
         },
       },
       {
@@ -208,7 +263,7 @@ export function buildAppleMap3dStyle(
         paint: {
           'line-color': cParkLine,
           'line-width': 1.2,
-          'line-opacity': 0.7,
+          'line-opacity': 0.65,
         },
       },
       {
@@ -216,9 +271,10 @@ export function buildAppleMap3dStyle(
         type: 'line',
         source: 'openmaptiles',
         'source-layer': 'waterway',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': cWater,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2, 15, 10, 18, 22],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.2, 15, 11, 18, 24],
         },
       },
       {
@@ -231,7 +287,7 @@ export function buildAppleMap3dStyle(
         },
       },
 
-      // --- JALAN BERLAPIS ALA APPLE MAPS 3D ---
+      // --- JALAN MULTI-LAPIS HALUS ---
       {
         id: 'road-curb-major',
         type: 'line',
@@ -241,7 +297,7 @@ export function buildAppleMap3dStyle(
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': cRoadCurb,
-          'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 11, 2.2, 14, 9, 16, 24, 18, 52],
+          'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 11, 2.2, 14, 9.5, 16, 25, 18, 54],
         },
       },
       {
@@ -253,7 +309,7 @@ export function buildAppleMap3dStyle(
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': cSidewalk,
-          'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 11, 1.8, 14, 7.5, 16, 20.5, 18, 45],
+          'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 11, 1.8, 14, 7.8, 16, 21, 18, 46],
         },
       },
       {
@@ -262,11 +318,11 @@ export function buildAppleMap3dStyle(
         source: 'openmaptiles',
         'source-layer': 'transportation',
         filter: ['in', 'class', 'minor', 'service'],
-        minzoom: 13,
+        minzoom: 12.8,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': cRoadCurb,
-          'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 13, 1.4, 15, 5.5, 17, 16, 18, 26],
+          'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 13, 1.5, 15, 5.8, 17, 16, 18, 26],
         },
       },
       {
@@ -275,11 +331,11 @@ export function buildAppleMap3dStyle(
         source: 'openmaptiles',
         'source-layer': 'transportation',
         filter: ['in', 'class', 'minor', 'service'],
-        minzoom: 13,
+        minzoom: 12.8,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': cRoadMinor,
-          'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 13, 1, 15, 4, 17, 12, 18, 20],
+          'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 13, 1.1, 15, 4.2, 17, 12, 18, 20],
         },
       },
       {
@@ -291,7 +347,7 @@ export function buildAppleMap3dStyle(
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': cRoadMajor,
-          'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 11, 1.3, 14, 5.4, 16, 15.5, 18, 35],
+          'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 11, 1.4, 14, 5.6, 16, 16, 18, 36],
         },
       },
       {
@@ -300,61 +356,94 @@ export function buildAppleMap3dStyle(
         source: 'openmaptiles',
         'source-layer': 'transportation',
         filter: ['in', 'class', 'motorway', 'trunk', 'primary', 'secondary'],
-        minzoom: 14,
+        minzoom: 13.8,
         paint: {
           'line-color': cLaneDash,
-          'line-opacity': 0.5,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.8, 17, 1.8],
+          'line-opacity': 0.52,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.9, 17, 1.9],
           'line-dasharray': [2, 2.4],
         },
       },
 
-      // --- PITA RUTE PEMANTAUAN CYAN BERCAHAYA ---
+      // --- AURA 3D DI PERMUKAAN TANAH BAWAH PIN LAPORAN ---
       {
-        id: 'corridor-glow',
-        type: 'line',
-        source: 'palu-corridor',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        id: 'report-aura-outer',
+        type: 'circle',
+        source: 'palu-auras',
         paint: {
-          'line-color': '#06b6d4',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 11, 6, 15, 14, 17, 22],
-          'line-blur': 5,
-          'line-opacity': 0.36,
+          'circle-pitch-alignment': 'map',
+          'circle-pitch-scale': 'map',
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            11,
+            ['case', ['==', ['get', 'selected'], 1], 14, 7],
+            16,
+            ['case', ['==', ['get', 'selected'], 1], 36, 18],
+          ],
+          'circle-color': ['get', 'color'],
+          'circle-opacity': ['case', ['==', ['get', 'selected'], 1], 0.34, 0.18],
+          'circle-blur': 0.65,
         },
       },
       {
-        id: 'corridor-core',
-        type: 'line',
-        source: 'palu-corridor',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        id: 'report-aura-ring',
+        type: 'circle',
+        source: 'palu-auras',
         paint: {
-          'line-color': '#22d3ee',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.6, 15, 6, 17, 10],
-          'line-opacity': 0.94,
+          'circle-pitch-alignment': 'map',
+          'circle-pitch-scale': 'map',
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            11,
+            ['case', ['==', ['get', 'selected'], 1], 8, 4],
+            16,
+            ['case', ['==', ['get', 'selected'], 1], 20, 9],
+          ],
+          'circle-color': 'rgba(0,0,0,0)',
+          'circle-stroke-color': ['get', 'color'],
+          'circle-stroke-width': ['case', ['==', ['get', 'selected'], 1], 2.2, 1.2],
+          'circle-stroke-opacity': ['case', ['==', ['get', 'selected'], 1], 0.95, 0.55],
         },
       },
 
-      // --- GEDUNG 3D (LANDMARK SATU PALU + RIBUAN GEDUNG OSM ASLI) ---
+      // --- BAYANGAN DASAR (AMBIENT OCCLUSION) & GEDUNG 3D ---
+      {
+        id: 'osm-buildings-ao',
+        type: 'fill',
+        source: 'openmaptiles',
+        'source-layer': 'building',
+        minzoom: 13,
+        paint: {
+          'fill-color': bldgShadow,
+          'fill-opacity': dark ? 0.36 : 0.2,
+          'fill-translate': [2, 2],
+        },
+      },
       {
         id: 'palu-landmarks-3d',
         type: 'fill-extrusion',
         source: 'palu-landmarks',
         minzoom: 10.5,
+        maxzoom: 13.8,
         paint: {
           'fill-extrusion-color': [
             'interpolate',
             ['linear'],
             ['get', 'height'],
-            15,
+            18,
             bldgLow,
-            28,
+            34,
             bldgMid,
-            42,
+            50,
             bldgHigh,
           ],
           'fill-extrusion-height': ['get', 'height'],
           'fill-extrusion-base': ['get', 'base'],
-          'fill-extrusion-opacity': 0.9,
+          'fill-extrusion-opacity': 0.92,
           'fill-extrusion-vertical-gradient': true,
         },
       },
@@ -363,53 +452,53 @@ export function buildAppleMap3dStyle(
         type: 'fill-extrusion',
         source: 'openmaptiles',
         'source-layer': 'building',
-        minzoom: 13,
+        minzoom: 12.8,
         paint: {
           'fill-extrusion-color': [
             'interpolate',
             ['linear'],
-            ['coalesce', ['get', 'render_height'], 11],
-            0,
+            osmHeightExpr,
+            12,
             bldgLow,
-            16,
+            26,
             bldgMid,
-            38,
+            52,
             bldgHigh,
           ],
           'fill-extrusion-height': [
             'interpolate',
             ['linear'],
             ['zoom'],
-            13,
-            0,
+            12.8,
+            4,
             13.6,
-            ['coalesce', ['get', 'render_height'], 11],
+            osmHeightExpr,
           ],
           'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-          'fill-extrusion-opacity': 0.9,
+          'fill-extrusion-opacity': 0.93,
           'fill-extrusion-vertical-gradient': true,
         },
       },
 
-      // --- LABEL JALAN KAPSUL, TAMAN, & 8 KECAMATAN KOTA PALU ---
+      // --- LABEL JALAN, TAMAN, & WILAYAH ---
       {
         id: 'road-labels',
         type: 'symbol',
         source: 'openmaptiles',
         'source-layer': 'transportation_name',
-        minzoom: 13.5,
+        minzoom: 13.4,
         layout: {
           'symbol-placement': 'line',
           'text-field': ['coalesce', ['get', 'name:latin'], ['get', 'name']],
           'text-font': ['Noto Sans Bold'],
-          'text-size': ['interpolate', ['linear'], ['zoom'], 13.5, 10, 16, 12.5],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 13.4, 10, 16, 12.5],
           'text-letter-spacing': 0.02,
         },
         paint: {
           'text-color': dark ? '#f1f5f9' : '#1e293b',
-          'text-halo-color': dark ? '#2a3950' : '#ffffff',
-          'text-halo-width': 3.2,
-          'text-halo-blur': 0.5,
+          'text-halo-color': dark ? '#24344d' : '#ffffff',
+          'text-halo-width': 3.4,
+          'text-halo-blur': 0.6,
         },
       },
       {
@@ -417,7 +506,7 @@ export function buildAppleMap3dStyle(
         type: 'symbol',
         source: 'palu-districts',
         filter: ['==', ['get', 'kind'], 'park'],
-        minzoom: 12.2,
+        minzoom: 12,
         layout: {
           'text-field': ['get', 'name'],
           'text-font': ['Noto Sans Bold'],
@@ -425,8 +514,8 @@ export function buildAppleMap3dStyle(
         },
         paint: {
           'text-color': dark ? '#6ee7b7' : '#047857',
-          'text-halo-color': dark ? '#113634' : '#ffffff',
-          'text-halo-width': 2.2,
+          'text-halo-color': dark ? '#0f2f2e' : '#ffffff',
+          'text-halo-width': 2.4,
         },
       },
       {
@@ -435,12 +524,12 @@ export function buildAppleMap3dStyle(
         source: 'palu-districts',
         filter: ['!=', ['get', 'kind'], 'park'],
         minzoom: 10,
-        maxzoom: 15.2,
+        maxzoom: 15,
         layout: {
           'text-field': ['get', 'name'],
           'text-font': ['Noto Sans Bold'],
-          'text-size': ['match', ['get', 'kind'], 'water', 12, 11],
-          'text-letter-spacing': 0.04,
+          'text-size': ['match', ['get', 'kind'], 'water', 12.5, 11],
+          'text-letter-spacing': 0.05,
         },
         paint: {
           'text-color': [
@@ -450,8 +539,8 @@ export function buildAppleMap3dStyle(
             dark ? '#7dd3fc' : '#0369a1',
             dark ? '#e2e8f0' : '#1e293b',
           ],
-          'text-halo-color': dark ? '#172234' : '#ffffff',
-          'text-halo-width': 2.5,
+          'text-halo-color': dark ? '#131f33' : '#ffffff',
+          'text-halo-width': 2.6,
         },
       },
     ],
