@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { AnimatePresence, motion } from 'motion/react'
@@ -270,9 +270,14 @@ export default function CategoryShelf() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.94 }}
             transition={{ duration: 0.16 }}
-            style={{ left: `${screenPos.x}%`, top: `${screenPos.y}%` }}
-            className={`pointer-events-none absolute z-20 w-64 -translate-x-1/2 rounded-2xl border border-line border-b-2 bg-white p-3.5 shadow-lift dark:border-slate-700 dark:bg-slate-900 ${
-              screenPos.y < 45 ? 'translate-y-4' : '-translate-y-full -mt-4'
+            style={
+              {
+                '--pop-x': `${Math.min(76, Math.max(24, screenPos.x))}%`,
+                '--pop-y': `${screenPos.y}%`,
+              } as CSSProperties
+            }
+            className={`pointer-events-none absolute inset-x-3 top-3 z-20 rounded-2xl border border-line border-b-2 bg-white p-3.5 shadow-lift sm:inset-x-auto sm:left-[var(--pop-x)] sm:top-[var(--pop-y)] sm:w-64 sm:-translate-x-1/2 dark:border-slate-700 dark:bg-slate-900 ${
+              screenPos.y < 45 ? 'sm:translate-y-4' : 'sm:-translate-y-full sm:-mt-4'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
@@ -291,7 +296,7 @@ export default function CategoryShelf() {
         )}
       </AnimatePresence>
 
-      <div className="pointer-events-none absolute bottom-3 left-4 rounded-xl border border-white/70 bg-white/90 px-3 py-1.5 text-xs font-semibold text-navy shadow-sm dark:border-slate-700 dark:bg-slate-900/90">
+      <div className="pointer-events-none absolute inset-x-3 bottom-3 max-w-max rounded-xl border border-white/70 bg-white/90 px-3 py-1.5 text-xs font-semibold text-navy shadow-sm sm:inset-x-auto sm:left-4 dark:border-slate-700 dark:bg-slate-900/90">
         Arahkan kursor atau ketuk maket 3D untuk melihat detail kategori
       </div>
     </div>

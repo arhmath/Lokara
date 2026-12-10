@@ -55,8 +55,8 @@ export function StatusMixChart({ items }: { items: Report[] }) {
         </h2>
 
         {/* Tiga kelompok utama FR-11 */}
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
-          <div className="rounded-2xl border border-amber-200/80 bg-amber-50/75 p-2.5 dark:border-amber-800/50 dark:bg-amber-950/35">
+        <div className="mt-4 grid grid-cols-1 gap-2 text-center text-xs min-[380px]:grid-cols-3">
+          <div className="rounded-2xl border border-amber-200/80 bg-amber-50/75 p-2 sm:p-2.5 dark:border-amber-800/50 dark:bg-amber-950/35">
             <p className="font-semibold text-amber-950 dark:text-amber-200">Baru Masuk</p>
             <p className="mt-0.5 font-display text-xl font-extrabold text-amber-950 tabular-nums dark:text-amber-100">
               <CountUp to={received} />

@@ -361,7 +361,45 @@ export function AdminStatisticsPage() {
           </span>
         }
       >
-        <div className="overflow-x-auto">
+        <ul className="space-y-3 md:hidden" aria-label="Rekapitulasi status per kecamatan">
+          {regionTable.map((row) => {
+            const isSelected = selectedArea === row.region
+            return (
+              <li key={row.region}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedArea(isSelected ? null : row.region)}
+                  className={`w-full rounded-2xl border p-3.5 text-left transition-colors ${
+                    isSelected
+                      ? 'border-civic bg-haze/70 dark:bg-blue-950/40'
+                      : 'border-line bg-cloud/40 hover:border-civic/40 dark:bg-slate-800/40'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-sm font-extrabold text-navy">{row.region}</span>
+                    <span className="text-xs font-extrabold text-civic tabular-nums">{row.total} total</span>
+                  </div>
+                  <div className="mt-2 grid grid-cols-3 gap-2 text-center text-[11px]">
+                    <div className="rounded-lg bg-white/80 px-2 py-1 dark:bg-slate-900">
+                      <span className="block text-muted">Masuk</span>
+                      <strong className="text-amber-800 tabular-nums dark:text-amber-300">{row.waiting}</strong>
+                    </div>
+                    <div className="rounded-lg bg-white/80 px-2 py-1 dark:bg-slate-900">
+                      <span className="block text-muted">Proses</span>
+                      <strong className="text-civic tabular-nums dark:text-blue-300">{row.active}</strong>
+                    </div>
+                    <div className="rounded-lg bg-white/80 px-2 py-1 dark:bg-slate-900">
+                      <span className="block text-muted">Selesai</span>
+                      <strong className="text-progress-deep tabular-nums">{row.done}</strong>
+                    </div>
+                  </div>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-line text-xs font-bold text-muted">
               <tr>

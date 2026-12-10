@@ -82,7 +82,7 @@ export default function Landing() {
         {/* Hero: teks dan scene 3D menempati kolomnya masing-masing, tidak saling menimpa. */}
         <section className="relative overflow-hidden">
           <div className="bg-grid pointer-events-none absolute inset-0" aria-hidden="true" />
-          <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-6 pb-16 pt-8 lg:grid-cols-12 lg:gap-8 lg:pb-24 lg:pt-14">
+          <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-8 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:pb-24 lg:pt-14">
             <div className="min-w-0 lg:col-span-6">
               <p className="hero-in inline-flex items-center gap-2 rounded-full border border-amber-300/60 bg-white px-3 py-1 text-xs font-semibold text-navy shadow-soft dark:border-amber-500/30 dark:bg-slate-900">
                 <span className="size-2 rounded-full bg-amber" aria-hidden="true" />
@@ -143,8 +143,8 @@ export default function Landing() {
         </section>
 
         {/* Alur status */}
-        <section id="alur" className="mx-auto grid max-w-6xl scroll-mt-24 gap-12 px-6 pb-24 lg:grid-cols-12">
-          <div className="self-start lg:sticky lg:top-28 lg:col-span-5">
+        <section id="alur" className="mx-auto grid max-w-6xl scroll-mt-24 gap-12 px-4 pb-24 sm:px-6 lg:grid-cols-12">
+          <div className="min-w-0 self-start lg:sticky lg:top-28 lg:col-span-5">
             <SplitWords as="h2" scroll className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl" text="Dari laporan sampai selesai, terlihat jelas." />
             <p className="mt-4 leading-relaxed text-muted">
               Status hanya berubah setelah ada dasar yang jelas. Pesan yang sekadar diteruskan tidak dihitung sebagai penanganan.
@@ -153,7 +153,7 @@ export default function Landing() {
               <FlowIllustration />
             </Suspense>
           </div>
-          <div className="lg:col-span-7">
+          <div className="min-w-0 lg:col-span-7">
             <ol id="alur-list" className="pl-12">
               {flow.map((s, i) => (
                 <li key={s.name} className="tl-step group relative pb-4 last:pb-0">
@@ -210,8 +210,8 @@ export default function Landing() {
         </section>
 
         {/* Arti nama */}
-        <section id="nama" className="mx-auto max-w-6xl scroll-mt-24 px-6 py-24">
-          <div className="grid gap-10 overflow-hidden rounded-3xl bg-[#172b4d] p-8 text-white dark:border dark:border-slate-800 dark:bg-slate-900 sm:p-12 md:grid-cols-2">
+        <section id="nama" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-20 sm:px-6 sm:py-24">
+          <div className="grid gap-10 overflow-hidden rounded-3xl bg-[#172b4d] p-6 text-white dark:border dark:border-slate-800 dark:bg-slate-900 sm:p-12 md:grid-cols-2">
             <div>
               <Flip className="font-display text-6xl font-extrabold tracking-tight sm:text-7xl" text="LOK" />
               <p className="mt-3 max-w-sm text-lg leading-relaxed text-white/80">
@@ -244,8 +244,8 @@ export default function Landing() {
         </section>
 
         {/* CTA */}
-        <section className="mx-auto max-w-6xl px-6 pb-24">
-          <div className="rounded-3xl border-b-4 border-civic-deep bg-civic px-8 py-14 text-white shadow-lift sm:px-14">
+        <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6 sm:pb-24">
+          <div className="rounded-3xl border-b-4 border-civic-deep bg-civic px-6 py-10 text-white shadow-lift sm:px-14 sm:py-14">
             <SplitWords as="h2" scroll className="max-w-2xl font-display text-3xl font-extrabold tracking-tight sm:text-4xl" text="Kota yang lebih baik dimulai dari satu laporan." />
             <p className="mt-4 max-w-lg text-white/90">Lihat sesuatu yang rusak di sekitarmu? Foto, tandai lokasinya, dan kirim.</p>
             <Link to="/dashboard/reports/create" className="mt-8 inline-flex min-h-11 items-center rounded-xl bg-white px-6 py-3 font-semibold text-civic-deep transition duration-200 hover:-translate-y-0.5 hover:bg-cloud hover:shadow-lift">Buat laporan</Link>

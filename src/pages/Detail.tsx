@@ -158,7 +158,7 @@ export default function Detail() {
       </div>
 
       <div className="grid gap-8 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-7">
+        <div className="min-w-0 space-y-6 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <StatusBadge status={r.status} />
@@ -185,7 +185,7 @@ export default function Detail() {
                 type="button"
                 disabled={deleting}
                 onClick={() => void handleDeleteOwn()}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-900 hover:bg-red-100 disabled:opacity-50 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-900 hover:bg-red-100 disabled:opacity-50 sm:min-h-9 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200"
               >
                 <Trash2 className="size-3.5" aria-hidden="true" />
                 {deleting ? 'Menghapus...' : 'Hapus Laporan'}
@@ -310,7 +310,7 @@ export default function Detail() {
           </div>
         </div>
 
-        <section className={`${card} self-start p-5 sm:p-6 lg:sticky lg:top-8 lg:col-span-5`} aria-labelledby="riwayat">
+        <section className={`${card} min-w-0 self-start p-5 sm:p-6 lg:sticky lg:top-8 lg:col-span-5`} aria-labelledby="riwayat">
           <h2 id="riwayat" className="font-display text-xl font-extrabold text-navy">
             Riwayat Perubahan Status
           </h2>

@@ -158,7 +158,7 @@ export function Header() {
             onClick={toggle}
             aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
             title={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
-            className="grid size-10 cursor-pointer place-items-center rounded-xl text-navy transition-colors hover:bg-haze"
+            className="grid size-11 cursor-pointer place-items-center rounded-xl text-navy transition-colors hover:bg-haze"
           >
             {theme === 'dark' ? (
               <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -176,7 +176,7 @@ export function Header() {
             <Link to="/login" className="hidden min-h-11 items-center px-3 font-semibold text-navy transition-colors hover:text-civic lg:inline-flex">Masuk</Link>
           )}
           <motion.span whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }}>
-            <Link to="/dashboard/reports/create" className={`${btnPrimary} !px-4 !py-2`}>Buat laporan</Link>
+            <Link to="/dashboard/reports/create" className={`${btnPrimary} !px-3 !py-2 text-xs sm:!px-4 sm:text-sm`}>Buat laporan</Link>
           </motion.span>
           <button
             type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="menu-mobile" aria-label={open ? 'Tutup menu' : 'Buka menu'}
@@ -246,7 +246,7 @@ export function Page({ title, intro, children, wide = false }: { title: string; 
   return (
     <>
       <Header />
-      <main className={`mx-auto px-6 pb-16 pt-8 ${wide ? 'max-w-6xl' : 'max-w-2xl'}`}>
+      <main className={`mx-auto px-4 pb-16 pt-8 sm:px-6 ${wide ? 'max-w-6xl' : 'max-w-2xl'}`}>
         <SplitWords as="h1" delay={0.1} text={title} className="font-display text-3xl font-extrabold tracking-tight sm:text-5xl" />
         {intro && (
           <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="mt-3 max-w-xl leading-relaxed text-muted">

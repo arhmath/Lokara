@@ -41,7 +41,7 @@ export function TwinSection({
       className={className}
       aside={
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-line bg-white p-1 dark:bg-slate-800" role="group" aria-label="Sudut kamera 3D">
+          <div className="inline-flex flex-wrap rounded-xl border border-line bg-white p-1 dark:bg-slate-800" role="group" aria-label="Sudut kamera 3D">
             {([
               ['overview', 'Menyeluruh'],
               ['bay', 'Teluk Palu'],
@@ -52,7 +52,7 @@ export function TwinSection({
                 type="button"
                 aria-pressed={preset === k}
                 onClick={() => onPreset(k)}
-                className={`relative min-h-9 rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
+                className={`relative min-h-10 rounded-lg px-2.5 py-1 text-xs font-bold transition-colors sm:min-h-9 ${
                   preset === k ? 'text-white' : 'text-muted hover:text-navy'
                 }`}
               >
@@ -68,7 +68,7 @@ export function TwinSection({
             ))}
           </div>
 
-          <div className="inline-flex rounded-xl border border-line bg-white p-1 dark:bg-slate-800" role="group" aria-label="Mode tampilan spasial">
+          <div className="inline-flex flex-wrap rounded-xl border border-line bg-white p-1 dark:bg-slate-800" role="group" aria-label="Mode tampilan spasial">
             {([
               ['split', '3D + Peta'],
               ['3d', 'Miniatur 3D'],
@@ -79,7 +79,7 @@ export function TwinSection({
                 type="button"
                 aria-pressed={view === k}
                 onClick={() => setView(k)}
-                className={`relative min-h-9 rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
+                className={`relative min-h-10 rounded-lg px-2.5 py-1 text-xs font-bold transition-colors sm:min-h-9 ${
                   view === k ? 'text-white' : 'text-muted hover:text-navy'
                 }`}
               >
@@ -118,7 +118,7 @@ export function TwinSection({
               selectedId={selected?.id ?? null}
               onSelect={onSelect}
               preset={preset}
-              className="h-[320px] w-full sm:h-[340px]"
+              className="h-[280px] w-full sm:h-[340px]"
             />
           </Suspense>
         )}
@@ -127,7 +127,7 @@ export function TwinSection({
             reports={reports}
             selectedId={selected?.id ?? null}
             onSelect={onSelect}
-            className="z-0 h-[320px] w-full !rounded-2xl sm:h-[340px]"
+            className="z-0 h-[280px] w-full !rounded-2xl sm:h-[340px]"
           />
         )}
       </div>

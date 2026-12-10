@@ -129,7 +129,7 @@ function EndpointCard({ entry, spec, token }: { entry: EndpointEntry; spec: Open
           <span className={`w-16 rounded-lg border px-2 py-1 text-center font-mono text-xs font-extrabold ${METHOD_STYLE[entry.method] ?? 'bg-cloud text-navy'}`}>
             {entry.method}
           </span>
-          <code className="font-mono text-sm font-bold text-navy">{entry.path}</code>
+          <code className="break-all font-mono text-sm font-bold text-navy">{entry.path}</code>
           <span className="text-xs text-muted">{entry.op.summary}</span>
         </div>
         <div className="flex items-center gap-2">
