@@ -304,39 +304,46 @@ export default function PaluTwin3D({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border border-slate-700/40 bg-[#1e293b] shadow-soft ${className}`}
+      className={`relative overflow-hidden rounded-2xl border border-line border-b-2 bg-[#eff3f8] shadow-soft dark:border-slate-800 dark:bg-[#1b2436] ${className}`}
     >
       <div ref={containerRef} className="h-full w-full" />
 
-      {/* Kartu HUD Kiri Atas yang halus & transparan */}
+      {/* Kartu HUD Kiri Atas mengikuti tema terang/gelap Lokara */}
       <div className="pointer-events-none absolute top-3 left-3 z-10 max-w-[235px] sm:max-w-[265px]">
-        <div className="pointer-events-auto rounded-2xl border border-teal-200/25 bg-gradient-to-br from-teal-600/88 to-emerald-800/88 px-3.5 py-2.5 text-white shadow-lift backdrop-blur-md">
+        <div className="pointer-events-auto rounded-2xl border border-line bg-white/95 px-3.5 py-2.5 text-navy shadow-lift dark:border-slate-700 dark:bg-slate-900/95 dark:text-white">
           {selected ? (
             <>
-              <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-teal-100">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-civic dark:text-blue-300">
                 <span className="inline-flex items-center gap-1 tabular-nums">
                   <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
                   {selected.code}
                 </span>
-                <span className="truncate rounded-full bg-black/20 px-2 py-0.5 text-[10px]">
+                <span className="truncate rounded-full bg-cloud px-2 py-0.5 text-[10px] font-semibold text-muted dark:bg-slate-800 dark:text-slate-300">
                   {selected.area}
                 </span>
               </div>
-              <p className="mt-1 truncate font-display text-sm font-extrabold leading-snug">
+              <p className="mt-1 truncate font-display text-sm font-extrabold leading-snug text-navy dark:text-white">
                 {selected.publicLocationLabel || selected.title}
               </p>
-              <p className="mt-0.5 truncate text-[11px] text-teal-100/90">{selected.status}</p>
+              <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] font-medium text-muted dark:text-slate-300">
+                <span
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: statusHex[selected.status] }}
+                  aria-hidden="true"
+                />
+                {selected.status}
+              </p>
             </>
           ) : (
             <>
-              <p className="flex items-center gap-1.5 text-[11px] font-bold text-teal-100">
+              <p className="flex items-center gap-1.5 text-[11px] font-bold text-civic dark:text-blue-300">
                 <Layers3 className="size-3.5 shrink-0" aria-hidden="true" />
                 Kota Palu · Kontur &amp; Gedung 3D
               </p>
-              <p className="mt-0.5 font-display text-sm font-extrabold leading-snug">
+              <p className="mt-0.5 font-display text-sm font-extrabold leading-snug text-navy dark:text-white">
                 {wideValley ? 'Panorama Lembah & Teluk Palu' : 'Kawasan Kota & Gedung 3D'}
               </p>
-              <p className="mt-0.5 text-[11px] text-teal-100/90">
+              <p className="mt-0.5 text-[11px] text-muted dark:text-slate-300">
                 Geser bebas atau klik pin laporan untuk fokus
               </p>
             </>
@@ -349,7 +356,7 @@ export default function PaluTwin3D({
         <button
           type="button"
           onClick={toggleValleyZoom}
-          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/75 px-3.5 py-1 text-xs font-extrabold text-white shadow-soft backdrop-blur-md transition-colors hover:bg-slate-900 sm:min-h-9"
+          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-white/95 px-3.5 py-1 text-xs font-extrabold text-navy shadow-soft transition-colors hover:border-civic hover:text-civic dark:border-slate-700 dark:bg-slate-900/95 dark:text-white sm:min-h-9"
         >
           {wideValley ? 'Gedung 3D' : 'Satu Palu'}
         </button>
@@ -359,7 +366,7 @@ export default function PaluTwin3D({
           onClick={resetNorth}
           aria-label="Arahkan peta ke Utara"
           title="Reset arah Utara"
-          className="grid size-11 cursor-pointer place-items-center rounded-full border border-white/15 bg-slate-950/75 text-xs font-extrabold text-white shadow-soft backdrop-blur-md transition-colors hover:bg-slate-900 sm:size-9"
+          className="grid size-11 cursor-pointer place-items-center rounded-full border border-line bg-white/95 text-xs font-extrabold text-navy shadow-soft transition-colors hover:border-civic hover:text-civic dark:border-slate-700 dark:bg-slate-900/95 dark:text-white sm:size-9"
         >
           <Compass
             className="size-4 transition-transform"
@@ -374,7 +381,7 @@ export default function PaluTwin3D({
             onClick={() => setUserPaused((p) => !p)}
             aria-pressed={userPaused}
             aria-label={userPaused ? 'Putar rotasi kamera 3D' : 'Jeda rotasi kamera 3D'}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full border border-white/15 bg-slate-950/75 px-3.5 py-1 text-xs font-bold text-white shadow-soft backdrop-blur-md transition-colors hover:bg-slate-900 sm:min-h-9"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full border border-line bg-white/95 px-3.5 py-1 text-xs font-bold text-navy shadow-soft transition-colors hover:border-civic hover:text-civic dark:border-slate-700 dark:bg-slate-900/95 dark:text-white sm:min-h-9"
           >
             {userPaused ? <Play className="size-3.5" aria-hidden="true" /> : <Pause className="size-3.5" aria-hidden="true" />}
             <span className="hidden sm:inline">{userPaused ? 'Putar' : 'Jeda'}</span>
@@ -383,23 +390,23 @@ export default function PaluTwin3D({
       </div>
 
       {/* Bar Telemetri Kiri Bawah */}
-      <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex items-center gap-4 rounded-2xl border border-white/12 bg-slate-950/78 px-4 py-2 text-white shadow-lift backdrop-blur-md">
+      <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex items-center gap-4 rounded-2xl border border-line bg-white/95 px-4 py-2 text-navy shadow-lift dark:border-slate-700 dark:bg-slate-900/95 dark:text-white">
         <div className="text-center">
           <p className="font-display text-sm font-extrabold tabular-nums">{counts.total}</p>
-          <p className="text-[10px] font-semibold text-slate-300">titik</p>
+          <p className="text-[10px] font-semibold text-muted">titik</p>
         </div>
         <div className="text-center">
-          <p className="font-display text-sm font-extrabold text-emerald-400 tabular-nums">{counts.active}</p>
-          <p className="text-[10px] font-semibold text-emerald-300/90">aktif</p>
+          <p className="font-display text-sm font-extrabold text-progress-deep tabular-nums dark:text-emerald-400">{counts.active}</p>
+          <p className="text-[10px] font-semibold text-muted">aktif</p>
         </div>
         <div className="text-center">
-          <p className="font-display text-sm font-extrabold text-sky-300 tabular-nums">{counts.done}</p>
-          <p className="text-[10px] font-semibold text-slate-300">selesai</p>
+          <p className="font-display text-sm font-extrabold text-civic tabular-nums dark:text-blue-300">{counts.done}</p>
+          <p className="text-[10px] font-semibold text-muted">selesai</p>
         </div>
       </div>
 
       {/* Atribusi ringkas Kanan Bawah */}
-      <div className="pointer-events-none absolute right-3 bottom-3 z-10 rounded-lg bg-slate-950/60 px-2 py-0.5 text-[10px] font-medium text-slate-300 backdrop-blur-sm">
+      <div className="pointer-events-none absolute right-3 bottom-3 z-10 rounded-lg border border-line/80 bg-white/90 px-2 py-0.5 text-[10px] font-medium text-muted dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-300">
         OpenStreetMap · 3D Terrain
       </div>
     </div>

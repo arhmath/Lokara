@@ -142,22 +142,22 @@ export function buildAppleMap3dStyle(
 ): MapLibreGL.StyleSpecification {
   const dark = theme === 'dark'
 
-  const cBg = dark ? '#1e293b' : '#e6eef8'
-  const cBlock = dark ? '#263449' : '#dce5f2'
-  const cPark = dark ? '#165b56' : '#b7ebd6'
-  const cParkLine = dark ? '#2aa198' : '#6ee7b7'
-  const cWater = dark ? '#13315c' : '#6cb4f5'
+  const cBg = dark ? '#1b2436' : '#eff3f8'
+  const cBlock = dark ? '#243047' : '#e4eaf2'
+  const cPark = dark ? '#1f4d43' : '#ccead9'
+  const cParkLine = dark ? '#2f7364' : '#86efac'
+  const cWater = dark ? '#173763' : '#93c5fd'
 
-  const cRoadCurb = dark ? '#141d2e' : '#c0cde0'
-  const cSidewalk = dark ? '#344663' : '#e2e9f4'
-  const cRoadMinor = dark ? '#4d6385' : '#f5f8fd'
-  const cRoadMajor = dark ? '#6f88b2' : '#ffffff'
-  const cLaneDash = dark ? '#c7d7f2' : '#94a3b8'
+  const cRoadCurb = dark ? '#131b2b' : '#cbd5e1'
+  const cSidewalk = dark ? '#2f3e59' : '#e2e8f0'
+  const cRoadMinor = dark ? '#415373' : '#f8fafc'
+  const cRoadMajor = dark ? '#587099' : '#ffffff'
+  const cLaneDash = dark ? '#94a3b8' : '#cbd5e1'
 
-  const bldgShadow = dark ? '#0b1320' : '#94a7c4'
-  const bldgLow = dark ? '#445773' : '#c9d5e6'
-  const bldgMid = dark ? '#5c7599' : '#dce6f4'
-  const bldgHigh = dark ? '#7ea0cc' : '#f5f8ff'
+  const bldgShadow = dark ? '#0f172a' : '#94a3b8'
+  const bldgLow = dark ? '#3b4c6b' : '#d5deeb'
+  const bldgMid = dark ? '#4f658c' : '#e6ecf5'
+  const bldgHigh = dark ? '#6984b2' : '#f8fafc'
 
   // Ekspresi tinggi gedung OSM: mengangkat bangunan 1 lantai (3m) menjadi volume 3D yang jelas & proporsional
   const osmHeightExpr: MapLibreGL.ExpressionSpecification = [
@@ -170,9 +170,9 @@ export function buildAppleMap3dStyle(
     version: 8,
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sky: {
-      'sky-color': dark ? '#0f1b2e' : '#8ec5fc',
-      'horizon-color': dark ? '#243b5e' : '#e0f2fe',
-      'fog-color': dark ? '#1e293b' : '#e6eef8',
+      'sky-color': dark ? '#111a2b' : '#bfdbfe',
+      'horizon-color': dark ? '#1e293b' : '#eff6ff',
+      'fog-color': dark ? '#1b2436' : '#eff3f8',
       'sky-horizon-blend': 0.78,
       'horizon-fog-blend': 0.75,
       'fog-ground-blend': 0.68,
