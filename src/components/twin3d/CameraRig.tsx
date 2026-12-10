@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import gsap from 'gsap'
 import type { CameraPreset } from './geometry'
 
@@ -11,58 +12,88 @@ export function CameraRig({
   selectedPos: [number, number] | null
   preset: CameraPreset
 }) {
-  const { camera, pointer } = useThree()
-  const basePos = useRef(new THREE.Vector3(9.5, 8.2, 10.5))
-  const look = useRef(new THREE.Vector3(0, 0.35, 0))
+  const { camera, gl, invalidate } = useThree()
+  const controlsRef = useRef<OrbitControls | null>(null)
   const reduce = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
 
   useEffect(() => {
-    let targetPos: [number, number, number] = [9.5, 8.2, 10.5]
-    let targetLook: [number, number, number] = [0, 0.35, 0]
+    const ctrl = new OrbitControls(camera, gl.domElement)
+    ctrl.enableDamping = true
+    ctrl.dampingFactor = 0.07
+    ctrl.rotateSpeed = 0.75
+    ctrl.zoomSpeed = 0.85
+    ctrl.panSpeed = 0.75
+    ctrl.minDistance = 4.5
+    ctrl.maxDistance = 24
+    ctrl.maxPolarAngle = Math.PI * 0.44
+    ctrl.minPolarAngle = 0.25
+    ctrl.target.set(0, 0.15, -0.15)
+    ctrl.update()
+
+    const onChange = () => invalidate()
+    ctrl.addEventListener('change', onChange)
+    controlsRef.current = ctrl
+
+    return () => {
+      ctrl.removeEventListener('change', onChange)
+      ctrl.dispose()
+      controlsRef.current = null
+    }
+  }, [camera, gl, invalidate])
+
+  useEffect(() => {
+    const ctrl = controlsRef.current
+    if (!ctrl) return
+
+    // 'overview': menampilkan keseluruhan Lembah & Teluk Palu dari utara ke selatan
+    let targetPos: [number, number, number] = [0.7, 11.2, 13.8]
+    let targetLook: [number, number, number] = [0, 0.15, -0.15]
 
     if (preset === 'bay') {
-      targetPos = [1.4, 4.4, 9.2]
-      targetLook = [0, 0.4, -1.2]
+      targetPos = [1.8, 5.2, 7.6]
+      targetLook = [-0.2, 0.2, -2.2]
     } else if (selectedPos && preset === 'focus') {
-      targetPos = [selectedPos[0] + 3.6, 4.7, selectedPos[1] + 4.3]
-      targetLook = [selectedPos[0], 0.6, selectedPos[1]]
+      targetPos = [selectedPos[0] + 2.6, 3.6, selectedPos[1] + 3.4]
+      targetLook = [selectedPos[0], 0.25, selectedPos[1]]
     }
 
+    gsap.killTweensOf(camera.position)
+    gsap.killTweensOf(ctrl.target)
+
     if (reduce) {
-      basePos.current.set(...targetPos)
       camera.position.set(...targetPos)
-      look.current.set(...targetLook)
-      camera.lookAt(look.current)
+      ctrl.target.set(...targetLook)
+      ctrl.update()
+      invalidate()
       return
     }
 
-    gsap.killTweensOf(basePos.current)
-    gsap.killTweensOf(look.current)
-    gsap.to(basePos.current, {
+    gsap.to(camera.position, {
       x: targetPos[0],
       y: targetPos[1],
       z: targetPos[2],
-      duration: 1.05,
+      duration: 0.95,
       ease: 'power3.inOut',
+      onUpdate: () => {
+        ctrl.update()
+        invalidate()
+      },
     })
-    gsap.to(look.current, {
+    gsap.to(ctrl.target, {
       x: targetLook[0],
       y: targetLook[1],
       z: targetLook[2],
-      duration: 1.05,
+      duration: 0.95,
       ease: 'power3.inOut',
+      onUpdate: () => {
+        ctrl.update()
+        invalidate()
+      },
     })
-  }, [camera, selectedPos, preset, reduce])
+  }, [camera, selectedPos, preset, reduce, invalidate])
 
-  useFrame(({ clock }) => {
-    if (reduce) return
-    const t = clock.getElapsedTime()
-    const px = pointer.x * 0.45 + Math.sin(t * 0.35) * 0.14
-    const py = pointer.y * 0.25 + Math.cos(t * 0.45) * 0.08
-    camera.position.x = THREE.MathUtils.lerp(camera.position.x, basePos.current.x + px, 0.06)
-    camera.position.y = THREE.MathUtils.lerp(camera.position.y, basePos.current.y + py, 0.06)
-    camera.position.z = THREE.MathUtils.lerp(camera.position.z, basePos.current.z, 0.06)
-    camera.lookAt(look.current)
+  useFrame(() => {
+    controlsRef.current?.update()
   })
 
   return null
