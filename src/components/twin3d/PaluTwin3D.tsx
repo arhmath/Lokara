@@ -66,8 +66,12 @@ export default function PaluTwin3D({
           shadow-mapSize-height={2048}
         />
         <CameraRig selectedPos={selectedPos} preset={preset} />
-        <PaluCityMesh reports={reports} selectedId={selectedId} onSelect={onSelect} />
+        <PaluCityMesh reports={reports} selectedId={selectedId} onSelect={onSelect} theme={theme} paused={paused} />
       </Canvas>
+
+      <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-line/80 bg-white/85 px-2.5 py-1 text-[10px] font-bold text-navy shadow-sm dark:bg-slate-900/85">
+        OpenStreetMap · Lembah Palu
+      </div>
 
       {!reduceMotion && (
         <button
