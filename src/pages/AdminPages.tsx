@@ -34,6 +34,7 @@ import {
   type Status,
 } from '../data'
 import { useTheme } from '../lib/theme'
+import { usePreferences } from '../lib/preferences'
 import {
   fetchCategoriesApi,
   fetchSettingsApi,
@@ -557,6 +558,7 @@ export function AdminCategoriesPage() {
 /** Halaman /admin/settings: Pengaturan server, retensi data (NFR 12.3), dan simulasi UI States. */
 export function AdminSettingsPage() {
   const { theme, toggle } = useTheme()
+  const { prefs, updatePreferences } = usePreferences()
   const [previewState, setPreviewState] = useState<'normal' | 'empty' | 'loading' | 'error'>('normal')
   const [aiEnabled, setAiEnabled] = useState(true)
   const [autoApprove, setAutoApprove] = useState(false)
@@ -616,6 +618,26 @@ export function AdminSettingsPage() {
               <button type="button" onClick={toggle} className={`${btnGhost} !px-4 !py-2.5 text-xs`}>
                 {theme === 'dark' ? <Sun className="size-4" aria-hidden="true" /> : <Moon className="size-4" aria-hidden="true" />}
                 Ubah ke {theme === 'dark' ? 'Terang' : 'Gelap'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line py-4">
+              <div>
+                <p className="text-sm font-bold text-navy">Notifikasi Antrean (On / Off)</p>
+                <p className="text-xs text-muted">
+                  {prefs.notificationsEnabled
+                    ? 'Aktif: lencana jumlah laporan menunggu verifikasi tampil di ikon lonceng.'
+                    : 'Nonaktif: lencana notifikasi pada bilah atas disembunyikan.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={prefs.notificationsEnabled}
+                onClick={() => updatePreferences({ notificationsEnabled: !prefs.notificationsEnabled })}
+                className={`${btnGhost} !px-4 !py-2.5 text-xs`}
+              >
+                {prefs.notificationsEnabled ? 'Notifikasi Aktif' : 'Notifikasi Nonaktif'}
               </button>
             </div>
 

@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { AuthProvider, useAuth, type Role } from './lib/auth'
 import { ThemeProvider } from './lib/theme'
+import { NavigationSkeleton } from './components/NavigationSkeleton'
 import Landing from './pages/Landing'
 
 const Auth = lazy(() => import('./pages/Auth'))
@@ -17,6 +18,9 @@ const CitizenMapPage = lazy(() =>
 )
 const CitizenNotificationsPage = lazy(() =>
   import('./pages/CitizenPages').then((m) => ({ default: m.CitizenNotificationsPage })),
+)
+const CitizenSettingsPage = lazy(() =>
+  import('./pages/CitizenPages').then((m) => ({ default: m.CitizenSettingsPage })),
 )
 const CitizenProfilePage = lazy(() =>
   import('./pages/CitizenPages').then((m) => ({ default: m.CitizenProfilePage })),
@@ -43,11 +47,7 @@ function Guard({ children, allowRole }: { children: ReactNode; allowRole?: Role 
   const { user, ready } = useAuth()
   const loc = useLocation()
   if (!ready && !user) {
-    return (
-      <div role="status" className="grid min-h-[40vh] place-items-center p-10 text-sm font-semibold text-muted">
-        Memeriksa sesi akun...
-      </div>
-    )
+    return <NavigationSkeleton pathname={loc.pathname} />
   }
   if (!user) return <Navigate to="/login" state={{ from: loc.pathname }} replace />
   if (allowRole && user.role !== allowRole) {
@@ -71,6 +71,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/dashboard\/reports$/, 'Laporan Saya'],
   [/^\/dashboard\/map$/, 'Peta Sekitar'],
   [/^\/dashboard\/notifications$/, 'Notifikasi'],
+  [/^\/dashboard\/settings$/, 'Pengaturan'],
   [/^\/dashboard\/profile$/, 'Profil Akun'],
   [/^\/admin$/, 'Konsol Admin'],
   [/^\/admin\/reports\//, 'Rincian Verifikasi'],
@@ -133,13 +134,7 @@ function Shell() {
 
   return (
     <>
-      <Suspense
-        fallback={
-          <div role="status" className="grid min-h-[40vh] place-items-center p-10 text-sm font-semibold text-muted">
-            Memuat tampilan LOKARA...
-          </div>
-        }
-      >
+      <Suspense fallback={<NavigationSkeleton pathname={loc.pathname} />}>
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/map" element={<MapPage />} />
@@ -157,6 +152,7 @@ function Shell() {
           <Route path="/dashboard/reports/:id" element={<Guard allowRole="CITIZEN"><Detail /></Guard>} />
           <Route path="/dashboard/map" element={<Guard allowRole="CITIZEN"><CitizenMapPage /></Guard>} />
           <Route path="/dashboard/notifications" element={<Guard allowRole="CITIZEN"><CitizenNotificationsPage /></Guard>} />
+          <Route path="/dashboard/settings" element={<Guard allowRole="CITIZEN"><CitizenSettingsPage /></Guard>} />
           <Route path="/dashboard/profile" element={<Guard allowRole="CITIZEN"><CitizenProfilePage /></Guard>} />
 
           {/* Area Admin (Mock Role: ADMIN) */}

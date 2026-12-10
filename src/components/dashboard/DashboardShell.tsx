@@ -12,15 +12,14 @@ import {
   LayoutDashboard,
   LogOut,
   MapPin,
-  Moon,
   PlusCircle,
   Settings,
-  Sun,
   UserCircle2,
   type LucideIcon,
 } from 'lucide-react'
 import { Wordmark } from '../ui'
 import { useAuth } from '../../lib/auth'
+import { usePreferences } from '../../lib/preferences'
 import { useTheme } from '../../lib/theme'
 import { useNotificationsFeed, useReportsFeed } from '../../lib/store'
 
@@ -53,7 +52,8 @@ export function DashboardShell({
   children: ReactNode
 }) {
   const { user, signOut } = useAuth()
-  const { theme, toggle } = useTheme()
+  const { theme } = useTheme()
+  const { prefs } = usePreferences()
   const { pathname } = useLocation()
   const navigate = useNavigate()
 
@@ -142,13 +142,12 @@ export function DashboardShell({
           match: (p) => p === '/dashboard/map',
         },
         {
-          key: 'notifications',
-          label: 'Notifikasi',
-          shortLabel: 'Notifikasi',
-          to: '/dashboard/notifications',
-          icon: Bell,
-          match: (p) => p === '/dashboard/notifications',
-          badge: unreadCitizenCount > 0 ? unreadCitizenCount : undefined,
+          key: 'settings',
+          label: 'Pengaturan',
+          shortLabel: 'Setelan',
+          to: '/dashboard/settings',
+          icon: Settings,
+          match: (p) => p === '/dashboard/settings',
         },
         {
           key: 'profile',
@@ -219,6 +218,8 @@ export function DashboardShell({
     .join('')
 
   const isAdmin = role === 'admin'
+  const mobileNotifCount = prefs.notificationsEnabled ? (isAdmin ? pendingAdminCount : unreadCitizenCount) : 0
+  const mobileNotifTo = isAdmin ? '/admin/reports' : '/dashboard/notifications'
 
   return (
     <div className="min-h-dvh bg-cloud text-navy">
@@ -255,14 +256,24 @@ export function DashboardShell({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={toggle}
-              aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
-              className="grid size-11 place-items-center rounded-xl border border-line bg-cloud/70 text-navy transition-colors hover:border-civic hover:text-civic dark:bg-slate-800"
+            <Link
+              to={mobileNotifTo}
+              aria-label={isAdmin ? 'Notifikasi antrean laporan' : 'Notifikasi laporan'}
+              className={`relative grid size-11 place-items-center rounded-xl border border-line bg-cloud/70 transition-colors hover:border-civic hover:text-civic dark:bg-slate-800 ${
+                pathname === '/dashboard/notifications' ? 'border-civic text-civic' : 'text-navy'
+              }`}
             >
-              {theme === 'dark' ? <Sun className="size-4.5" aria-hidden="true" /> : <Moon className="size-4.5" aria-hidden="true" />}
-            </button>
+              <Bell className="size-4.5" aria-hidden="true" />
+              {mobileNotifCount > 0 && (
+                <span
+                  className={`absolute top-1.5 right-1.5 inline-flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-extrabold text-white tabular-nums ${
+                    isAdmin ? 'bg-coral' : 'bg-civic'
+                  }`}
+                >
+                  {mobileNotifCount > 99 ? '99+' : mobileNotifCount}
+                </span>
+              )}
+            </Link>
 
             <button
               ref={sheetTriggerRef}
@@ -322,6 +333,13 @@ export function DashboardShell({
                       Buka Profil Akun
                     </Link>
                   )}
+                  <Link
+                    to={isAdmin ? '/admin/settings' : '/dashboard/settings'}
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-cloud/70 px-4 py-2.5 text-xs font-bold text-navy transition-colors hover:border-civic hover:text-civic dark:bg-slate-800"
+                  >
+                    <Settings className="size-4 text-civic" aria-hidden="true" />
+                    Pengaturan Aplikasi
+                  </Link>
                   <button
                     type="button"
                     onClick={handleSignOut}
@@ -479,25 +497,28 @@ export function DashboardShell({
 
             {/* Kartu status ringkas di bawah menu saat diperluas */}
             {!collapsed && (
-              <div
-                className={`mt-5 rounded-2xl border p-3.5 text-xs ${
+              <Link
+                to={isAdmin ? '/admin/reports' : '/dashboard/notifications'}
+                className={`mt-5 block rounded-2xl border p-3.5 text-xs transition-colors hover:border-civic/50 ${
                   isAdmin
                     ? 'border-orange-200/80 bg-surface-warm dark:border-orange-900/50 dark:bg-slate-800/70'
                     : 'border-line bg-cloud/70 dark:bg-slate-800/70'
                 }`}
               >
                 <div className="flex items-center justify-between font-bold text-navy">
-                  <span>{isAdmin ? 'Antrean Verifikasi' : 'Pembaruan Status'}</span>
+                  <span>{isAdmin ? 'Antrean Verifikasi' : 'Notifikasi & Status'}</span>
                   <Bell className={`size-3.5 ${isAdmin ? 'text-coral' : 'text-civic'}`} aria-hidden="true" />
                 </div>
                 <p className="mt-1 leading-relaxed text-muted">
                   {isAdmin
                     ? `${pendingAdminCount} laporan menunggu pemeriksaan awal admin.`
-                    : unreadCitizenCount > 0
-                      ? `${unreadCitizenCount} pembaruan riwayat laporan belum ditandai dibaca.`
-                      : 'Semua riwayat tindak lanjut sudah terkini.'}
+                    : !prefs.notificationsEnabled
+                      ? 'Notifikasi dalam aplikasi sedang dinonaktifkan di Pengaturan.'
+                      : unreadCitizenCount > 0
+                        ? `${unreadCitizenCount} pembaruan riwayat laporan belum ditandai dibaca.`
+                        : 'Semua riwayat tindak lanjut sudah terkini.'}
                 </p>
-              </div>
+              </Link>
             )}
           </nav>
 

@@ -22,6 +22,7 @@ import type { CameraPreset } from '../components/twin3d/geometry'
 import { AuthImg, PriorityBadge, StatusBadge, btnGhost, btnPrimary, inputCls } from '../components/ui'
 import { allStatuses, categories, regions, type Status } from '../data'
 import { useAuth } from '../lib/auth'
+import { usePreferences } from '../lib/preferences'
 import { useTheme } from '../lib/theme'
 import {
   fmt,
@@ -31,6 +32,7 @@ import {
   useNotificationsFeed,
   useReportsFeed,
   type Report,
+  type Visibility,
 } from '../lib/store'
 
 /** Halaman /dashboard/reports: Daftar laporan warga di dalam kerangka navigasi kanan/bawah (FR-05). */
@@ -505,6 +507,7 @@ export function CitizenMapPage() {
 /** Halaman /dashboard/notifications: Pusat notifikasi perubahan status laporan (PRD FR-12). */
 export function CitizenNotificationsPage() {
   const { user } = useAuth()
+  const { prefs } = usePreferences()
   const { items: notifications } = useNotificationsFeed(Boolean(user))
   const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id)
 
@@ -526,6 +529,17 @@ export function CitizenNotificationsPage() {
         ) : undefined
       }
     >
+      {!prefs.notificationsEnabled && (
+        <div
+          role="status"
+          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+        >
+          <span>Notifikasi dalam aplikasi sedang dinonaktifkan. Lencana dan pengingat di bilah atas disembunyikan.</span>
+          <Link to="/dashboard/settings" className="font-extrabold text-civic hover:underline">
+            Aktifkan di Pengaturan
+          </Link>
+        </div>
+      )}
       <Panel
         title="Riwayat Notifikasi Dalam Aplikasi (FR-12)"
         subtitle="Klik judul laporan untuk membuka halaman pelacakan statusnya"
@@ -708,6 +722,167 @@ export function CitizenProfilePage() {
               <strong className="font-bold">Bukan layanan keadaan darurat (PRD 7.1):</strong> Apabila kerusakan fasilitas
               menimbulkan bahaya keselamatan langsung atau kecelakaan, segera hubungi layanan darurat 112 atau otoritas resmi setempat.
             </p>
+          </div>
+        </Panel>
+      </div>
+    </DashboardShell>
+  )
+}
+
+/** Halaman /dashboard/settings: Pengaturan tema, notifikasi, privasi pelaporan default, dan akun warga. */
+export function CitizenSettingsPage() {
+  const { user } = useAuth()
+  const { theme, toggle } = useTheme()
+  const { prefs, updatePreferences } = usePreferences()
+  const [savedNote, setSavedNote] = useState('')
+
+  const notifySaved = (text: string) => {
+    setSavedNote(text)
+    window.setTimeout(() => setSavedNote(''), 2600)
+  }
+
+  const visOptions: { value: Visibility; label: string; desc: string }[] = [
+    {
+      value: 'PUBLIC',
+      label: 'Publik (Default)',
+      desc: 'Lokasi dan foto yang disetujui tampil di peta publik tanpa identitas pelapor.',
+    },
+    {
+      value: 'GENERALIZED',
+      label: 'Disamarkan ke Kecamatan',
+      desc: 'Titik lokasi digeneralisasi ke wilayah kecamatan pada tampilan publik.',
+    },
+    {
+      value: 'RESTRICTED',
+      label: 'Terbatas (Khusus Admin)',
+      desc: 'Laporan hanya ditinjau oleh admin dan tidak tampil di daftar publik.',
+    },
+  ]
+
+  return (
+    <DashboardShell
+      role="citizen"
+      title="Pengaturan Aplikasi"
+      subtitle="Atur tema tampilan, notifikasi dalam aplikasi, dan preferensi privasi saat melapor."
+    >
+      {savedNote && (
+        <p
+          role="status"
+          className="mb-5 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
+        >
+          <CheckCircle2 className="size-4" aria-hidden="true" />
+          {savedNote}
+        </p>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-12">
+        <Panel title="Tampilan & Notifikasi" accentTop="civic" className="xl:col-span-6">
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-5">
+              <div>
+                <p className="text-sm font-bold text-navy">Mode Gelap (Dark Mode)</p>
+                <p className="mt-0.5 text-xs text-muted">
+                  Mode aktif saat ini: {theme === 'dark' ? 'Gelap' : 'Terang'}.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={theme === 'dark'}
+                onClick={() => {
+                  toggle()
+                  notifySaved(theme === 'dark' ? 'Mode terang diaktifkan.' : 'Mode gelap diaktifkan.')
+                }}
+                className={`${btnGhost} !px-4 !py-2.5 text-xs`}
+              >
+                {theme === 'dark' ? <Sun className="size-4" aria-hidden="true" /> : <Moon className="size-4" aria-hidden="true" />}
+                {theme === 'dark' ? 'Aktif (Ubah ke Terang)' : 'Nonaktif (Ubah ke Gelap)'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-5">
+              <div>
+                <p className="text-sm font-bold text-navy">Notifikasi Status Laporan</p>
+                <p className="mt-0.5 text-xs text-muted">
+                  {prefs.notificationsEnabled
+                    ? 'Aktif: lencana pembaruan status tampil di ikon lonceng atas.'
+                    : 'Nonaktif: lencana notifikasi disembunyikan sementara.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={prefs.notificationsEnabled}
+                onClick={() => {
+                  const next = !prefs.notificationsEnabled
+                  updatePreferences({ notificationsEnabled: next })
+                  notifySaved(next ? 'Notifikasi diaktifkan.' : 'Notifikasi dinonaktifkan.')
+                }}
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold transition-colors ${
+                  prefs.notificationsEnabled
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200'
+                    : 'border-line bg-cloud text-muted dark:bg-slate-800'
+                }`}
+              >
+                <Bell className="size-4" aria-hidden="true" />
+                {prefs.notificationsEnabled ? 'Notifikasi Aktif' : 'Notifikasi Nonaktif'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <p className="text-xs text-muted">Lihat seluruh riwayat perubahan status laporanmu.</p>
+              <Link to="/dashboard/notifications" className="text-xs font-bold text-civic hover:underline">
+                Buka Halaman Notifikasi
+              </Link>
+            </div>
+          </div>
+        </Panel>
+
+        <Panel title="Privasi Pelaporan & Akun" accentTop="amber" className="xl:col-span-6">
+          <div className="space-y-4">
+            <div>
+              <p className="text-sm font-bold text-navy">Visibilitas Default Laporan Baru</p>
+              <p className="mt-0.5 text-xs text-muted">
+                Dipakai sebagai pilihan awal saat kamu membuka formulir Buat Laporan.
+              </p>
+              <div className="mt-3 space-y-2">
+                {visOptions.map((opt) => {
+                  const selected = prefs.defaultVisibility === opt.value
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => {
+                        updatePreferences({ defaultVisibility: opt.value })
+                        notifySaved(`Visibilitas default diubah ke ${opt.label}.`)
+                      }}
+                      className={`w-full cursor-pointer rounded-xl border p-3 text-left transition-colors ${
+                        selected
+                          ? 'border-civic bg-haze/70 dark:border-civic/60 dark:bg-blue-950/50'
+                          : 'border-line bg-cloud/50 hover:border-civic/40 dark:bg-slate-800/50'
+                      }`}
+                    >
+                      <p className="text-xs font-extrabold text-navy">{opt.label}</p>
+                      <p className="mt-0.5 text-[11px] text-muted">{opt.desc}</p>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-navy">{user?.name ?? 'Warga Pelapor'}</p>
+                <p className="truncate text-[11px] text-muted">{user?.email ?? 'Akun warga'}</p>
+              </div>
+              <Link
+                to="/dashboard/profile"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-cloud/70 px-3.5 py-2 text-xs font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
+              >
+                <UserCheck className="size-3.5 text-civic" aria-hidden="true" />
+                Kelola Profil Akun
+              </Link>
+            </div>
           </div>
         </Panel>
       </div>

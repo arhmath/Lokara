@@ -8,6 +8,7 @@ import { Tilt } from '../components/fx'
 import { StatusBadge, btnGhost, btnPrimary, inputCls } from '../components/ui'
 import { LocationPicker } from '../components/ReportMap'
 import { categories, regions } from '../data'
+import { loadPreferences } from '../lib/preferences'
 import {
   analyzePhotoApi,
   createReportApi,
@@ -64,7 +65,7 @@ export default function Create() {
     area: '',
     publicLocationLabel: '',
   })
-  const [visibility, setVisibility] = useState<Visibility>('PUBLIC')
+  const [visibility, setVisibility] = useState<Visibility>(() => loadPreferences().defaultVisibility)
   const [photo, setPhoto] = useState<string>()
   const [photoBlob, setPhotoBlob] = useState<Blob | null>(null)
   const [photoCheck, setPhotoCheck] = useState<PhotoAnalysisResult | null>(null)
