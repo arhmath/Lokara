@@ -140,11 +140,11 @@ export function TwinSection({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.22 }}
-            className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-cloud/75 px-4 py-3.5 dark:bg-slate-800/75"
+            className="mt-4 flex flex-col gap-3 rounded-2xl border border-line bg-cloud/75 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 dark:bg-slate-800/75"
           >
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md bg-civic/10 px-2 py-0.5 text-xs font-extrabold text-civic tabular-nums dark:bg-civic/20 dark:text-blue-200">
+                <span className="whitespace-nowrap rounded-md bg-civic/10 px-2 py-0.5 text-xs font-extrabold text-civic tabular-nums dark:bg-civic/20 dark:text-blue-200">
                   {selected.code}
                 </span>
                 <StatusBadge status={selected.status} />
@@ -154,11 +154,11 @@ export function TwinSection({
                   {selected.demo ? ' · Data simulasi' : ''}
                 </span>
               </div>
-              <p className="mt-1.5 truncate font-display text-base font-bold text-navy">{selected.title}</p>
+              <p className="mt-1.5 line-clamp-2 font-display text-base font-bold text-navy sm:truncate">{selected.title}</p>
             </div>
             <Link
               to={`${detailBase}/${selected.id}`}
-              className="inline-flex min-h-11 items-center rounded-xl border border-civic/30 bg-white px-4 py-2 text-xs font-bold text-civic transition-colors hover:bg-civic hover:text-white dark:bg-slate-900"
+              className="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-xl border border-civic/30 bg-white px-4 py-2 text-xs font-bold text-civic transition-colors hover:bg-civic hover:text-white sm:w-auto dark:bg-slate-900"
             >
               Buka Rincian &amp; Riwayat
             </Link>

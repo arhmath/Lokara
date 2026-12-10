@@ -464,7 +464,7 @@ export function CitizenMapPage() {
               return (
                 <li
                   key={r.id}
-                  className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 transition-colors ${
+                  className={`flex flex-col gap-3 rounded-2xl border p-3.5 transition-colors sm:flex-row sm:items-center sm:justify-between ${
                     isSelected
                       ? 'border-civic bg-haze/70 dark:bg-blue-950/50'
                       : 'border-line bg-cloud/40 hover:border-civic/40 dark:bg-slate-800/40'
@@ -473,20 +473,20 @@ export function CitizenMapPage() {
                   <button
                     type="button"
                     onClick={() => handleSelect(r)}
-                    className="min-w-0 flex-1 text-left"
+                    className="w-full min-w-0 text-left sm:flex-1"
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-extrabold text-civic tabular-nums">{r.code}</span>
+                      <span className="whitespace-nowrap text-xs font-extrabold text-civic tabular-nums">{r.code}</span>
                       <StatusBadge status={r.status} />
                     </div>
-                    <p className="mt-1 truncate font-display text-sm font-bold text-navy">{r.title}</p>
+                    <p className="mt-1 line-clamp-2 font-display text-sm font-bold text-navy sm:truncate">{r.title}</p>
                     <p className="text-xs text-muted">
                       {r.area} · {r.category}
                     </p>
                   </button>
                   <Link
                     to={`/dashboard/reports/${r.id}`}
-                    className="inline-flex min-h-10 items-center rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-bold text-civic hover:border-civic dark:bg-slate-900"
+                    className="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-bold text-civic hover:border-civic sm:min-h-10 sm:w-auto dark:bg-slate-900"
                   >
                     Detail
                   </Link>
