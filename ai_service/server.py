@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 
-from ai_service.analyzer import MODEL_VERSION, analyze_image, find_duplicate_candidates
+from ai_service.analyzer import analyze_image, find_duplicate_candidates, get_active_model_version
 
 
 class AIHandler(BaseHTTPRequestHandler):
@@ -27,7 +27,7 @@ class AIHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/health":
-            self._send_json(200, {"status": "ok", "model_version": MODEL_VERSION})
+            self._send_json(200, {"status": "ok", "model_version": get_active_model_version()})
             return
         self._send_json(404, {"error": "Not found"})
 

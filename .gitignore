@@ -46,6 +46,8 @@ htmlcov/
 coverage.xml
 nosetests.xml
 tests/
+*.zip
+.zip
 
 # ==========================================
 # DATABASE & RUNTIME DATA
