@@ -38,6 +38,7 @@ export default function Dashboard() {
   const { user } = useAuth()
   const rootRef = useRef<HTMLDivElement>(null)
   const [bucket, setBucket] = useState<StatusBucket>('ALL')
+  const [focusedReportId, setFocusedReportId] = useState<string | null>(null)
   const { reports: myReports, loading: myLoading, error: myError, reload: reloadMy } = useReportsFeed('my', Boolean(user))
   const { reports: publicReports, reload: reloadPublic } = useReportsFeed('public', true)
   const { items: notifications, reload: reloadNotifs } = useNotificationsFeed(Boolean(user))
@@ -75,8 +76,9 @@ export default function Dashboard() {
     return items
   }, [items, bucket])
 
-  const featured = filteredItems[0] ?? items[0] ?? null
-  const beaconColor = featured ? statusHex[featured.status] : '#0f766e'
+  const featured =
+    filteredItems.find((r) => r.id === focusedReportId) ?? filteredItems[0] ?? items[0] ?? null
+  const beaconColor = featured ? statusHex[featured.status] : '#2563eb'
   const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id)
 
   const triggerReload = () => {
@@ -124,12 +126,12 @@ export default function Dashboard() {
           </motion.div>
         )}
 
-        {/* Bagian 1: Sorotan Ringkas & Diorama Arsitektural 3D */}
+        {/* Bagian 1: Sorotan Ringkas & Maket Kota Isometrik 3D */}
         <section
-          aria-label="Ringkasan status dan miniatur 3D"
+          aria-label="Ringkasan status dan maket kota isometrik 3D"
           className="dash-stagger grid items-stretch gap-6 rounded-3xl border border-line bg-white p-6 shadow-sm sm:p-8 lg:grid-cols-12 dark:border-slate-800 dark:bg-slate-900"
         >
-          <div className="flex flex-col justify-between gap-6 lg:col-span-7">
+          <div className="flex flex-col justify-between gap-6 lg:col-span-6">
             <div className="space-y-3">
               <span className="inline-flex items-center rounded-lg bg-haze px-3 py-1 text-xs font-bold text-civic dark:bg-blue-950/70 dark:text-blue-200">
                 {sim ? 'Pratinjau Simulasi Kota Palu' : 'Ringkasan Laporanmu'}
@@ -138,9 +140,28 @@ export default function Dashboard() {
                 {doneCount} dari {total} laporan telah selesai ditindaklanjuti.
               </h2>
               <p className="max-w-lg text-sm leading-relaxed text-muted">
-                Klik salah satu kartu status di bawah untuk menyaring daftar pantauan laporan secara langsung.
+                Geser maket kota isometrik di samping atau klik pin fasilitas untuk meninjau titik laporan, lalu saring daftar pantauan melalui kartu status di bawah.
               </p>
             </div>
+
+            {featured && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-cloud/65 px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-800/60">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-extrabold text-civic tabular-nums">{featured.code}</span>
+                    <StatusBadge status={featured.status} />
+                    <span className="text-muted">{featured.area}</span>
+                  </div>
+                  <p className="mt-1 truncate font-display text-sm font-bold text-navy">{featured.title}</p>
+                </div>
+                <Link
+                  to={`/dashboard/reports/${featured.id}`}
+                  className="inline-flex min-h-11 items-center rounded-xl border border-line bg-white px-3.5 py-1.5 text-xs font-bold text-civic transition-colors hover:border-civic hover:bg-civic hover:text-white sm:min-h-9 dark:border-slate-700 dark:bg-slate-900"
+                >
+                  Rincian
+                </Link>
+              </div>
+            )}
 
             {/* Bilah Progres Keseluruhan */}
             <div className="space-y-2">
@@ -159,19 +180,22 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-6">
             <Suspense
               fallback={
-                <div className="grid h-60 place-items-center rounded-2xl border border-line bg-haze text-xs font-semibold text-muted lg:h-full lg:min-h-[240px]">
-                  Memuat diorama Teluk Palu 3D...
+                <div className="grid h-72 place-items-center rounded-2xl border border-line bg-haze text-xs font-semibold text-muted sm:h-80 lg:h-full lg:min-h-[300px]">
+                  Memuat maket kota isometrik 3D...
                 </div>
               }
             >
               <CivicBeacon3D
                 mode="citizen"
                 accentColor={beaconColor}
-                caption={featured ? `Jembatan Teluk Palu · Fokus ${featured.code}` : 'Diorama Teluk Palu 3D'}
-                className="h-60 w-full lg:h-full lg:min-h-[240px]"
+                reports={filteredItems.length > 0 ? filteredItems : items}
+                selectedReportId={featured?.id ?? null}
+                onSelectReport={(r) => setFocusedReportId(r.id)}
+                caption={featured ? `Maket Kota & Teluk Palu · ${featured.code}` : 'Maket Isometrik Kota & Teluk Palu'}
+                className="h-72 w-full sm:h-80 lg:h-full lg:min-h-[300px]"
               />
             </Suspense>
           </div>
@@ -186,7 +210,7 @@ export default function Dashboard() {
               val: total,
               hint: 'Total tercatat',
               icon: null,
-              activeCls: 'border-civic bg-haze/75 dark:bg-teal-950/50',
+              activeCls: 'border-civic bg-haze/75 dark:bg-blue-950/50',
               numCls: 'text-navy',
             },
             {
@@ -259,7 +283,7 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={triggerReload}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-1 text-xs font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-1 text-xs font-bold text-navy hover:border-civic hover:text-civic sm:min-h-9 dark:bg-slate-800"
                 >
                   <RefreshCw className="size-3.5" aria-hidden="true" />
                   Segarkan

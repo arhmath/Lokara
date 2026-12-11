@@ -116,7 +116,7 @@ export default function AdminDashboard() {
           aria-label="Fokus operasional admin dan diorama 3D"
           className="adm-stagger grid items-stretch gap-6 rounded-3xl border border-line bg-white p-6 shadow-sm sm:p-8 lg:grid-cols-12 dark:border-slate-800 dark:bg-slate-900"
         >
-          <div className="flex flex-col justify-between gap-6 lg:col-span-7">
+          <div className="flex flex-col justify-between gap-6 lg:col-span-6">
             <div className="space-y-3">
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-orange-100/90 px-3 py-1 text-xs font-extrabold text-orange-950 dark:bg-orange-950/70 dark:text-orange-200">
                 <AlertTriangle className="size-3.5 text-coral" aria-hidden="true" />
@@ -144,19 +144,22 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-6">
             <Suspense
               fallback={
-                <div className="grid h-60 place-items-center rounded-2xl border border-line bg-haze text-xs font-semibold text-muted lg:h-full lg:min-h-[240px]">
-                  Memuat diorama konsol 3D...
+                <div className="grid h-72 place-items-center rounded-2xl border border-line bg-haze text-xs font-semibold text-muted sm:h-80 lg:h-full lg:min-h-[280px]">
+                  Memuat maket konsol 3D...
                 </div>
               }
             >
               <CivicBeacon3D
                 mode="admin"
                 accentColor={beaconColor}
-                caption={selected ? `Fokus titik: ${selected.code}` : 'Diorama Teluk Palu 3D'}
-                className="h-60 w-full lg:h-full lg:min-h-[240px]"
+                reports={triageList.length > 0 ? triageList : reports}
+                selectedReportId={selected?.id ?? null}
+                onSelectReport={pickReport}
+                caption={selected ? `Fokus titik: ${selected.code}` : 'Maket Isometrik Kota & Teluk Palu'}
+                className="h-72 w-full sm:h-80 lg:h-full lg:min-h-[280px]"
               />
             </Suspense>
           </div>
