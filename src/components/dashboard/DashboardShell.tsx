@@ -628,7 +628,7 @@ export function DashboardShell({
                   <Link
                     to={item.to}
                     aria-current={active ? 'page' : undefined}
-                    className={`group flex min-h-[54px] w-full flex-col items-center justify-center rounded-2xl px-1 py-1 text-[11px] font-extrabold transition-transform active:scale-95 ${
+                    className={`group relative flex min-h-[54px] w-full flex-col items-center justify-center rounded-2xl px-1 pt-1 pb-2 text-[11px] font-extrabold transition-transform active:scale-95 ${
                       active
                         ? 'bg-civic-deep text-white shadow-lift'
                         : 'bg-civic text-white shadow-soft hover:bg-civic-deep'
@@ -636,6 +636,13 @@ export function DashboardShell({
                   >
                     <Icon className="size-5" aria-hidden="true" />
                     <span className="mt-0.5 truncate">{item.shortLabel}</span>
+                    {active && (
+                      <motion.span
+                        layoutId={`bottom-nav-pill-${role}`}
+                        transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                        className="absolute inset-x-2 bottom-1 h-1 rounded-full bg-white/95"
+                      />
+                    )}
                   </Link>
                 </li>
               )
@@ -646,7 +653,7 @@ export function DashboardShell({
                 <Link
                   to={item.to}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative flex min-h-[54px] flex-col items-center justify-center rounded-2xl px-1 py-1 text-[11px] font-bold transition-colors active:scale-95 ${
+                  className={`relative flex min-h-[54px] flex-col items-center justify-center rounded-2xl px-1 pt-1 pb-2 text-[11px] font-bold transition-colors active:scale-95 ${
                     active
                       ? isAdmin
                         ? 'text-coral dark:text-amber-300'
@@ -654,15 +661,6 @@ export function DashboardShell({
                       : 'text-muted hover:text-navy'
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId={`bottom-nav-pill-${role}`}
-                      transition={{ type: 'spring', stiffness: 440, damping: 34 }}
-                      className={`absolute inset-x-1.5 top-0.5 h-1 rounded-full ${
-                        isAdmin ? 'bg-coral' : 'bg-civic'
-                      }`}
-                    />
-                  )}
                   <span className="relative">
                     <Icon className="size-5" aria-hidden="true" />
                     {item.badge !== undefined && (
@@ -676,6 +674,15 @@ export function DashboardShell({
                     )}
                   </span>
                   <span className="mt-0.5 max-w-full truncate">{item.shortLabel}</span>
+                  {active && (
+                    <motion.span
+                      layoutId={`bottom-nav-pill-${role}`}
+                      transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                      className={`absolute inset-x-1.5 bottom-0.5 h-1 rounded-full ${
+                        isAdmin ? 'bg-coral' : 'bg-civic'
+                      }`}
+                    />
+                  )}
                 </Link>
               </li>
             )
