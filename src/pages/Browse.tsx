@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import { Legend, Page, StatusBadge, card, inputCls } from '../components/ui'
 import { ReportMap } from '../components/ReportMap'
 import { allStatuses, categories, type Status } from '../data'
@@ -8,7 +8,7 @@ import { fmt, useReportsFeed, type Report } from '../lib/store'
 
 function Row({ r, i }: { r: Report; i: number }) {
   return (
-    <motion.li layout initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ delay: Math.min(i, 8) * 0.045 }} whileHover={{ y: -2 }}>
+    <motion.li initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.03 }} whileHover={{ y: -2 }}>
       <Link to={`/reports/${r.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-line bg-white p-4 shadow-soft transition hover:border-civic/50 hover:shadow-lift dark:bg-slate-900">
         <div className="min-w-0 flex-1 basis-48">
           <p className="truncate font-semibold">{r.title}</p>
@@ -77,7 +77,7 @@ export function ReportsPage() {
           {[1, 2, 3, 4].map((n) => <div key={n} className="h-20 animate-pulse rounded-2xl bg-white dark:bg-slate-900" />)}
         </div>
       ) : f.list.length ? (
-        <ul className="mt-6 grid gap-3 md:grid-cols-2"><AnimatePresence mode="popLayout" initial>{f.list.map((r, i) => <Row key={r.id} r={r} i={i} />)}</AnimatePresence></ul>
+        <ul className="mt-6 grid gap-3 md:grid-cols-2">{f.list.map((r, i) => <Row key={r.id} r={r} i={i} />)}</ul>
       ) : (
         <p className="mt-8 rounded-2xl border border-dashed border-line bg-white p-8 text-center text-muted dark:bg-slate-900">
           Tidak ada laporan publik yang cocok dengan filter ini.
@@ -99,7 +99,7 @@ export function MapPage() {
       </div>
       <div className="mt-4 grid gap-6 lg:grid-cols-12">
         <ReportMap reports={geoList} className="z-0 h-[420px] lg:col-span-8 lg:h-[620px]" />
-        <ul className="grid max-h-[620px] grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-y-auto pb-1 lg:col-span-4"><AnimatePresence mode="popLayout" initial>{f.list.map((r, i) => <Row key={r.id} r={r} i={i} />)}</AnimatePresence></ul>
+        <ul className="grid max-h-[620px] grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-y-auto pb-1 lg:col-span-4">{f.list.map((r, i) => <Row key={r.id} r={r} i={i} />)}</ul>
       </div>
       <p className="mt-4 text-xs text-muted">Laporan bertanda Simulasi adalah data contoh berlabel; laporan dengan lokasi manual tampil pada daftar.</p>
     </Page>

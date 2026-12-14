@@ -32,7 +32,9 @@ export function TwinSection({
   layoutPrefix?: string
   className?: string
 }) {
-  const [view, setView] = useState<'split' | '3d' | 'map'>('split')
+  const [view, setView] = useState<'split' | '3d' | 'map'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 1024 ? '3d' : 'split',
+  )
 
   return (
     <Panel
@@ -52,7 +54,7 @@ export function TwinSection({
                 type="button"
                 aria-pressed={preset === k}
                 onClick={() => onPreset(k)}
-                className={`relative min-h-10 rounded-lg px-2.5 py-1 text-xs font-bold transition-colors sm:min-h-9 ${
+                className={`relative min-h-11 rounded-lg px-2.5 py-1 text-xs font-bold transition-colors sm:min-h-9 ${
                   preset === k ? 'text-white' : 'text-muted hover:text-navy'
                 }`}
               >
@@ -79,7 +81,7 @@ export function TwinSection({
                 type="button"
                 aria-pressed={view === k}
                 onClick={() => setView(k)}
-                className={`relative min-h-10 rounded-lg px-2.5 py-1 text-xs font-bold transition-colors sm:min-h-9 ${
+                className={`relative min-h-11 rounded-lg px-2.5 py-1 text-xs font-bold transition-colors sm:min-h-9 ${
                   view === k ? 'text-white' : 'text-muted hover:text-navy'
                 }`}
               >
@@ -127,6 +129,7 @@ export function TwinSection({
             reports={reports}
             selectedId={selected?.id ?? null}
             onSelect={onSelect}
+            detailBase={detailBase}
             className="z-0 h-[360px] w-full !rounded-2xl sm:h-[420px]"
           />
         )}

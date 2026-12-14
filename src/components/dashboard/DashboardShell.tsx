@@ -224,18 +224,24 @@ export function DashboardShell({
   return (
     <div className="min-h-dvh bg-cloud text-navy">
       {/* Tautan lompat untuk pengguna keyboard (R-32) */}
-      <div className="sr-only focus-within:not-sr-only focus-within:fixed focus-within:left-4 focus-within:top-4 focus-within:z-[90] focus-within:flex focus-within:gap-2">
+      <div className="sr-only focus-within:not-sr-only focus-within:fixed focus-within:inset-x-3 focus-within:top-3 focus-within:z-[90] focus-within:flex focus-within:flex-wrap focus-within:gap-2">
         <a
           href="#konten-utama"
-          className="rounded-xl bg-civic px-4 py-2.5 text-sm font-semibold text-white shadow-lift"
+          className="inline-flex min-h-11 items-center rounded-xl bg-civic px-4 py-2 text-sm font-semibold text-white shadow-lift"
         >
           Langsung ke konten utama
         </a>
         <a
           href="#nav-dashboard"
-          className="rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-semibold text-navy shadow-lift dark:bg-slate-900"
+          className="hidden min-h-11 items-center rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold text-navy shadow-lift lg:inline-flex dark:bg-slate-900"
         >
           Langsung ke menu navigasi
+        </a>
+        <a
+          href="#nav-mobile-dock"
+          className="inline-flex min-h-11 items-center rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold text-navy shadow-lift lg:hidden dark:bg-slate-900"
+        >
+          Langsung ke menu bawah
         </a>
       </div>
 
@@ -495,8 +501,8 @@ export function DashboardShell({
               )
             })}
 
-            {/* Kartu status ringkas di bawah menu saat diperluas */}
-            {!collapsed && (
+            {/* Kartu status ringkas saat diperluas, atau tombol ikon notifikasi saat sidebar terlipat */}
+            {!collapsed ? (
               <Link
                 to={isAdmin ? '/admin/reports' : '/dashboard/notifications'}
                 className={`mt-5 block rounded-2xl border p-3.5 text-xs transition-colors hover:border-civic/50 ${
@@ -518,6 +524,29 @@ export function DashboardShell({
                         ? `${unreadCitizenCount} pembaruan riwayat laporan belum ditandai dibaca.`
                         : 'Semua riwayat tindak lanjut sudah terkini.'}
                 </p>
+              </Link>
+            ) : (
+              <Link
+                to={isAdmin ? '/admin/reports' : '/dashboard/notifications'}
+                aria-label={isAdmin ? 'Antrean verifikasi laporan' : 'Notifikasi laporan'}
+                title={isAdmin ? 'Antrean Verifikasi' : 'Notifikasi & Status'}
+                aria-current={pathname === '/dashboard/notifications' ? 'page' : undefined}
+                className={`relative mt-3 flex min-h-12 items-center justify-center rounded-2xl border transition-colors ${
+                  pathname === '/dashboard/notifications'
+                    ? 'border-civic/40 bg-haze text-civic dark:bg-blue-950/75 dark:text-blue-200'
+                    : 'border-line bg-cloud/60 text-navy hover:border-civic/50 hover:text-civic dark:bg-slate-800/60'
+                }`}
+              >
+                <Bell className="size-5" aria-hidden="true" />
+                {mobileNotifCount > 0 && (
+                  <span
+                    className={`absolute top-1.5 right-2 inline-flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-extrabold text-white tabular-nums ${
+                      isAdmin ? 'bg-coral' : 'bg-civic'
+                    }`}
+                  >
+                    {mobileNotifCount > 99 ? '99+' : mobileNotifCount}
+                  </span>
+                )}
               </Link>
             )}
           </nav>
@@ -584,6 +613,7 @@ export function DashboardShell({
 
       {/* NAVIGASI BAWAH ALA APLIKASI HP (Mobile & Tablet < 1024px, maksimal 5 tab utama) */}
       <nav
+        id="nav-mobile-dock"
         aria-label={isAdmin ? 'Navigasi bawah aplikasi admin' : 'Navigasi bawah aplikasi warga'}
         className="bottom-dock-safe fixed inset-x-0 bottom-0 z-40 border-t border-line/90 bg-white/95 px-2 pt-1.5 shadow-[0_-8px_28px_-12px_rgba(23,43,77,0.18)] backdrop-blur-lg dark:border-slate-800 dark:bg-slate-900/95 lg:hidden"
       >

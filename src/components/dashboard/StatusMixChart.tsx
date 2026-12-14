@@ -38,7 +38,7 @@ export function StatusMixChart({ items }: { items: Report[] }) {
   return (
     <section
       aria-label="Komposisi status laporan"
-      className="flex flex-col justify-between rounded-3xl border border-line bg-white p-4 shadow-soft sm:p-6 dark:border-slate-800 dark:bg-slate-900 lg:col-span-5"
+      className="flex min-w-0 flex-col justify-between rounded-3xl border border-line bg-white p-4 shadow-soft sm:p-6 dark:border-slate-800 dark:bg-slate-900 lg:col-span-5"
     >
       <div>
         <div className="flex items-center justify-between gap-2">
@@ -116,6 +116,7 @@ export function StatusMixChart({ items }: { items: Report[] }) {
                   }}
                   onMouseEnter={() => setHot(seg.s)}
                   onMouseLeave={() => setHot(null)}
+                  onClick={() => setHot(hot === seg.s ? null : seg.s)}
                   className="cursor-pointer transition-[stroke-width] duration-200"
                 />
               )
@@ -161,11 +162,13 @@ export function StatusMixChart({ items }: { items: Report[] }) {
               <li key={s}>
                 <button
                   type="button"
+                  aria-pressed={isHot}
                   onMouseEnter={() => setHot(s)}
                   onMouseLeave={() => setHot(null)}
                   onFocus={() => setHot(s)}
                   onBlur={() => setHot(null)}
-                  className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left transition-colors ${
+                  onClick={() => setHot(isHot ? null : s)}
+                  className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors sm:min-h-9 sm:py-1.5 ${
                     isHot
                       ? 'bg-cloud font-bold dark:bg-slate-800'
                       : n === 0

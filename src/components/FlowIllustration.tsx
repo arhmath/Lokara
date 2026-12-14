@@ -14,7 +14,7 @@ export default function FlowIllustration() {
         className="h-auto w-full"
       >
         {/* Papan jalan kota */}
-        <rect x="24" y="42" width="372" height="236" rx="22" fill="#e8f0fe" />
+        <rect x="24" y="42" width="372" height="236" rx="22" className="fill-[#e8f0fe] dark:fill-slate-800" />
         <path
           d="M64 218 C126 218, 128 122, 210 122 C292 122, 294 206, 356 206"
           fill="none"

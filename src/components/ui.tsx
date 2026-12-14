@@ -118,6 +118,14 @@ export function Header() {
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
   useEffect(() => { setOpen(false) }, [pathname])
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
 
   const isLanding = pathname === '/'
   const workspaceTo = user?.role === 'ADMIN' ? '/admin' : '/dashboard'
@@ -175,8 +183,8 @@ export function Header() {
           ) : (
             <Link to="/login" className="hidden min-h-11 items-center px-3 font-semibold text-navy transition-colors hover:text-civic lg:inline-flex">Masuk</Link>
           )}
-          <motion.span whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }}>
-            <Link to="/dashboard/reports/create" className={`${btnPrimary} !px-3 !py-2 text-xs sm:!px-4 sm:text-sm`}>Buat laporan</Link>
+          <motion.span whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} className="shrink-0">
+            <Link to="/dashboard/reports/create" className={`${btnPrimary} whitespace-nowrap !px-2.5 !py-2 text-xs sm:!px-4 sm:text-sm`}>Buat laporan</Link>
           </motion.span>
           <button
             type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="menu-mobile" aria-label={open ? 'Tutup menu' : 'Buka menu'}
@@ -212,14 +220,14 @@ export function Header() {
                 </Link>
               ),
             )}
-            <NavLink to="/map" className={navLink}>Peta</NavLink>
-            <NavLink to="/reports" end className={navLink}>Laporan</NavLink>
-            <NavLink to="/statistics" className={navLink}>Statistik</NavLink>
-            {user && <NavLink to={workspaceTo} className={navLink}>{workspaceLabel}</NavLink>}
+            <NavLink to="/map" onClick={() => setOpen(false)} className={navLink}>Peta</NavLink>
+            <NavLink to="/reports" end onClick={() => setOpen(false)} className={navLink}>Laporan</NavLink>
+            <NavLink to="/statistics" onClick={() => setOpen(false)} className={navLink}>Statistik</NavLink>
+            {user && <NavLink to={workspaceTo} onClick={() => setOpen(false)} className={navLink}>{workspaceLabel}</NavLink>}
             {user ? (
-              <button onClick={signOut} className="block w-full cursor-pointer rounded-xl px-4 py-3 text-left font-semibold text-navy transition-colors hover:bg-haze">Keluar</button>
+              <button onClick={() => { setOpen(false); signOut() }} className="block w-full cursor-pointer rounded-xl px-4 py-3 text-left font-semibold text-navy transition-colors hover:bg-haze">Keluar</button>
             ) : (
-              <NavLink to="/login" className={navLink}>Masuk</NavLink>
+              <NavLink to="/login" onClick={() => setOpen(false)} className={navLink}>Masuk</NavLink>
             )}
           </motion.div>
         )}

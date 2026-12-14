@@ -121,6 +121,7 @@ export default function PaluTwin3D({
       maxPitch: 74,
       minZoom: 10.5,
       maxZoom: 18.4,
+      cooperativeGestures: true,
       attributionControl: false,
     })
 
@@ -224,10 +225,15 @@ export default function PaluTwin3D({
     }
   }, [mappedReports, selectedId, onSelect, reduceMotion])
 
-  // Transisi kamera lembut mengikuti tombol preset
+  // Transisi kamera lembut mengikuti tombol preset atau perubahan pilihan pengguna
+  const hasMountedCameraRef = useRef(false)
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
+    if (!hasMountedCameraRef.current) {
+      hasMountedCameraRef.current = true
+      return
+    }
     const dur = reduceMotion ? 0 : 1150
 
     if (preset === 'bay') {

@@ -464,10 +464,13 @@ class LokaraService:
 
     def _serialize_report_summary(self, row: sqlite3.Row, include_private: bool = False) -> dict:
         generalized = row["visibility"] == "GENERALIZED" and not include_private
+        keys = set(row.keys())
+        thumb_key = row["thumbnail_key"] if "thumbnail_key" in keys else None
         data = {
             "id": row["id"],
             "report_code": row["report_code"],
             "title": row["title"],
+            "description": row["description"] if "description" in keys else None,
             "category_id": row["category_id"],
             "category_name": row["category_name"],
             "status": row["status"],
@@ -479,12 +482,15 @@ class LokaraService:
             "public_location_label": row["public_location_label"],
             "visibility": row["visibility"],
             "is_demo": bool(row["is_demo"]),
+            "thumbnail_url": f"/api/files/{thumb_key}" if thumb_key else None,
+            "history_count": int(row["history_count"]) if "history_count" in keys and row["history_count"] is not None else 0,
+            "responsible_party": row["responsible_party"] if "responsible_party" in keys else None,
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
         }
         if include_private:
             data["user_id"] = row["user_id"]
-            if "reporter_name" in row.keys():
+            if "reporter_name" in keys:
                 data["reporter"] = {"id": row["user_id"], "name": row["reporter_name"], "email": row["reporter_email"]}
         return data
 
@@ -591,12 +597,29 @@ class LokaraService:
 
         extra_cols = ", u.name AS reporter_name, u.email AS reporter_email" if include_private else ""
         extra_join = "JOIN users u ON u.id = r.user_id" if include_private else ""
+        img_filter = "" if include_private else "AND ri.moderation_status = 'APPROVED'"
+        fu_filter = "" if include_private else "AND fu.is_public = 1"
+        summary_subqueries = f"""
+            , (
+                SELECT ri.storage_key FROM report_images ri
+                WHERE ri.report_id = r.id {img_filter}
+                ORDER BY CASE WHEN ri.image_type = 'INITIAL' THEN 0 ELSE 1 END, ri.created_at ASC
+                LIMIT 1
+            ) AS thumbnail_key
+            , (SELECT COUNT(*) FROM report_status_history h WHERE h.report_id = r.id) AS history_count
+            , (
+                SELECT fu.responsible_party FROM follow_ups fu
+                WHERE fu.report_id = r.id {fu_filter}
+                ORDER BY fu.created_at DESC
+                LIMIT 1
+            ) AS responsible_party
+        """
 
         if proximity is not None:
             # Exact Haversine refinement after SQL bounding-box prefilter (respecting generalized coords)
             rows = self.conn.execute(
                 f"""
-                SELECT r.*, c.name AS category_name {extra_cols}
+                SELECT r.*, c.name AS category_name {summary_subqueries} {extra_cols}
                 FROM reports r
                 JOIN categories c ON c.id = r.category_id
                 {extra_join}
@@ -628,7 +651,7 @@ class LokaraService:
 
         rows = self.conn.execute(
             f"""
-            SELECT r.*, c.name AS category_name {extra_cols}
+            SELECT r.*, c.name AS category_name {summary_subqueries} {extra_cols}
             FROM reports r
             JOIN categories c ON c.id = r.category_id
             {extra_join}
@@ -819,11 +842,15 @@ class LokaraService:
             raise ValidationError(f"Status {new_status} requires a descriptive note")
 
         if new_status == "DUPLIKAT":
-            if not duplicate_of_report_id or duplicate_of_report_id == report_id:
+            if not duplicate_of_report_id:
                 raise ValidationError("DUPLIKAT requires a valid duplicate_of_report_id")
-            dup_target = self.conn.execute("SELECT id FROM reports WHERE id = ?", (duplicate_of_report_id,)).fetchone()
-            if not dup_target:
+            dup_target = self.conn.execute(
+                "SELECT id FROM reports WHERE id = ? OR report_code = ?",
+                (duplicate_of_report_id, duplicate_of_report_id),
+            ).fetchone()
+            if not dup_target or dup_target["id"] == report_id:
                 raise ValidationError("duplicate_of_report_id does not exist")
+            duplicate_of_report_id = dup_target["id"]
 
         if new_status == "SELESAI":
             # FR-09 & FR-10: completion requires verified evidence (approved completion photo or confirmed follow-up)

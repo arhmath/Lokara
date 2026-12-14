@@ -253,7 +253,7 @@ export default function Create() {
       <div className="grid gap-8 xl:grid-cols-12">
         <form
           onSubmit={toReview}
-          className="space-y-6 rounded-2xl border border-line bg-white p-5 shadow-soft sm:p-6 xl:col-span-7 dark:bg-slate-900"
+          className="min-w-0 space-y-6 rounded-2xl border border-line bg-white p-5 shadow-soft sm:p-6 xl:col-span-7 dark:bg-slate-900"
           noValidate
         >
           {/* 1. Foto Bukti + Pemeriksaan Kualitas & Saran Kategori Awal AI */}
@@ -279,21 +279,21 @@ export default function Create() {
               <button
                 type="button"
                 onClick={() => void useSamplePhoto('pothole')}
-                className="min-h-9 rounded-lg border border-line bg-cloud px-2.5 py-1 font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
+                className="min-h-11 rounded-lg border border-line bg-cloud px-3 py-1.5 font-bold text-navy hover:border-civic hover:text-civic sm:min-h-9 sm:px-2.5 sm:py-1 dark:bg-slate-800"
               >
                 Simulasi Jalan Rusak
               </button>
               <button
                 type="button"
                 onClick={() => void useSamplePhoto('sidewalk')}
-                className="min-h-9 rounded-lg border border-line bg-cloud px-2.5 py-1 font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
+                className="min-h-11 rounded-lg border border-line bg-cloud px-3 py-1.5 font-bold text-navy hover:border-civic hover:text-civic sm:min-h-9 sm:px-2.5 sm:py-1 dark:bg-slate-800"
               >
                 Simulasi Trotoar Rusak
               </button>
               <button
                 type="button"
                 onClick={() => void useSamplePhoto('trash')}
-                className="min-h-9 rounded-lg border border-line bg-cloud px-2.5 py-1 font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
+                className="min-h-11 rounded-lg border border-line bg-cloud px-3 py-1.5 font-bold text-navy hover:border-civic hover:text-civic sm:min-h-9 sm:px-2.5 sm:py-1 dark:bg-slate-800"
               >
                 Simulasi Penumpukan Sampah
               </button>
@@ -335,7 +335,7 @@ export default function Create() {
                       <button
                         type="button"
                         onClick={() => setF((prev) => ({ ...prev, category: photoCheck.suggestedCategory! }))}
-                        className={`min-h-9 rounded-xl border px-3 py-1 text-xs font-bold transition-colors ${
+                        className={`min-h-11 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors sm:min-h-9 sm:py-1 ${
                           f.category === photoCheck.suggestedCategory
                             ? 'border-civic bg-civic text-white'
                             : 'border-civic/30 bg-white text-civic hover:bg-haze dark:bg-slate-900'
@@ -435,7 +435,7 @@ export default function Create() {
                     <span>
                       <strong className="font-extrabold text-civic">{dup.code}</strong> · {dup.title} ({dup.status})
                     </span>
-                    <Link to={`/reports/${dup.id}`} className="font-bold text-civic hover:underline">
+                    <Link to={`/dashboard/reports/${dup.id}`} className="font-bold text-civic hover:underline">
                       Periksa
                     </Link>
                   </li>
@@ -468,14 +468,14 @@ export default function Create() {
                 <button
                   type="button"
                   onClick={applyAreaFallbackPoint}
-                  className="min-h-9 rounded-lg border border-line bg-cloud px-2.5 py-1 text-xs font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
+                  className="min-h-11 rounded-lg border border-line bg-cloud px-3 py-1.5 text-xs font-bold text-navy hover:border-civic hover:text-civic sm:min-h-9 sm:px-2.5 sm:py-1 dark:bg-slate-800"
                 >
                   Titik Pusat Kecamatan
                 </button>
                 <button
                   type="button"
                   onClick={gps}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-civic/30 bg-haze/70 px-3 py-1 text-xs font-bold text-civic hover:bg-civic hover:text-white dark:bg-blue-950/60 dark:text-blue-200"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-civic/30 bg-haze/70 px-3 py-1.5 text-xs font-bold text-civic hover:bg-civic hover:text-white sm:min-h-9 sm:py-1 dark:bg-blue-950/60 dark:text-blue-200"
                 >
                   <LocateFixed className="size-3.5" aria-hidden="true" />
                   Gunakan GPS
@@ -520,7 +520,7 @@ export default function Create() {
           </motion.button>
         </form>
 
-        <aside className="xl:col-span-5">
+        <aside className="min-w-0 xl:col-span-5">
           <div className="xl:sticky xl:top-8">
             <div className="rounded-2xl border border-line bg-white p-5 shadow-soft dark:bg-slate-900">
               <div className="mb-2 flex items-center justify-between text-sm font-bold text-navy">

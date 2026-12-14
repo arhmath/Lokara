@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { categories as staticCategories, type Priority, type Status } from '../data'
-import { apiFetch, getToken } from './api'
+import { ApiError, apiFetch, getToken } from './api'
 
 export type Visibility = 'PUBLIC' | 'GENERALIZED' | 'RESTRICTED'
 
@@ -81,6 +81,7 @@ export type Report = {
   images?: ReportImageItem[]
   followUps?: FollowUpItem[]
   aiAnalysis?: AIAnalysisInfo | null
+  historyCount?: number
   history: ReportHistoryEntry[]
 }
 
@@ -233,6 +234,9 @@ type BackendReport = {
   updated_at?: string
   user_id?: string
   reporter?: { id: string; name: string; email: string }
+  thumbnail_url?: string | null
+  history_count?: number
+  responsible_party?: string | null
   images?: BackendImage[]
   status_history?: BackendHistory[]
   follow_ups?: BackendFollowUp[]
@@ -284,17 +288,18 @@ function mapReport(raw: BackendReport): Report {
     area: raw.region,
     publicLocationLabel: raw.public_location_label,
     visibility: raw.visibility ?? 'PUBLIC',
-    responsibleParty: latestFu?.responsibleParty,
+    responsibleParty: latestFu?.responsibleParty ?? raw.responsible_party ?? undefined,
     confirmationSource: latestFu?.confirmationSource ?? undefined,
     completionPhoto: completionImg?.url,
     duplicateOf: raw.duplicate_of_report_id ?? undefined,
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
-    photo: initialImg?.url,
+    photo: initialImg?.url ?? raw.thumbnail_url ?? undefined,
     owner: raw.reporter?.email ?? raw.user_id,
     demo: Boolean(raw.is_demo),
     images,
     followUps,
+    historyCount: raw.history_count ?? history.length,
     aiAnalysis: raw.ai_analysis
       ? {
           suggestedCategory: raw.ai_analysis.suggested_category,
@@ -314,7 +319,9 @@ const EVT = 'lokara:reports-updated'
 
 type FeedScope = 'public' | 'my' | 'admin'
 const caches: Record<FeedScope, Report[]> = { public: [], my: [], admin: [] }
+const inFlightReports: Partial<Record<FeedScope, Promise<Report[]>>> = {}
 let notifCache: { unreadCount: number; items: InAppNotification[] } = { unreadCount: 0, items: [] }
+let inFlightNotifs: Promise<{ unreadCount: number; items: InAppNotification[] }> | null = null
 
 export function emitReportsUpdate() {
   if (typeof window !== 'undefined') {
@@ -338,16 +345,26 @@ export async function refreshReports(scope: FeedScope = 'public'): Promise<Repor
     emitReportsUpdate()
     return []
   }
+  const existing = inFlightReports[scope]
+  if (existing) return existing
+
   const endpoint =
     scope === 'admin'
       ? '/api/admin/reports?limit=100'
       : scope === 'my'
         ? '/api/my/reports?limit=100'
         : '/api/reports?limit=100'
-  const res = await apiFetch<{ items: BackendReport[] }>(endpoint)
-  caches[scope] = res.items.map(mapReport)
-  emitReportsUpdate()
-  return caches[scope]
+  const req = apiFetch<{ items: BackendReport[] }>(endpoint)
+    .then((res) => {
+      caches[scope] = res.items.map(mapReport)
+      emitReportsUpdate()
+      return caches[scope]
+    })
+    .finally(() => {
+      delete inFlightReports[scope]
+    })
+  inFlightReports[scope] = req
+  return req
 }
 
 export function useReportsFeed(scope: FeedScope, enabled = true) {
@@ -385,12 +402,20 @@ export async function fetchReportDetailApi(
   idOrCode: string,
   scope: FeedScope,
 ): Promise<Report> {
-  const endpoint =
-    scope === 'admin'
-      ? `/api/admin/reports/${encodeURIComponent(idOrCode)}`
-      : scope === 'my'
-        ? `/api/my/reports/${encodeURIComponent(idOrCode)}`
-        : `/api/reports/${encodeURIComponent(idOrCode)}`
+  const encoded = encodeURIComponent(idOrCode)
+  if (scope === 'my') {
+    try {
+      const raw = await apiFetch<BackendReport>(`/api/my/reports/${encoded}`)
+      return mapReport(raw)
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
+        const pubRaw = await apiFetch<BackendReport>(`/api/reports/${encoded}`)
+        return mapReport(pubRaw)
+      }
+      throw err
+    }
+  }
+  const endpoint = scope === 'admin' ? `/api/admin/reports/${encoded}` : `/api/reports/${encoded}`
   const raw = await apiFetch<BackendReport>(endpoint)
   return mapReport(raw)
 }
@@ -615,7 +640,8 @@ export async function refreshNotifications(): Promise<{ unreadCount: number; ite
     emitReportsUpdate()
     return notifCache
   }
-  const res = await apiFetch<{
+  if (inFlightNotifs) return inFlightNotifs
+  const req = apiFetch<{
     unread_count: number
     items: {
       id: string
@@ -627,20 +653,27 @@ export async function refreshNotifications(): Promise<{ unreadCount: number; ite
       created_at: string
     }[]
   }>('/api/notifications')
-  notifCache = {
-    unreadCount: res.unread_count,
-    items: res.items.map((n) => ({
-      id: n.id,
-      reportId: n.report_id,
-      type: n.type,
-      title: n.title,
-      message: n.message,
-      at: n.created_at,
-      read: n.is_read,
-    })),
-  }
-  emitReportsUpdate()
-  return notifCache
+    .then((res) => {
+      notifCache = {
+        unreadCount: res.unread_count,
+        items: res.items.map((n) => ({
+          id: n.id,
+          reportId: n.report_id,
+          type: n.type,
+          title: n.title,
+          message: n.message,
+          at: n.created_at,
+          read: n.is_read,
+        })),
+      }
+      emitReportsUpdate()
+      return notifCache
+    })
+    .finally(() => {
+      inFlightNotifs = null
+    })
+  inFlightNotifs = req
+  return req
 }
 
 export function useNotificationsFeed(enabled: boolean) {

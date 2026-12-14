@@ -163,6 +163,11 @@ export function AdminActionPanel({
       setSavedMsg('')
       return
     }
+    if (nextStatus === 'Duplikat' && (!duplicateOf.trim() || note.trim().length < 5)) {
+      setErr('Status Duplikat mewajibkan kode laporan acuan utama dan catatan minimal 5 karakter (PRD FR-09).')
+      setSavedMsg('')
+      return
+    }
     if (nextStatus === 'Dalam Penanganan' && (!unit.trim() || !confirmSource.trim() || note.trim().length < 5)) {
       setErr('Status Dalam Penanganan memerlukan unit terkait, sumber konfirmasi, dan catatan minimal 5 karakter (PRD FR-09).')
       setSavedMsg('')
@@ -208,7 +213,7 @@ export function AdminActionPanel({
       title="Meja Verifikasi & Tindak Lanjut"
       subtitle="Tetapkan prioritas, moderasi foto, catat unit pelaksana, dan unggah bukti (FR-08 s.d. FR-10)"
       accentTop="civic"
-      className="xl:col-span-5"
+      className="min-w-0 xl:col-span-5"
     >
       <AnimatePresence mode="wait">
         {detail ? (
@@ -275,14 +280,14 @@ export function AdminActionPanel({
                       <button
                         type="button"
                         onClick={() => void handleModerate(img.id, 'APPROVED')}
-                        className="rounded-lg bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-950 hover:bg-emerald-200"
+                        className="inline-flex min-h-11 items-center rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-950 hover:bg-emerald-200 sm:min-h-8 sm:px-2.5 sm:py-1 sm:text-[11px] dark:bg-emerald-950/70 dark:text-emerald-200 dark:hover:bg-emerald-900"
                       >
                         Setujui
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleModerate(img.id, 'REJECTED')}
-                        className="rounded-lg bg-red-100 px-2.5 py-1 text-[11px] font-bold text-red-900 hover:bg-red-200"
+                        className="inline-flex min-h-11 items-center rounded-lg bg-red-100 px-3 py-1.5 text-xs font-bold text-red-900 hover:bg-red-200 sm:min-h-8 sm:px-2.5 sm:py-1 sm:text-[11px] dark:bg-red-950/70 dark:text-red-200 dark:hover:bg-red-900"
                       >
                         Tolak
                       </button>
@@ -312,7 +317,7 @@ export function AdminActionPanel({
                           setDuplicateOf(dup.code)
                           setNote(`Ditandai duplikat karena merujuk pada titik laporan ${dup.code}.`)
                         }}
-                        className="rounded-lg bg-amber-200/80 px-2 py-1 text-[11px] font-bold text-amber-950 hover:bg-amber-300 dark:bg-amber-800 dark:text-amber-100"
+                        className="inline-flex min-h-11 items-center rounded-lg bg-amber-200/80 px-3 py-1.5 text-xs font-bold text-amber-950 hover:bg-amber-300 sm:min-h-8 sm:px-2 sm:py-1 sm:text-[11px] dark:bg-amber-800 dark:text-amber-100"
                       >
                         Tandai Duplikat
                       </button>
@@ -331,7 +336,7 @@ export function AdminActionPanel({
                     if (!priority) setPriority('Sedang')
                     if (!note) setNote('Bukti foto dan titik lokasi lengkap; laporan dinyatakan terverifikasi.')
                   }}
-                  className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-civic/35 bg-haze px-3 py-1.5 text-xs font-bold text-civic hover:bg-civic hover:text-white dark:bg-blue-950/60 dark:text-blue-200"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-civic/35 bg-haze px-3 py-1.5 text-xs font-bold text-civic hover:bg-civic hover:text-white sm:min-h-9 dark:bg-blue-950/60 dark:text-blue-200"
                 >
                   <ShieldCheck className="size-4" aria-hidden="true" />
                   Siapkan Verifikasi
@@ -342,7 +347,7 @@ export function AdminActionPanel({
                     setNextStatus('Ditolak')
                     setPriority('Rendah')
                   }}
-                  className="inline-flex min-h-9 items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-900 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200"
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-900 hover:bg-red-100 sm:min-h-9 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200"
                 >
                   Tolak Laporan
                 </button>
@@ -481,7 +486,7 @@ export function AdminActionPanel({
                   <button
                     type="button"
                     onClick={() => void handleSimulatedEvidence()}
-                    className="rounded-lg border border-line bg-white px-2.5 py-1 text-[11px] font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-900"
+                    className="inline-flex min-h-11 items-center rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-bold text-navy hover:border-civic hover:text-civic sm:min-h-8 sm:px-2.5 sm:py-1 sm:text-[11px] dark:bg-slate-900"
                   >
                     Isi Contoh Bukti Simulasi
                   </button>

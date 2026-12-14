@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import {
   Bell,
   CheckCircle2,
@@ -154,7 +154,7 @@ export function CitizenReportsPage() {
               type="button"
               aria-pressed={viewMode === 'cards'}
               onClick={() => setViewMode('cards')}
-              className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold sm:min-h-8 sm:px-2.5 sm:py-1 ${
                 viewMode === 'cards' ? 'bg-white text-civic shadow-sm dark:bg-slate-900' : 'text-muted hover:text-navy'
               }`}
             >
@@ -165,7 +165,7 @@ export function CitizenReportsPage() {
               type="button"
               aria-pressed={viewMode === 'table'}
               onClick={() => setViewMode('table')}
-              className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold sm:min-h-8 sm:px-2.5 sm:py-1 ${
                 viewMode === 'table' ? 'bg-white text-civic shadow-sm dark:bg-slate-900' : 'text-muted hover:text-navy'
               }`}
             >
@@ -216,16 +216,13 @@ export function CitizenReportsPage() {
         </div>
       ) : viewMode === 'cards' ? (
         <ul className="mt-6 grid gap-4 md:grid-cols-2">
-          <AnimatePresence mode="popLayout">
-            {filtered.map((r, i) => (
-              <motion.li
-                key={r.id}
-                layout
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96 }}
-                transition={{ delay: Math.min(i, 8) * 0.035 }}
-              >
+          {filtered.map((r, i) => (
+            <motion.li
+              key={r.id}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: Math.min(i, 8) * 0.03 }}
+            >
                 <Link
                   to={`/dashboard/reports/${r.id}`}
                   className="group flex h-full flex-col justify-between rounded-2xl border border-line bg-white p-4 shadow-soft transition-all hover:-translate-y-0.5 hover:border-civic/50 hover:shadow-lift dark:bg-slate-900"
@@ -271,13 +268,12 @@ export function CitizenReportsPage() {
                       {r.area} · {fmt(r.createdAt)}
                     </span>
                     <span className="font-bold text-civic group-hover:underline">
-                      Lihat riwayat ({r.history.length} catatan)
+                      Lihat riwayat ({r.historyCount ?? r.history.length} catatan)
                     </span>
                   </div>
                 </Link>
               </motion.li>
             ))}
-          </AnimatePresence>
         </ul>
       ) : (
         <Panel title="Tabel Laporan Warga" subtitle={`Menampilkan ${filtered.length} laporan`} className="mt-6">
@@ -590,6 +586,8 @@ export function CitizenProfilePage() {
   const { user, updateProfile } = useAuth()
   const [name, setName] = useState(user?.name ?? '')
   const [phone, setPhone] = useState(user?.phone ?? '')
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
   const [saved, setSaved] = useState('')
   const [err, setErr] = useState('')
 
@@ -600,14 +598,33 @@ export function CitizenProfilePage() {
       setSaved('')
       return
     }
+    if (newPassword || currentPassword) {
+      if (!currentPassword) {
+        setErr('Masukkan kata sandi saat ini untuk mengubah kata sandi.')
+        setSaved('')
+        return
+      }
+      if (newPassword.length < 8) {
+        setErr('Kata sandi baru minimal 8 karakter.')
+        setSaved('')
+        return
+      }
+    }
     setErr('')
-    const res = await updateProfile({ name: name.trim(), phone: phone.trim() || undefined })
+    const res = await updateProfile({
+      name: name.trim(),
+      phone: phone.trim() || undefined,
+      currentPassword: newPassword ? currentPassword : undefined,
+      newPassword: newPassword || undefined,
+    })
     if (!res.ok) {
       setErr(res.error)
       setSaved('')
       return
     }
-    setSaved('Profil berhasil disimpan ke server.')
+    setCurrentPassword('')
+    setNewPassword('')
+    setSaved(newPassword ? 'Profil dan kata sandi berhasil diperbarui.' : 'Profil berhasil disimpan ke server.')
   }
 
   return (
@@ -621,7 +638,7 @@ export function CitizenProfilePage() {
           title="Data Dasar Pelapor (PRD FR-01)"
           subtitle="Kami hanya meminta data minimum yang relevan untuk pelaporan"
           accentTop="civic"
-          className="xl:col-span-7"
+          className="min-w-0 xl:col-span-7"
         >
           <form onSubmit={handleSave} className="space-y-4" noValidate>
             <div>
@@ -680,8 +697,42 @@ export function CitizenProfilePage() {
               </strong>
             </div>
 
+            <div className="space-y-3 border-t border-line pt-4">
+              <p className="text-xs font-bold text-navy">Ubah Kata Sandi (Opsional)</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="prof-cur-pw" className="mb-1 block text-xs font-semibold text-muted">
+                    Kata sandi saat ini
+                  </label>
+                  <input
+                    id="prof-cur-pw"
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    autoComplete="current-password"
+                    placeholder="Kosongkan jika tidak mengubah"
+                    className={`${inputCls} text-sm`}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="prof-new-pw" className="mb-1 block text-xs font-semibold text-muted">
+                    Kata sandi baru (min. 8 karakter)
+                  </label>
+                  <input
+                    id="prof-new-pw"
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    autoComplete="new-password"
+                    placeholder="Minimal 8 karakter"
+                    className={`${inputCls} text-sm`}
+                  />
+                </div>
+              </div>
+            </div>
+
             {err && (
-              <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-900">
+              <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200">
                 {err}
               </p>
             )}
@@ -701,7 +752,7 @@ export function CitizenProfilePage() {
           </form>
         </Panel>
 
-        <Panel title="Informasi Darurat & Pengaturan" accentTop="amber" className="xl:col-span-5 self-start">
+        <Panel title="Informasi Darurat & Pengaturan" accentTop="amber" className="min-w-0 self-start xl:col-span-5">
           <div className="flex items-start gap-3 rounded-2xl border border-orange-200 bg-surface-warm p-4 text-xs leading-relaxed text-orange-950 dark:border-orange-900/50 dark:bg-slate-800 dark:text-orange-200">
             <ShieldAlert className="mt-0.5 size-5 shrink-0 text-coral" aria-hidden="true" />
             <p>
@@ -764,7 +815,7 @@ export function CitizenSettingsPage() {
       )}
 
       <div className="grid gap-6 xl:grid-cols-12">
-        <Panel title="Tampilan & Notifikasi" accentTop="civic" className="xl:col-span-6">
+        <Panel title="Tampilan & Notifikasi" accentTop="civic" className="min-w-0 xl:col-span-6">
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-5">
               <div>
@@ -826,7 +877,7 @@ export function CitizenSettingsPage() {
           </div>
         </Panel>
 
-        <Panel title="Privasi Pelaporan & Akun" accentTop="amber" className="xl:col-span-6">
+        <Panel title="Privasi Pelaporan & Akun" accentTop="amber" className="min-w-0 xl:col-span-6">
           <div className="space-y-4">
             <div>
               <p className="text-sm font-bold text-navy">Visibilitas Default Laporan Baru</p>
@@ -865,7 +916,7 @@ export function CitizenSettingsPage() {
               </div>
               <Link
                 to="/dashboard/profile"
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-cloud/70 px-3.5 py-2 text-xs font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line bg-cloud/70 px-3.5 py-2 text-xs font-bold text-navy hover:border-civic hover:text-civic sm:min-h-10 dark:bg-slate-800"
               >
                 <UserCheck className="size-3.5 text-civic" aria-hidden="true" />
                 Kelola Profil Akun

@@ -149,19 +149,23 @@ function EndpointCard({ entry, spec, token }: { entry: EndpointEntry; spec: Open
             <div className="space-y-2">
               <p className="font-bold text-navy">Parameters</p>
               <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {entry.op.parameters!.map((p) => (
-                  <div key={`${p.in}-${p.name}`}>
-                    <label className="mb-1 block font-mono text-[11px] font-bold text-navy">
-                      {p.name} <span className="text-muted">({p.in}{p.required ? ', required' : ''})</span>
-                    </label>
-                    <input
-                      value={params[p.name] ?? ''}
-                      onChange={(e) => setParams((prev) => ({ ...prev, [p.name]: e.target.value }))}
-                      placeholder={p.description ?? (p.schema?.default !== undefined ? String(p.schema.default) : p.name)}
-                      className={`${inputCls} !min-h-9 !py-1.5 font-mono text-xs`}
-                    />
-                  </div>
-                ))}
+                {entry.op.parameters!.map((p) => {
+                  const pid = `${entry.id}-${p.in}-${p.name}`.replace(/[^a-zA-Z0-9_-]/g, '-')
+                  return (
+                    <div key={`${p.in}-${p.name}`}>
+                      <label htmlFor={pid} className="mb-1 block font-mono text-[11px] font-bold text-navy">
+                        {p.name} <span className="text-muted">({p.in}{p.required ? ', required' : ''})</span>
+                      </label>
+                      <input
+                        id={pid}
+                        value={params[p.name] ?? ''}
+                        onChange={(e) => setParams((prev) => ({ ...prev, [p.name]: e.target.value }))}
+                        placeholder={p.description ?? (p.schema?.default !== undefined ? String(p.schema.default) : p.name)}
+                        className={`${inputCls} !min-h-11 !py-1.5 font-mono text-xs sm:!min-h-9`}
+                      />
+                    </div>
+                  )
+                })}
               </div>
             </div>
           )}
@@ -190,7 +194,7 @@ function EndpointCard({ entry, spec, token }: { entry: EndpointEntry; spec: Open
               type="button"
               disabled={running}
               onClick={() => void execute()}
-              className={`${btnPrimary} !min-h-9 !px-4 !py-1.5 text-xs`}
+              className={`${btnPrimary} !min-h-11 !px-4 !py-1.5 text-xs sm:!min-h-9`}
             >
               <Play className="size-3.5" aria-hidden="true" />
               {running ? 'Mengirim...' : 'Try it out'}
@@ -252,7 +256,7 @@ export default function ApiDocsPage() {
       intro={spec?.info.description ?? 'Spesifikasi OpenAPI 3.0.3 interaktif dari /openapi.json.'}
     >
       {err ? (
-        <div role="alert" className={`${card} p-6 text-sm font-bold text-red-900`}>
+        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm font-bold text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200">
           Gagal memuat `/openapi.json`: {err}
         </div>
       ) : !spec ? (
@@ -273,7 +277,7 @@ export default function ApiDocsPage() {
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="Mis. /api/reports atau login"
-                  className={`${inputCls} !min-h-10 pl-10 text-xs`}
+                  className={`${inputCls} !min-h-11 pl-10 text-xs sm:!min-h-10`}
                 />
               </div>
             </div>
@@ -286,7 +290,7 @@ export default function ApiDocsPage() {
                 id="api-tag"
                 value={tag}
                 onChange={(e) => setTag(e.target.value)}
-                className={`${inputCls} !min-h-10 text-xs`}
+                className={`${inputCls} !min-h-11 text-xs sm:!min-h-10`}
               >
                 <option value="ALL">Semua Tag ({endpoints.length})</option>
                 {tags.map((t) => (
@@ -305,13 +309,13 @@ export default function ApiDocsPage() {
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                   placeholder="Tempel token JWT atau login lewat /login"
-                  className={`${inputCls} !min-h-10 font-mono text-xs`}
+                  className={`${inputCls} !min-h-11 font-mono text-xs sm:!min-h-10`}
                 />
                 <a
                   href="/openapi.json"
                   target="_blank"
                   rel="noreferrer"
-                  className={`${btnGhost} !min-h-10 shrink-0 !px-3 !py-1.5 text-xs`}
+                  className={`${btnGhost} !min-h-11 shrink-0 !px-3 !py-1.5 text-xs sm:!min-h-10`}
                 >
                   <ExternalLink className="size-3.5" aria-hidden="true" />
                   openapi.json

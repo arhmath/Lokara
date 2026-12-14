@@ -109,7 +109,7 @@ function Shell() {
     const to = loc.pathname
     if (to === from) return
     prevPath.current = to
-    window.scrollTo(0, 0)
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
 
     const fromZone = zoneOf(from)
     const toZone = zoneOf(to)

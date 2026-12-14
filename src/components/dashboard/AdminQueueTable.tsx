@@ -21,7 +21,7 @@ export function AdminQueueTable({
       subtitle="Pilih laporan untuk membuka meja verifikasi di samping"
       accentTop="coral"
       aside={<span className="font-bold text-navy tabular-nums">{reports.length} laporan</span>}
-      className="xl:col-span-7"
+      className="min-w-0 xl:col-span-7"
     >
       {reports.length ? (
         <ul className="space-y-3" aria-label="Daftar antrean laporan masuk">
@@ -93,7 +93,7 @@ export function AdminQueueTable({
             <button
               type="button"
               onClick={onResetFilters}
-              className="mt-4 min-h-10 rounded-xl border border-line bg-cloud px-4 py-2 text-xs font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
+              className="mt-4 min-h-11 rounded-xl border border-line bg-cloud px-4 py-2 text-xs font-bold text-navy hover:border-civic hover:text-civic sm:min-h-10 dark:bg-slate-800"
             >
               Reset Semua Penyaring
             </button>

@@ -1,7 +1,7 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import gsap from 'gsap'
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import {
   AlertCircle,
   Bell,
@@ -40,7 +40,7 @@ export default function Dashboard() {
   const [bucket, setBucket] = useState<StatusBucket>('ALL')
   const [focusedReportId, setFocusedReportId] = useState<string | null>(null)
   const { reports: myReports, loading: myLoading, error: myError, reload: reloadMy } = useReportsFeed('my', Boolean(user))
-  const { reports: publicReports, reload: reloadPublic } = useReportsFeed('public', true)
+  const { reports: publicReports, loading: pubLoading, error: pubError, reload: reloadPublic } = useReportsFeed('public', true)
   const { items: notifications, reload: reloadNotifs } = useNotificationsFeed(Boolean(user))
 
   useLayoutEffect(() => {
@@ -59,9 +59,14 @@ export default function Dashboard() {
     return () => ctx.revert()
   }, [])
 
-  const sim = myReports.length === 0
+  const sim = !myLoading && myReports.length === 0
   const items = sim ? publicReports : myReports
-  const uiState = myError ? 'error' : myLoading && items.length === 0 ? 'loading' : 'ready'
+  const uiState =
+    items.length === 0 && (myError || pubError)
+      ? 'error'
+      : myLoading || (sim && pubLoading && items.length === 0)
+        ? 'loading'
+        : 'ready'
 
   const pendingCount = items.filter((r) => r.status === 'Menunggu Verifikasi').length
   const activeCount = items.filter((r) => PROSES_LIST.includes(r.status)).length
@@ -119,7 +124,7 @@ export default function Dashboard() {
             </p>
             <Link
               to="/dashboard/reports/create"
-              className="font-bold text-civic underline underline-offset-4"
+              className="inline-flex min-h-11 items-center font-bold text-civic underline underline-offset-4 sm:min-h-0"
             >
               Kirim laporan pertama
             </Link>
@@ -131,7 +136,7 @@ export default function Dashboard() {
           aria-label="Ringkasan status dan maket kota isometrik 3D"
           className="dash-stagger grid items-stretch gap-6 rounded-3xl border border-line bg-white p-6 shadow-sm sm:p-8 lg:grid-cols-12 dark:border-slate-800 dark:bg-slate-900"
         >
-          <div className="flex flex-col justify-between gap-6 lg:col-span-6">
+          <div className="flex min-w-0 flex-col justify-between gap-6 lg:col-span-6">
             <div className="space-y-3">
               <span className="inline-flex items-center rounded-lg bg-haze px-3 py-1 text-xs font-bold text-civic dark:bg-blue-950/70 dark:text-blue-200">
                 {sim ? 'Pratinjau Simulasi Kota Palu' : 'Ringkasan Laporanmu'}
@@ -180,7 +185,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="lg:col-span-6">
+          <div className="min-w-0 lg:col-span-6">
             <Suspense
               fallback={
                 <div className="grid h-72 place-items-center rounded-2xl border border-line bg-haze text-xs font-semibold text-muted sm:h-80 lg:h-full lg:min-h-[300px]">
@@ -277,7 +282,7 @@ export default function Dashboard() {
             title="Pantauan Laporan Aktif"
             subtitle="Klik judul laporan untuk melihat rincian foto dan riwayat langkah"
             accentTop="civic"
-            className="xl:col-span-7"
+            className="min-w-0 xl:col-span-7"
             aside={
               <div className="flex items-center gap-3">
                 <button
@@ -288,7 +293,7 @@ export default function Dashboard() {
                   <RefreshCw className="size-3.5" aria-hidden="true" />
                   Segarkan
                 </button>
-                <Link to="/dashboard/reports" className="text-xs font-bold text-civic hover:underline">
+                <Link to="/dashboard/reports" className="inline-flex min-h-11 items-center text-xs font-bold text-civic hover:underline sm:min-h-9">
                   Lihat semua
                 </Link>
               </div>
@@ -307,12 +312,12 @@ export default function Dashboard() {
                   <AlertCircle className="size-4" aria-hidden="true" />
                   Gagal memuat daftar laporan
                 </p>
-                <button type="button" onClick={triggerReload} className="mt-3 rounded-xl bg-red-800 px-3.5 py-2 text-xs font-bold text-white">
+                <button type="button" onClick={triggerReload} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-red-800 px-3.5 py-2 text-xs font-bold text-white sm:min-h-9">
                   Muat Ulang
                 </button>
               </div>
             ) : (
-              <AnimatePresence mode="popLayout">
+              <div className="min-h-[220px]">
                 {filteredItems.length > 0 ? (
                   <ul className="space-y-4">
                     {filteredItems.slice(0, 4).map((r, idx) => {
@@ -320,11 +325,9 @@ export default function Dashboard() {
                       return (
                         <motion.li
                           key={r.id}
-                          layout
-                          initial={{ opacity: 0, y: 10 }}
+                          initial={{ opacity: 0, y: 8 }}
                           animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, scale: 0.97 }}
-                          transition={{ delay: idx * 0.04, duration: 0.25 }}
+                          transition={{ delay: idx * 0.03, duration: 0.22 }}
                           whileHover={{ y: -2 }}
                           className="rounded-2xl border border-line bg-cloud/35 p-4 transition-colors hover:border-civic/45 hover:bg-white dark:bg-slate-800/45 dark:hover:bg-slate-800"
                         >
@@ -397,7 +400,7 @@ export default function Dashboard() {
                     </button>
                   </motion.div>
                 )}
-              </AnimatePresence>
+              </div>
             )}
           </Panel>
 
@@ -405,13 +408,13 @@ export default function Dashboard() {
             title="Pembaruan Terbaru"
             subtitle="Catatan status dari admin"
             accentTop="amber"
-            className="xl:col-span-5"
+            className="min-w-0 xl:col-span-5"
             aside={
               unreadIds.length > 0 ? (
                 <button
                   type="button"
                   onClick={() => void markAllNotificationsRead()}
-                  className="text-xs font-bold text-civic hover:underline"
+                  className="inline-flex min-h-11 items-center text-xs font-bold text-civic hover:underline sm:min-h-9"
                 >
                   Tandai dibaca ({unreadIds.length})
                 </button>

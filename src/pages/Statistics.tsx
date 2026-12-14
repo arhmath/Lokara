@@ -22,7 +22,7 @@ export default function StatisticsPage() {
       intro="Ringkasan laporan yang diterima, diverifikasi, dan diselesaikan. Data nyata dipisahkan dari data simulasi (PRD FR-11)."
     >
       {err ? (
-        <div role="alert" className={`${card} p-6 text-sm font-bold text-red-900`}>
+        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm font-bold text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200">
           {err}
         </div>
       ) : !data || !stats ? (

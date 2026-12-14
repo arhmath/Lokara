@@ -28,9 +28,12 @@ function FlyToSelected({
   zoom: number
 }) {
   const { map, isLoaded } = useMap()
+  const prevSelectedRef = useRef<string | null>(selectedId)
 
   useEffect(() => {
     if (!map || !isLoaded) return
+    if (prevSelectedRef.current === selectedId) return
+    prevSelectedRef.current = selectedId
     const sel = reports.find((r) => r.id === selectedId)
     if (sel && sel.lat != null && sel.lng != null) {
       map.flyTo({ center: [sel.lng, sel.lat], zoom: Math.max(zoom, 14), pitch: 30, duration: 750 })
@@ -74,6 +77,7 @@ export function ReportMap({
   center = PALU,
   selectedId = null,
   onSelect,
+  detailBase = '/reports',
 }: {
   reports: Report[]
   className?: string
@@ -81,12 +85,13 @@ export function ReportMap({
   center?: [number, number]
   selectedId?: string | null
   onSelect?: (r: Report) => void
+  detailBase?: string
 }) {
   const { theme } = useTheme()
   const geoReports = reports.filter((r): r is Report & { lat: number; lng: number } => r.lat != null && r.lng != null)
   return (
     <div className={`overflow-hidden rounded-2xl border border-line shadow-soft ${className}`}>
-      <Map theme={theme} center={[center[1], center[0]]} zoom={zoom} pitch={24}>
+      <Map theme={theme} center={[center[1], center[0]]} zoom={zoom} pitch={24} cooperativeGestures>
         <MapControls position="top-right" showZoom showCompass />
         <FlyToSelected reports={geoReports} selectedId={selectedId} center={center} zoom={zoom} />
         {geoReports.map((r) => {
@@ -118,7 +123,7 @@ export function ReportMap({
                 <div className="min-w-[175px] space-y-1">
                   <p className="text-xs font-bold text-navy">{r.code} · {r.title}</p>
                   <p className="text-xs text-muted">{r.area} · {r.status}</p>
-                  <Link to={`/reports/${r.id}`} className="inline-block pt-1 text-xs font-semibold text-civic hover:underline">
+                  <Link to={`${detailBase}/${r.id}`} className="inline-block pt-1 text-xs font-semibold text-civic hover:underline">
                     Buka rincian laporan
                   </Link>
                 </div>
@@ -144,7 +149,7 @@ export function LocationPicker({
   const init = value ?? PALU
   return (
     <div className={`overflow-hidden rounded-2xl border border-line shadow-soft ${className}`}>
-      <Map theme={theme} center={[init[1], init[0]]} zoom={value ? 15.5 : 13} pitch={18}>
+      <Map theme={theme} center={[init[1], init[0]]} zoom={value ? 15.5 : 13} pitch={18} cooperativeGestures>
         <MapControls position="top-right" showZoom showLocate onLocate={(c) => onChange([c.latitude, c.longitude])} />
         <ClickToPick onPick={onChange} value={value} />
         {value && (

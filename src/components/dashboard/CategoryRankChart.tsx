@@ -26,7 +26,7 @@ export function CategoryRankChart({ items }: { items: Report[] }) {
   return (
     <section
       aria-label="Peringkat kategori fasilitas dilaporkan"
-      className="flex flex-col justify-between rounded-3xl border border-line bg-white p-4 shadow-soft sm:p-6 dark:border-slate-800 dark:bg-slate-900 lg:col-span-6"
+      className="flex min-w-0 flex-col justify-between rounded-3xl border border-line bg-white p-4 shadow-soft sm:p-6 dark:border-slate-800 dark:bg-slate-900 lg:col-span-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -73,6 +73,7 @@ export function CategoryRankChart({ items }: { items: Report[] }) {
                 transition={{ duration: 0.35, delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
                 onMouseEnter={() => setHoverName(name)}
                 onMouseLeave={() => setHoverName(null)}
+                onClick={() => setHoverName(isHot ? null : name)}
                 className={`rounded-2xl border p-3 transition-colors ${
                   isHot
                     ? 'border-civic/40 bg-haze/55 dark:border-blue-700/60 dark:bg-slate-800/80'

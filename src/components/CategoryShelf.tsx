@@ -149,11 +149,9 @@ function Plinth({
       position={[x, 0, z]}
       onPointerOver={(e) => {
         e.stopPropagation()
-        document.body.style.cursor = 'pointer'
         onSelect(i)
       }}
       onPointerOut={() => {
-        document.body.style.cursor = 'auto'
         onSelect(null)
       }}
       onClick={(e) => {
@@ -217,7 +215,9 @@ export default function CategoryShelf() {
 
   return (
     <div
-      className="relative h-[340px] overflow-hidden rounded-[2rem] border border-line border-b-2 bg-[#e3edff] shadow-lift dark:border-slate-800 dark:bg-slate-900 sm:h-[420px]"
+      className={`relative h-[340px] overflow-hidden rounded-[2rem] border border-line border-b-2 bg-[#e3edff] shadow-lift dark:border-slate-800 dark:bg-slate-900 sm:h-[420px] ${
+        active !== null ? 'cursor-pointer' : ''
+      }`}
       onMouseLeave={() => setHoverIdx(null)}
     >
       <Canvas
@@ -296,8 +296,29 @@ export default function CategoryShelf() {
         )}
       </AnimatePresence>
 
-      <div className="pointer-events-none absolute inset-x-3 bottom-3 max-w-max rounded-xl border border-white/70 bg-white/90 px-3 py-1.5 text-xs font-semibold text-navy shadow-sm sm:inset-x-auto sm:left-4 dark:border-slate-700 dark:bg-slate-900/90">
-        Arahkan kursor atau ketuk maket 3D untuk melihat detail kategori
+      <div
+        role="group"
+        aria-label="Pilih kategori fasilitas publik pada maket 3D"
+        className="absolute inset-x-3 bottom-3 z-20 flex flex-wrap items-center gap-1.5 sm:inset-x-4"
+      >
+        {categories.map((item, i) => {
+          const isAct = active === i
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={isAct}
+              onClick={() => setTapIdx(isAct ? null : i)}
+              className={`min-h-11 rounded-xl border px-2.5 py-1 text-[11px] font-bold shadow-sm transition-colors sm:min-h-9 ${
+                isAct
+                  ? 'border-civic bg-civic text-white'
+                  : 'border-white/70 bg-white/90 text-navy hover:border-civic hover:text-civic dark:border-slate-700 dark:bg-slate-900/90'
+              }`}
+            >
+              {item.shortName}
+            </button>
+          )
+        })}
       </div>
     </div>
   )

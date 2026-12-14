@@ -255,24 +255,24 @@ function sampleRoundedLoop(
 /** Posisi zona laporan pada blok kota isometrik berdasarkan kategori fasilitas LOKARA. */
 function mapReportSpot(report: Report, idx: number): { x: number; z: number; y: number; zone: string } {
   const cat = report.category.toLowerCase()
-  const jitter = (idx % 3 - 1) * 0.14
-  if (cat.includes('jalan')) {
-    return { x: -0.93, z: 0.25 + jitter, y: 0.06, zone: 'Koridor Jalan Utama' }
+  const jitter = ((idx % 3) - 1) * 0.14
+  if (cat.includes('lampu')) {
+    return { x: 1.44, z: -0.52 + jitter, y: 0.1, zone: 'Jaringan PJU Dishub' }
   }
   if (cat.includes('trotoar') || cat.includes('pedestrian')) {
-    return { x: -0.45 + jitter, z: 0.56, y: 0.1, zone: 'Jalur Pedestrian Pusat' }
-  }
-  if (cat.includes('lampu')) {
-    return { x: 1.48, z: -0.56 + jitter, y: 0.1, zone: 'Jaringan PJU Dishub' }
+    return { x: -0.42 + jitter, z: 0.56, y: 0.1, zone: 'Jalur Pedestrian Pusat' }
   }
   if (cat.includes('drainase')) {
-    return { x: 1.42 + jitter, z: -1.36, y: 0.1, zone: 'Saluran Pesisir Teluk' }
+    return { x: 1.44 + jitter, z: -1.32, y: 0.1, zone: 'Saluran Pesisir Teluk' }
   }
   if (cat.includes('rambu')) {
     return { x: 0.93, z: 0.93, y: 0.14, zone: 'Bundaran Lalu Lintas' }
   }
   if (cat.includes('sampah')) {
     return { x: -1.52 + jitter, z: 1.65, y: 0.1, zone: 'Permukiman & Taman' }
+  }
+  if (cat.includes('jalan')) {
+    return { x: -0.93, z: 0.22 + jitter, y: 0.06, zone: 'Koridor Jalan Utama' }
   }
   return { x: 0.18 + jitter, z: 1.68, y: 0.1, zone: 'Fasilitas Ruang Publik' }
 }
@@ -638,6 +638,24 @@ function PaluBayBridgeParcel({ isDark, paused }: { isDark: boolean; paused: bool
 
       {/* Jembatan Kuning Ponulele membentang di atas teluk */}
       <group position={[2.04, 0.03, -2.04]}>
+        {/* Ramp sambungan jalan di kedua ujung jembatan */}
+        {[-0.81, 0.81].map((rx, i) => (
+          <mesh key={i} position={[rx, 0.082, 0]} rotation={[0, 0, i === 0 ? 0.18 : -0.18]} receiveShadow>
+            <boxGeometry args={[0.18, 0.026, 0.34]} />
+            <meshStandardMaterial color={isDark ? '#334155' : '#475569'} roughness={0.8} />
+          </mesh>
+        ))}
+        {/* Perahu patroli pesisir kecil di perairan teluk */}
+        <group position={[-0.26, 0.044, 0.44]} rotation={[0, 0.42, 0]}>
+          <mesh castShadow>
+            <boxGeometry args={[0.19, 0.028, 0.075]} />
+            <meshStandardMaterial color="#f8fafc" roughness={0.4} />
+          </mesh>
+          <mesh position={[-0.02, 0.024, 0]}>
+            <boxGeometry args={[0.075, 0.024, 0.052]} />
+            <meshStandardMaterial color="#2563eb" roughness={0.35} />
+          </mesh>
+        </group>
         {/* Pilar beton kembar di air */}
         {[-0.56, 0.56].map((px, i) => (
           <mesh key={i} position={[px, 0.06, 0]} castShadow>
@@ -852,15 +870,15 @@ function CoordinationStation({ isDark }: { isDark: boolean }) {
 
 /** 7. Klaster Permukiman Warga (4 Rumah Atap Pelana Terracotta + Panel Surya) */
 function ResidentialNeighborhood({ isDark }: { isDark: boolean }) {
-  const roofGeo = useMemo(() => makeGableRoofGeo(0.46, 0.2, 0.44), [])
-  const eaveGeo = useMemo(() => makeGableRoofGeo(0.49, 0.21, 0.46), [])
+  const roofGeo = useMemo(() => makeGableRoofGeo(0.48, 0.21, 0.45), [])
+  const fasciaGeo = useMemo(() => makeGableRoofGeo(0.45, 0.19, 0.46), [])
 
   useEffect(() => {
     return () => {
       roofGeo.dispose()
-      eaveGeo.dispose()
+      fasciaGeo.dispose()
     }
-  }, [roofGeo, eaveGeo])
+  }, [roofGeo, fasciaGeo])
 
   const homes: [number, number, number][] = [
     [-0.36, -0.34, 0],
@@ -903,17 +921,21 @@ function ResidentialNeighborhood({ isDark }: { isDark: boolean }) {
               />
             </mesh>
           ))}
-          {/* Lis putih atap & genteng pelana terracotta */}
-          <mesh geometry={eaveGeo} position={[0, 0.275, 0]} scale={[1, 1, 0.96]} castShadow>
+          {/* Lis plafon putih tipis + genteng pelana terracotta hangat di atasnya */}
+          <mesh position={[0, 0.278, 0]} castShadow>
+            <boxGeometry args={[0.46, 0.022, 0.44]} />
             <meshStandardMaterial color="#ffffff" roughness={0.5} />
           </mesh>
-          <mesh geometry={roofGeo} position={[0, 0.285, 0]} castShadow>
-            <meshStandardMaterial color="#d94e34" roughness={0.58} />
+          <mesh geometry={fasciaGeo} position={[0, 0.28, 0]} castShadow>
+            <meshStandardMaterial color="#ffffff" roughness={0.5} />
           </mesh>
-          {/* Panel surya biru di lereng atap kanan */}
-          <mesh position={[0.115, 0.395, 0]} rotation={[0, 0, -0.72]}>
-            <boxGeometry args={[0.16, 0.014, 0.24]} />
-            <meshStandardMaterial color="#1e40af" metalness={0.45} roughness={0.22} />
+          <mesh geometry={roofGeo} position={[0, 0.288, 0]} castShadow>
+            <meshStandardMaterial color="#d94e34" roughness={0.54} />
+          </mesh>
+          {/* Panel surya proporsional di satu sisi atap */}
+          <mesh position={[0.11, 0.398, -0.04]} rotation={[0, 0, -0.72]}>
+            <boxGeometry args={[0.115, 0.012, 0.17]} />
+            <meshStandardMaterial color="#1e3a8a" metalness={0.45} roughness={0.22} />
           </mesh>
         </group>
       ))}
@@ -1557,13 +1579,14 @@ export function CivicBeacon3D({
             draggingRef.current = false
             setIsDragging(false)
           }}
-          className={`h-full w-full ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+          className={`h-full w-full touch-pan-y ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
         >
           <Canvas
             orthographic
             shadows="soft"
             dpr={[1, 2]}
             frameloop="always"
+            style={{ touchAction: 'pan-y' }}
             camera={{ position: [10.5, 8.6, 10.5], zoom: 38, near: -30, far: 80 }}
             gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
           >
@@ -1603,58 +1626,60 @@ export function CivicBeacon3D({
         <StaticIsoFallback accentColor={accentColor} />
       )}
 
-      {/* Kontrol sudut & jeda di kanan atas (target sentuh >= 44px di mobile, R-03) */}
-      {gl && (
-        <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
-          {rotated && (
-            <button
-              type="button"
-              onClick={resetAngle}
-              aria-label="Kembalikan sudut pandang isometrik awal"
-              title="Reset sudut 45°"
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl border border-line bg-white/95 px-3 py-1.5 text-xs font-bold text-navy shadow-sm transition-colors hover:border-civic hover:text-civic sm:min-h-9 sm:min-w-0 sm:px-2.5 sm:py-1 sm:text-[11px] dark:border-slate-700 dark:bg-slate-900/95"
-            >
-              <RotateCcw className="size-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Reset</span>
-            </button>
-          )}
-          {!reduceMotion && (
-            <button
-              type="button"
-              onClick={() => setUserPaused((p) => !p)}
-              aria-pressed={userPaused}
-              aria-label={userPaused ? 'Putar animasi maket kota 3D' : 'Jeda animasi maket kota 3D'}
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-line bg-white/95 px-3 py-1.5 text-xs font-bold text-navy shadow-sm transition-colors hover:border-civic hover:text-civic sm:min-h-9 sm:px-2.5 sm:py-1 sm:text-[11px] dark:border-slate-700 dark:bg-slate-900/95"
-            >
-              {userPaused ? <Play className="size-3.5" aria-hidden="true" /> : <Pause className="size-3.5" aria-hidden="true" />}
-              <span>{userPaused ? 'Putar' : 'Jeda'}</span>
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Keterangan interaktif titik laporan di bagian bawah maket */}
-      <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 flex flex-wrap items-end justify-between gap-2">
-        <div className="pointer-events-auto max-w-full rounded-xl border border-line bg-white/95 px-3 py-1.5 text-[11px] shadow-sm dark:border-slate-700 dark:bg-slate-900/95">
+      {/* Baris HUD Atas: Label titik aktif di kiri & tombol kontrol sudut/jeda di kanan (target sentuh >= 44px di mobile, R-03) */}
+      <div className="pointer-events-none absolute inset-x-2.5 top-2.5 z-10 flex items-start justify-between gap-2">
+        <div className="pointer-events-auto min-w-0 max-w-[62%] rounded-xl border border-line bg-white/95 px-3 py-1.5 text-[11px] shadow-sm sm:max-w-[68%] dark:border-slate-700 dark:bg-slate-900/95">
           {activeEntry ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <span
                 className="size-2 shrink-0 rounded-full"
                 style={{ backgroundColor: statusHex[activeEntry.report.status] }}
                 aria-hidden="true"
               />
-              <span className="font-extrabold text-civic tabular-nums">{activeEntry.report.code}</span>
+              <span className="shrink-0 font-extrabold text-civic tabular-nums">{activeEntry.report.code}</span>
               <span className="truncate font-semibold text-navy">{activeEntry.spot.zone}</span>
             </div>
           ) : (
-            <span className="inline-flex items-center gap-1.5 font-semibold text-navy">
-              <MapPin className="size-3.5 text-civic" aria-hidden="true" />
-              {caption || 'Maket Isometrik Kota & Teluk Palu'}
+            <span className="inline-flex max-w-full items-center gap-1.5 truncate font-semibold text-navy">
+              <MapPin className="size-3.5 shrink-0 text-civic" aria-hidden="true" />
+              <span className="truncate">{caption || 'Maket Isometrik Kota & Teluk Palu'}</span>
             </span>
           )}
         </div>
 
-        {markers.length > 1 && (
+        {gl && (
+          <div className="pointer-events-auto flex shrink-0 items-center gap-1.5">
+            {rotated && (
+              <button
+                type="button"
+                onClick={resetAngle}
+                aria-label="Kembalikan sudut pandang isometrik awal"
+                title="Reset sudut 45°"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl border border-line bg-white/95 px-3 py-1.5 text-xs font-bold text-navy shadow-sm transition-colors hover:border-civic hover:text-civic sm:min-h-9 sm:min-w-0 sm:px-2.5 sm:py-1 sm:text-[11px] dark:border-slate-700 dark:bg-slate-900/95"
+              >
+                <RotateCcw className="size-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Reset</span>
+              </button>
+            )}
+            {!reduceMotion && (
+              <button
+                type="button"
+                onClick={() => setUserPaused((p) => !p)}
+                aria-pressed={userPaused}
+                aria-label={userPaused ? 'Putar animasi maket kota 3D' : 'Jeda animasi maket kota 3D'}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-line bg-white/95 px-3 py-1.5 text-xs font-bold text-navy shadow-sm transition-colors hover:border-civic hover:text-civic sm:min-h-9 sm:px-2.5 sm:py-1 sm:text-[11px] dark:border-slate-700 dark:bg-slate-900/95"
+              >
+                {userPaused ? <Play className="size-3.5" aria-hidden="true" /> : <Pause className="size-3.5" aria-hidden="true" />}
+                <span>{userPaused ? 'Putar' : 'Jeda'}</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Pemilih titik laporan kompak di kanan bawah agar sudut maket tetap terbuka */}
+      {markers.length > 1 && (
+        <div className="pointer-events-none absolute right-2.5 bottom-2.5 z-10">
           <div
             role="group"
             aria-label="Pilih titik laporan pada maket 3D"
@@ -1680,8 +1705,8 @@ export function CivicBeacon3D({
               )
             })}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }

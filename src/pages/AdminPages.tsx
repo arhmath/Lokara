@@ -560,7 +560,7 @@ export function AdminCategoriesPage() {
                     <button
                       type="button"
                       onClick={() => void toggleAi(cat)}
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                      className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-xs font-bold sm:min-h-7 sm:px-2.5 sm:py-0.5 sm:text-[11px] ${
                         cat.isAiSupported
                           ? 'border-emerald-300/80 bg-emerald-100 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-200'
                           : 'border-line bg-cloud text-muted dark:bg-slate-800'
@@ -569,7 +569,7 @@ export function AdminCategoriesPage() {
                       {cat.isAiSupported ? 'Saran Awal AI' : 'Kategori Manual'}
                     </button>
                   ) : cat.isAiSupported ? (
-                    <span className="rounded-full border border-emerald-300/80 bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-950">
+                    <span className="rounded-full border border-emerald-300/80 bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-200">
                       Saran Awal AI
                     </span>
                   ) : (
@@ -644,7 +644,7 @@ export function AdminSettingsPage() {
       subtitle="Atur tema tampilan operator, tinjau panduan verifikasi, dan kelola data simulasi demonstrasi."
     >
       <div className="grid gap-6 xl:grid-cols-12">
-        <div className="space-y-6 xl:col-span-6">
+        <div className="min-w-0 space-y-6 xl:col-span-6">
           <Panel title="Tema & Pengelolaan Data Simulasi" accentTop="civic">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
               <div>
@@ -694,13 +694,13 @@ export function AdminSettingsPage() {
                 <input id="ret-days" type="number" min={1} value={retentionDays} onChange={(e) => setRetentionDays(e.target.value)} className={`${inputCls} !w-28 !py-1.5 text-xs`} />
               </div>
               <div className="flex flex-wrap gap-2 pt-1">
-                <button type="button" onClick={() => void saveSettings()} className="min-h-10 rounded-xl bg-civic px-4 py-2 font-bold text-white">
+                <button type="button" onClick={() => void saveSettings()} className="min-h-11 rounded-xl bg-civic px-4 py-2 font-bold text-white sm:min-h-10">
                   Simpan Pengaturan Server
                 </button>
                 <button
                   type="button"
                   onClick={() => void runRetention()}
-                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-orange-300 bg-orange-50 px-4 py-2 font-bold text-orange-950 hover:bg-coral hover:text-white dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-200"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-orange-300 bg-orange-50 px-4 py-2 font-bold text-orange-950 hover:bg-coral hover:text-white sm:min-h-10 dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-200"
                 >
                   <RefreshCcw className="size-4" aria-hidden="true" />
                   Jalankan Pembersihan Retensi
@@ -735,7 +735,7 @@ export function AdminSettingsPage() {
           title="Pratinjau Ketahanan Status Antarmuka"
           subtitle="Uji tampilan saat data sedang dimuat, kosong, atau mengalami gangguan penyimpanan"
           accentTop="coral"
-          className="xl:col-span-6"
+          className="min-w-0 xl:col-span-6"
         >
           <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Pilih kondisi antarmuka">
             {([
@@ -749,7 +749,7 @@ export function AdminSettingsPage() {
                 type="button"
                 aria-pressed={previewState === key}
                 onClick={() => setPreviewState(key)}
-                className={`min-h-10 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                className={`min-h-11 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors sm:min-h-10 ${
                   previewState === key
                     ? 'border-civic bg-civic text-white'
                     : 'border-line bg-cloud/60 text-navy hover:border-civic dark:bg-slate-800'

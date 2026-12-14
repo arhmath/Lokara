@@ -20,7 +20,7 @@ export function CategoryIsoArt({
       className={className}
     >
       {/* Latar ubin bulat lembut */}
-      <rect x="8" y="8" width="104" height="80" rx="16" fill="#eff6ff" />
+      <rect x="8" y="8" width="104" height="80" rx="16" className="fill-[#eff6ff] dark:fill-slate-800" />
 
       {id === 'cat-pothole' && (
         <>
@@ -156,7 +156,7 @@ export function EmptyCityArt({ className = 'mx-auto h-28 w-40' }: { className?: 
       aria-hidden="true"
       className={className}
     >
-      <rect x="20" y="24" width="160" height="96" rx="20" fill="#eaf1ff" />
+      <rect x="20" y="24" width="160" height="96" rx="20" className="fill-[#eaf1ff] dark:fill-slate-800" />
       <path d="M36 96 L84 52 L116 80 L164 46" fill="none" stroke="#93c5fd" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M100 30 C84 30 72 42 72 58 C72 78 100 104 100 104 C100 104 128 78 128 58 C128 42 116 30 100 30 Z" fill="#2563eb" />
       <circle cx="100" cy="57" r="10" fill="#ffffff" />

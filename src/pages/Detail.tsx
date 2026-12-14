@@ -22,6 +22,7 @@ export default function Detail() {
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -148,7 +149,7 @@ export default function Detail() {
       )}
 
       {err && (
-        <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-red-900">
+        <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200">
           {err}
         </p>
       )}
@@ -181,15 +182,37 @@ export default function Detail() {
             </div>
 
             {canDeleteOwn && (
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => void handleDeleteOwn()}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-900 hover:bg-red-100 disabled:opacity-50 sm:min-h-9 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200"
-              >
-                <Trash2 className="size-3.5" aria-hidden="true" />
-                {deleting ? 'Menghapus...' : 'Hapus Laporan'}
-              </button>
+              confirmDelete ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={() => void handleDeleteOwn()}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-red-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-red-800 disabled:opacity-50 sm:min-h-9"
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" />
+                    {deleting ? 'Menghapus...' : 'Ya, Hapus Permanen'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={() => setConfirmDelete(false)}
+                    className="inline-flex min-h-11 items-center rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-bold text-navy hover:border-civic sm:min-h-9 dark:bg-slate-900"
+                  >
+                    Batal
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-900 hover:bg-red-100 disabled:opacity-50 sm:min-h-9 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200"
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  Hapus Laporan
+                </button>
+              )
             )}
           </div>
 
@@ -298,7 +321,13 @@ export default function Detail() {
           <div className="space-y-2">
             <h2 className="font-display text-base font-bold text-navy">Area Lokasi Publik ({r.area})</h2>
             {r.lat != null && r.lng != null ? (
-              <ReportMap reports={[r]} center={[r.lat, r.lng]} zoom={r.locationGeneralized ? 13 : 15} className="z-0 h-64" />
+              <ReportMap
+                reports={[r]}
+                center={[r.lat, r.lng]}
+                zoom={r.locationGeneralized ? 13 : 15}
+                detailBase={inAdminShell ? '/admin/reports' : inCitizenShell ? '/dashboard/reports' : '/reports'}
+                className="z-0 h-64"
+              />
             ) : (
               <div className={`${card} p-5 text-xs text-muted`}>
                 Laporan dikirim menggunakan patokan wilayah manual ({r.publicLocationLabel || r.area}) tanpa koordinat peta presisi.
