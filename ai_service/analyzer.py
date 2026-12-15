@@ -3,12 +3,13 @@
 from datetime import datetime
 import io
 import json
+import logging
 import math
 import os
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 from rapidfuzz import fuzz
 
 from lokara.storage import compute_dhash, hamming_distance_hex
@@ -18,6 +19,7 @@ try:
 except ImportError:  # pragma: no cover
     cv2 = None
 
+_LOG = logging.getLogger(__name__)
 MODEL_VERSION = "lokara-cv-heuristic-v1"
 SUPPORTED_CATEGORIES = (
     "Jalan rusak",
@@ -25,12 +27,19 @@ SUPPORTED_CATEGORIES = (
     "Penumpukan sampah di area publik",
 )
 DATA_BACKED_CATEGORIES = SUPPORTED_CATEGORIES
+_DEFAULT_ONNX_LABELS = tuple(sorted(DATA_BACKED_CATEGORIES))
+_UNUSABLE_QUALITY_ISSUES = frozenset({"BLANK_OR_IRRELEVANT", "TOO_DARK", "OVEREXPOSED"})
 _LEGACY_LABEL_MAP = {
     "Jalan berlubang": "Jalan rusak",
     "Jalan berlubang dan retakan jalan": "Jalan rusak",
     "Retakan atau kerusakan permukaan jalan": "Jalan rusak",
 }
 _ONNX_CACHE: dict[str, tuple[float, object, tuple[str, ...]]] = {}
+
+
+def _open_rgb(image_bytes: bytes) -> Image.Image:
+    with Image.open(io.BytesIO(image_bytes)) as raw:
+        return ImageOps.exif_transpose(raw).convert("RGB")
 
 
 def _laplacian_variance(gray: np.ndarray) -> float:
@@ -45,12 +54,9 @@ def _laplacian_variance(gray: np.ndarray) -> float:
     return float(np.var(lap))
 
 
-def check_image_quality(image_bytes: bytes) -> dict:
-    """Assess brightness, blurriness, resolution, and flatness of an uploaded image."""
-    with Image.open(io.BytesIO(image_bytes)) as raw:
-        width, height = raw.size
-        rgb = raw.convert("RGB")
-        resized = rgb.resize((256, 256), Image.Resampling.BILINEAR)
+def _check_image_quality_pil(rgb: Image.Image) -> dict:
+    width, height = rgb.size
+    resized = rgb.resize((256, 256), Image.Resampling.BILINEAR)
 
     arr = np.asarray(resized, dtype=np.float32)
     gray = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
@@ -84,6 +90,11 @@ def check_image_quality(image_bytes: bytes) -> dict:
     }
 
 
+def check_image_quality(image_bytes: bytes) -> dict:
+    """Assess brightness, blurriness, resolution, and flatness of an uploaded image."""
+    return _check_image_quality_pil(_open_rgb(image_bytes))
+
+
 def _load_onnx_classifier():
     """Load optional 1-model ONNX classifier configured via LOKARA_AI_MODEL_PATH."""
     if cv2 is None or not hasattr(cv2, "dnn"):
@@ -103,13 +114,16 @@ def _load_onnx_classifier():
         model_path.with_suffix(".labels.json"),
         model_path.parent / "lokara_labels.json",
     ]
-    labels = DATA_BACKED_CATEGORIES
+    labels = None
     for lp in label_candidates:
         if lp.is_file():
             loaded = json.loads(lp.read_text(encoding="utf-8"))
             if isinstance(loaded, list) and all(isinstance(x, str) for x in loaded) and loaded:
                 labels = tuple(loaded)
                 break
+    if labels is None:
+        _LOG.warning("Labels file missing for %s; falling back to sorted default labels", model_path)
+        labels = _DEFAULT_ONNX_LABELS
 
     net = cv2.dnn.readNetFromONNX(str(model_path))
     _ONNX_CACHE[cache_key] = (mtime, net, labels)
@@ -122,15 +136,24 @@ def get_active_model_version() -> str:
         loaded = _load_onnx_classifier()
         if loaded is not None:
             return f"onnx:{loaded[2]}"
-    except Exception:
-        pass
+    except Exception as exc:
+        _LOG.warning("Failed checking active ONNX model: %s", exc)
     return MODEL_VERSION
 
 
-def _predict_onnx(image_bytes: bytes, net, labels: tuple[str, ...], model_name: str) -> dict:
-    with Image.open(io.BytesIO(image_bytes)) as raw:
-        rgb = raw.convert("RGB").resize((224, 224), Image.Resampling.BILINEAR)
-    arr = np.asarray(rgb, dtype=np.float32) / 255.0
+def _resize_center_crop_224(rgb: Image.Image) -> Image.Image:
+    w, h = rgb.size
+    scale = 256.0 / min(w, h)
+    nw, nh = max(224, int(round(w * scale))), max(224, int(round(h * scale)))
+    resized = rgb.resize((nw, nh), Image.Resampling.BILINEAR)
+    left = (nw - 224) // 2
+    top = (nh - 224) // 2
+    return resized.crop((left, top, left + 224, top + 224))
+
+
+def _predict_onnx_pil(rgb: Image.Image, net, labels: tuple[str, ...], model_name: str) -> dict:
+    cropped = _resize_center_crop_224(rgb)
+    arr = np.asarray(cropped, dtype=np.float32) / 255.0
     mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
     std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
     norm = (arr - mean) / std
@@ -144,32 +167,40 @@ def _predict_onnx(image_bytes: bytes, net, labels: tuple[str, ...], model_name: 
     exp = np.exp(logits - np.max(logits))
     probs = exp / np.sum(exp)
     best_idx = int(np.argmax(probs))
+    best_prob = float(probs[best_idx])
+
+    min_conf = float(os.getenv("LOKARA_AI_MIN_CONFIDENCE", "0.60"))
+    if best_prob < min_conf:
+        return {
+            "suggested_category": None,
+            "confidence": round(best_prob, 3),
+            "is_supported": False,
+            "model_version": f"onnx:{model_name}",
+            "disclaimer": "Keyakinan AI rendah atau foto di luar 3 kategori utama; silakan pilih kategori secara manual.",
+        }
 
     suggested = _LEGACY_LABEL_MAP.get(labels[best_idx], labels[best_idx])
 
     return {
         "suggested_category": suggested,
-        "confidence": round(float(probs[best_idx]), 3),
+        "confidence": round(best_prob, 3),
         "is_supported": True,
         "model_version": f"onnx:{model_name}",
         "disclaimer": "Rekomendasi awal AI; verifikasi manusia tetap diperlukan dan confidence bukan bukti validitas.",
     }
 
 
-def classify_damage(image_bytes: bytes) -> dict:
-    """Suggest initial damage category using ONNX model when available, else pixel heuristic."""
+def _classify_damage_pil(rgb: Image.Image) -> dict:
     loaded = _load_onnx_classifier()
     if loaded is not None:
         net, labels, model_name = loaded
         try:
-            return _predict_onnx(image_bytes, net, labels, model_name)
-        except Exception:
-            pass
+            return _predict_onnx_pil(rgb, net, labels, model_name)
+        except Exception as exc:
+            _LOG.warning("ONNX inference failed, falling back to heuristic: %s", exc)
 
-    with Image.open(io.BytesIO(image_bytes)) as raw:
-        rgb = raw.convert("RGB").resize((256, 256), Image.Resampling.BILINEAR)
-
-    arr = np.asarray(rgb, dtype=np.float32)
+    resized = rgb.resize((256, 256), Image.Resampling.BILINEAR)
+    arr = np.asarray(resized, dtype=np.float32)
     gray = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
 
     # Feature 1: dark localized center vs brighter surrounding road (pothole cavity)
@@ -214,11 +245,25 @@ def classify_damage(image_bytes: bytes) -> dict:
     }
 
 
+def classify_damage(image_bytes: bytes) -> dict:
+    """Suggest initial damage category using ONNX model when available, else pixel heuristic."""
+    return _classify_damage_pil(_open_rgb(image_bytes))
+
+
 def analyze_image(image_bytes: bytes) -> dict:
-    with Image.open(io.BytesIO(image_bytes)) as img:
-        phash = compute_dhash(img.convert("RGB"))
-    quality = check_image_quality(image_bytes)
-    prediction = classify_damage(image_bytes)
+    rgb = _open_rgb(image_bytes)
+    phash = compute_dhash(rgb)
+    quality = _check_image_quality_pil(rgb)
+    if _UNUSABLE_QUALITY_ISSUES.intersection(quality["issues"]):
+        prediction = {
+            "suggested_category": None,
+            "confidence": 0.0,
+            "is_supported": False,
+            "model_version": get_active_model_version(),
+            "disclaimer": "Foto belum memenuhi kualitas dasar; silakan ambil ulang foto atau pilih kategori secara manual.",
+        }
+    else:
+        prediction = _classify_damage_pil(rgb)
     return {
         **prediction,
         "image_quality_result": quality,

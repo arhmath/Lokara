@@ -177,6 +177,27 @@ class TestAIAndFallback(unittest.TestCase):
         self.assertEqual(pred["suggested_category"], "Penumpukan sampah di area publik")
         self.assertGreater(pred["confidence"], 0.9)
 
+        # Low-confidence ONNX output must abstain instead of forcing a wrong category
+        class _LowConfNet:
+            def setInput(self, blob):
+                self.shape = blob.shape
+
+            def forward(self):
+                return np.array([[0.1, 0.2, 0.15]], dtype=np.float32)
+
+        with patch("ai_service.analyzer._load_onnx_classifier", return_value=(_LowConfNet(), DATA_BACKED_CATEGORIES, "lokara_classifier.onnx")):
+            abstain = classify_damage(raw)
+        self.assertIsNone(abstain["suggested_category"])
+        self.assertFalse(abstain["is_supported"])
+
+        # Blank/dark images must be gated before classification in analyze_image
+        blank = _img_bytes(np.full((256, 256, 3), 128, dtype=np.uint8))
+        with patch("ai_service.analyzer._load_onnx_classifier", return_value=(fake_net, DATA_BACKED_CATEGORIES, "lokara_classifier.onnx")):
+            gated = analyze_image(blank)
+        self.assertIn("BLANK_OR_IRRELEVANT", gated["image_quality_result"]["issues"])
+        self.assertIsNone(gated["suggested_category"])
+        self.assertFalse(gated["is_supported"])
+
 
 if __name__ == "__main__":
     unittest.main()

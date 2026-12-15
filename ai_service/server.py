@@ -8,6 +8,13 @@ import os
 from ai_service.analyzer import analyze_image, find_duplicate_candidates, get_active_model_version
 
 
+_MAX_BODY_BYTES = 10 * 1024 * 1024
+
+
+class _PayloadTooLargeError(ValueError):
+    pass
+
+
 class AIHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args) -> None:  # noqa: A002
         return
@@ -22,6 +29,8 @@ class AIHandler(BaseHTTPRequestHandler):
 
     def _read_json(self) -> dict:
         length = int(self.headers.get("Content-Length", "0"))
+        if length < 0 or length > _MAX_BODY_BYTES:
+            raise _PayloadTooLargeError("Request body too large")
         raw = self.rfile.read(length) if length > 0 else b"{}"
         return json.loads(raw.decode("utf-8"))
 
@@ -34,6 +43,9 @@ class AIHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         try:
             body = self._read_json()
+        except _PayloadTooLargeError as exc:
+            self._send_json(413, {"error": str(exc)})
+            return
         except Exception:
             self._send_json(400, {"error": "Invalid JSON body"})
             return
