@@ -198,6 +198,35 @@ class TestAIAndFallback(unittest.TestCase):
         self.assertIsNone(gated["suggested_category"])
         self.assertFalse(gated["is_supported"])
 
+    def test_ai_server_api_key_protection(self) -> None:
+        import threading
+        import urllib.error
+        import urllib.request
+        from ai_service.server import create_ai_server
+
+        server = create_ai_server("127.0.0.1", 0)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{port}"
+            raw = _img_bytes(np.full((256, 256, 3), 120, dtype=np.uint8))
+            with patch.dict(os.environ, {"LOKARA_AI_API_KEY": "secret-test-key"}):
+                # /health remains public
+                with urllib.request.urlopen(f"{url}/health", timeout=2) as resp:
+                    self.assertEqual(resp.status, 200)
+                # /analyze without key -> 401
+                req = urllib.request.Request(f"{url}/analyze", data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(req, timeout=2)
+                self.assertEqual(ctx.exception.code, 401)
+                # AIClient with matching key -> OK
+                res = AIClient(url, timeout=2.0, api_key="secret-test-key").analyze_photo(raw)
+                self.assertEqual(res["status"], "OK")
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

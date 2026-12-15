@@ -82,7 +82,11 @@ class LokaraService:
     def __init__(self, conn, settings: Settings, ai_client: AIClient | None = None, storage=None) -> None:
         self.conn = conn
         self.settings = settings
-        self.ai_client = ai_client or AIClient(settings.ai_service_url, settings.ai_timeout_seconds)
+        self.ai_client = ai_client or AIClient(
+            settings.ai_service_url,
+            settings.ai_timeout_seconds,
+            api_key=settings.ai_api_key,
+        )
         self.storage = storage or create_object_storage(settings)
 
     # --- Auth & Profile (FR-01) ---

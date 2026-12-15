@@ -1,6 +1,7 @@
 """Standalone HTTP inference server for Lokara AI Computer Vision."""
 
 import base64
+import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -41,6 +42,12 @@ class AIHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "Not found"})
 
     def do_POST(self) -> None:  # noqa: N802
+        expected_key = os.getenv("LOKARA_AI_API_KEY", "").strip()
+        if expected_key:
+            provided = self.headers.get("X-API-Key", "")
+            if not hmac.compare_digest(provided, expected_key):
+                self._send_json(401, {"error": "Unauthorized"})
+                return
         try:
             body = self._read_json()
         except _PayloadTooLargeError as exc:

@@ -9,10 +9,17 @@ from ai_service.analyzer import MODEL_VERSION, find_duplicate_candidates
 
 
 class AIClient:
-    def __init__(self, base_url: str, timeout: float = 2.0, enabled: bool = True) -> None:
+    def __init__(self, base_url: str, timeout: float = 2.0, enabled: bool = True, api_key: str = "") -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.enabled = enabled
+        self.api_key = api_key.strip()
+
+    def _headers(self) -> dict[str, str]:
+        hdrs = {"Content-Type": "application/json"}
+        if self.api_key:
+            hdrs["X-API-Key"] = self.api_key
+        return hdrs
 
     def analyze_photo(self, image_bytes: bytes | None) -> dict:
         if not self.enabled or not image_bytes:
@@ -30,7 +37,7 @@ class AIClient:
         req = urllib.request.Request(
             f"{self.base_url}/analyze",
             data=payload,
-            headers={"Content-Type": "application/json"},
+            headers=self._headers(),
             method="POST",
         )
         try:
@@ -59,7 +66,7 @@ class AIClient:
             req = urllib.request.Request(
                 f"{self.base_url}/duplicates",
                 data=payload,
-                headers={"Content-Type": "application/json"},
+                headers=self._headers(),
                 method="POST",
             )
             try:

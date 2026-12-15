@@ -14,6 +14,7 @@ class Settings:
     jwt_exp_seconds: int = int(os.getenv("LOKARA_JWT_EXP_SECONDS", "86400"))
     ai_service_url: str = os.getenv("LOKARA_AI_URL", "http://127.0.0.1:8001")
     ai_timeout_seconds: float = float(os.getenv("LOKARA_AI_TIMEOUT", "2.0"))
+    ai_api_key: str = os.getenv("LOKARA_AI_API_KEY", "")
     max_upload_bytes: int = int(os.getenv("LOKARA_MAX_UPLOAD_BYTES", str(5 * 1024 * 1024)))
     auth_rate_limit: int = int(os.getenv("LOKARA_AUTH_RATE_LIMIT", "20"))
     report_rate_limit: int = int(os.getenv("LOKARA_REPORT_RATE_LIMIT", "15"))
