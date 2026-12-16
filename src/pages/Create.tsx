@@ -1,7 +1,7 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, type DragEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { AlertTriangle, Camera, CheckCircle2, LocateFixed, Sparkles } from 'lucide-react'
+import { Camera, LocateFixed, Upload } from 'lucide-react'
 import { DashboardShell } from '../components/dashboard/DashboardShell'
 import { CategoryIsoArt } from '../components/dashboard/CivicIllustrations'
 import { Tilt } from '../components/fx'
@@ -70,6 +70,7 @@ export default function Create() {
   const [photoBlob, setPhotoBlob] = useState<Blob | null>(null)
   const [photoCheck, setPhotoCheck] = useState<PhotoAnalysisResult | null>(null)
   const [analyzing, setAnalyzing] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
   const [pos, setPos] = useState<[number, number] | null>(null)
   const [manualLocationOnly, setManualLocationOnly] = useState(false)
   const [err, setErr] = useState('')
@@ -128,7 +129,7 @@ export default function Create() {
     await runAiAnalyze(blob, true)
   }
 
-  const useDemoPhoto = async () => {
+  const useDemoReport = async () => {
     setErr('')
     try {
       const res = await fetch('/demo-sampah.jpg')
@@ -141,10 +142,27 @@ export default function Create() {
       const { dataUrl, blob } = await shrinkToJpeg(rawBlob)
       setPhoto(dataUrl)
       setPhotoBlob(blob)
-      await runAiAnalyze(blob, true)
+      setF({
+        title: 'Tumpukan sampah rumah tangga di tepi Jl. Kartini',
+        category: 'Tumpukan Sampah',
+        area: 'Palu Selatan',
+        publicLocationLabel: 'Dekat pertigaan Jl. Kartini dan Jl. Dewi Sartika',
+        description:
+          'Tumpukan kantong sampah dan sisa pasar menumpuk sekitar 3 meter di bahu jalan sejak dua hari terakhir, mulai menimbulkan bau menyengat dan mengganggu pejalan kaki.',
+      })
+      setManualLocationOnly(false)
+      setPos(AREA_COORDS['Palu Selatan'])
+      await runAiAnalyze(blob, false)
     } catch {
       setErr('Gagal memuat foto demo dari public/demo-sampah.jpg.')
     }
+  }
+
+  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    setIsDragging(false)
+    const file = e.dataTransfer.files?.[0]
+    if (file) void onPhoto(file)
   }
 
   const gps = () =>
@@ -276,76 +294,103 @@ export default function Create() {
               <span className="text-xs font-medium text-muted">JPG, PNG, atau WebP (maks. 5 MB)</span>
             </div>
 
-            <input
-              id="photo"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => void onPhoto(e.target.files?.[0])}
-              className={`${inputCls} text-sm file:mr-4 file:rounded-lg file:border-0 file:bg-civic/10 file:px-3.5 file:py-1.5 file:text-xs file:font-bold file:text-civic`}
-            />
+            <div
+              onDragOver={(e) => {
+                e.preventDefault()
+                setIsDragging(true)
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+              className={`rounded-2xl border-2 border-dashed p-4 transition-colors ${
+                isDragging
+                  ? 'border-civic bg-haze/70 dark:bg-blue-950/40'
+                  : 'border-line bg-cloud/50 hover:border-civic/50 dark:bg-slate-800/40'
+              }`}
+            >
+              <div className="flex flex-col items-center gap-2 text-center">
+                <div className="grid size-10 place-items-center rounded-xl bg-civic/10 text-civic">
+                  <Upload className="size-5" aria-hidden="true" />
+                </div>
+                <p className="text-xs font-semibold text-navy">
+                  {isDragging ? 'Lepaskan foto untuk mengunggah' : 'Tarik & lepas foto ke sini, atau pilih dari perangkat'}
+                </p>
+                <input
+                  id="photo"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => void onPhoto(e.target.files?.[0])}
+                  className={`${inputCls} max-w-sm text-sm file:mr-4 file:rounded-lg file:border-0 file:bg-civic/10 file:px-3.5 file:py-1.5 file:text-xs file:font-bold file:text-civic`}
+                />
+              </div>
+            </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-semibold text-muted">Demo juri tanpa unggah manual:</span>
+              <span className="font-semibold text-muted">Demo juri tanpa isi manual:</span>
               <button
                 type="button"
                 disabled={analyzing}
-                onClick={() => void useDemoPhoto()}
+                onClick={() => void useDemoReport()}
                 className="min-h-11 rounded-lg border border-civic/35 bg-haze/70 px-3 py-1.5 font-bold text-civic transition-colors hover:bg-civic hover:text-white disabled:opacity-50 sm:min-h-9 sm:px-3 sm:py-1 dark:border-civic/40 dark:bg-blue-950/50 dark:text-blue-200"
               >
-                {analyzing ? 'Menganalisis Foto Demo...' : 'Gunakan Foto Demo: Penumpukan Sampah'}
+                {analyzing ? 'Mengisi & Menganalisis Demo...' : 'Isi Demo Laporan: Penumpukan Sampah'}
               </button>
             </div>
 
             {analyzing && (
               <p role="status" className="text-xs font-semibold text-civic">
-                Menganalisis kualitas foto dan kategori awal melalui layanan AI...
+                Menganalisis foto melalui layanan AI...
               </p>
             )}
 
-            {photoCheck && !analyzing && (
-              <div className="space-y-2.5 rounded-2xl border border-line bg-cloud/65 p-4 text-xs dark:bg-slate-800/70">
-                <div className="flex items-start gap-2">
-                  {photoCheck.qualityStatus === 'good' ? (
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-progress-deep" aria-hidden="true" />
-                  ) : (
-                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden="true" />
-                  )}
-                  <div>
-                    <p className="font-bold text-navy">
-                      Pemeriksaan Kualitas Foto{' '}
-                      {photoCheck.brightness != null ? `(Kecerahan ${photoCheck.brightness}/255)` : ''}
-                    </p>
-                    <p className="mt-0.5 leading-relaxed text-muted">{photoCheck.qualityLabel}</p>
+            {photoCheck && !analyzing && photoCheck.available && photoCheck.suggestedCategory && (() => {
+              const pct = photoCheck.confidence != null ? Math.max(0, Math.min(100, Math.round(photoCheck.confidence * 100))) : 0
+              const r = 20
+              const circ = 2 * Math.PI * r
+              const offset = circ - (pct / 100) * circ
+              const selected = f.category === photoCheck.suggestedCategory
+              return (
+                <button
+                  type="button"
+                  onClick={() => setF((prev) => ({ ...prev, category: photoCheck.suggestedCategory! }))}
+                  className={`flex w-full items-center gap-3.5 rounded-2xl border p-3.5 text-left transition-colors sm:w-auto sm:min-w-[260px] ${
+                    selected
+                      ? 'border-civic bg-haze/60 dark:border-civic dark:bg-blue-950/50'
+                      : 'border-line bg-cloud/65 hover:border-civic/50 dark:bg-slate-800/70'
+                  }`}
+                >
+                  <div className="relative grid size-14 shrink-0 place-items-center">
+                    <svg className="size-14 -rotate-90" viewBox="0 0 48 48" aria-hidden="true">
+                      <circle
+                        cx="24"
+                        cy="24"
+                        r={r}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="4.5"
+                        className="text-line dark:text-slate-700"
+                      />
+                      <circle
+                        cx="24"
+                        cy="24"
+                        r={r}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="4.5"
+                        strokeLinecap="round"
+                        strokeDasharray={circ}
+                        strokeDashoffset={offset}
+                        className="text-civic transition-all duration-500"
+                      />
+                    </svg>
+                    <span className="absolute text-xs font-extrabold tabular-nums text-navy">{pct}%</span>
                   </div>
-                </div>
-
-                {photoCheck.available && photoCheck.suggestedCategory && (
-                  <div className="border-t border-line pt-2.5">
-                    <p className="flex items-center gap-1.5 font-bold text-navy">
-                      <Sparkles className="size-3.5 text-civic" aria-hidden="true" />
-                      Saran Kategori AI ({photoCheck.modelVersion})
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-muted">
-                      {photoCheck.disclaimer || 'Rekomendasi awal AI; kamu tetap bisa mengubah kategori dan admin tetap memverifikasi.'}
-                    </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setF((prev) => ({ ...prev, category: photoCheck.suggestedCategory! }))}
-                        className={`min-h-11 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors sm:min-h-9 sm:py-1 ${
-                          f.category === photoCheck.suggestedCategory
-                            ? 'border-civic bg-civic text-white'
-                            : 'border-civic/30 bg-white text-civic hover:bg-haze dark:bg-slate-900'
-                        }`}
-                      >
-                        {photoCheck.suggestedCategory}
-                        {photoCheck.confidence != null ? ` (${Math.round(photoCheck.confidence * 100)}%)` : ''}
-                      </button>
-                    </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Kecocokan Kategori AI</p>
+                    <p className="truncate font-display text-sm font-extrabold text-navy">{photoCheck.suggestedCategory}</p>
                   </div>
-                )}
-              </div>
-            )}
+                </button>
+              )
+            })()}
 
             <p className="text-xs text-muted">
               Privasi foto: metadata EXIF dibersihkan dan server menyimpan foto sebagai moderasi awal sebelum tampil publik.
