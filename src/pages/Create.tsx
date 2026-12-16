@@ -263,7 +263,7 @@ export default function Create() {
       <div className="grid gap-8 xl:grid-cols-12">
         <form
           onSubmit={toReview}
-          className="min-w-0 space-y-6 rounded-2xl border border-line bg-white p-5 shadow-soft sm:p-6 xl:col-span-7 dark:bg-slate-900"
+          className="order-2 min-w-0 space-y-6 rounded-2xl border border-line bg-white p-5 shadow-soft sm:p-6 xl:order-1 xl:col-span-7 dark:bg-slate-900"
           noValidate
         >
           {/* 1. Foto Bukti + Pemeriksaan Kualitas & Saran Kategori Awal AI */}
@@ -517,7 +517,7 @@ export default function Create() {
           </motion.button>
         </form>
 
-        <aside className="min-w-0 xl:col-span-5">
+        <aside className="order-1 min-w-0 xl:order-2 xl:col-span-5">
           <div className="xl:sticky xl:top-8">
             <div className="rounded-2xl border border-line bg-white p-5 shadow-soft dark:bg-slate-900">
               <div className="mb-2 flex items-center justify-between text-sm font-bold text-navy">

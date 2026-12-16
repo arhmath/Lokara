@@ -215,71 +215,120 @@ export default function CategoryShelf() {
 
   return (
     <div
-      className={`relative h-[340px] overflow-hidden rounded-[2rem] border border-line border-b-2 bg-[#e3edff] shadow-lift dark:border-slate-800 dark:bg-slate-900 sm:h-[420px] ${
+      className={`overflow-hidden rounded-[2rem] border border-line border-b-2 bg-[#e3edff] shadow-lift dark:border-slate-800 dark:bg-slate-900 ${
         active !== null ? 'cursor-pointer' : ''
       }`}
       onMouseLeave={() => setHoverIdx(null)}
     >
-      <Canvas
-        orthographic
-        dpr={[1, 1.75]}
-        shadows
-        camera={{ position: [9, 8, 9], near: 0.1, far: 60 }}
-        onPointerMissed={() => {
-          setHoverIdx(null)
-          setTapIdx(null)
-        }}
-      >
-        <hemisphereLight args={['#ffffff', '#9db4de', 1.5]} />
-        <directionalLight
-          position={[6, 10, 4]}
-          intensity={2}
-          castShadow
-          shadow-mapSize={[1024, 1024]}
-          shadow-camera-left={-8}
-          shadow-camera-right={8}
-          shadow-camera-top={8}
-          shadow-camera-bottom={-8}
-        />
-        <FitAndProject activeIdx={active} onScreenPos={setScreenPos} />
-        {categories.map((_, i) => {
-          const [x, z] = coordsOf(i)
-          return (
-            <Plinth
-              key={i}
-              i={i}
-              x={x}
-              z={z}
-              active={active === i}
-              onSelect={(v) => {
-                setHoverIdx(v)
-                if (v !== null) setTapIdx(v)
-              }}
-            />
-          )
-        })}
-      </Canvas>
+      <div className="relative h-[250px] w-full sm:h-[420px]">
+        <Canvas
+          orthographic
+          dpr={[1, 1.75]}
+          shadows
+          style={{ touchAction: 'pan-y' }}
+          camera={{ position: [9, 8, 9], near: 0.1, far: 60 }}
+          onPointerMissed={() => {
+            setHoverIdx(null)
+            setTapIdx(null)
+          }}
+        >
+          <hemisphereLight args={['#ffffff', '#9db4de', 1.5]} />
+          <directionalLight
+            position={[6, 10, 4]}
+            intensity={2}
+            castShadow
+            shadow-mapSize={[1024, 1024]}
+            shadow-camera-left={-8}
+            shadow-camera-right={8}
+            shadow-camera-top={8}
+            shadow-camera-bottom={-8}
+          />
+          <FitAndProject activeIdx={active} onScreenPos={setScreenPos} />
+          {categories.map((_, i) => {
+            const [x, z] = coordsOf(i)
+            return (
+              <Plinth
+                key={i}
+                i={i}
+                x={x}
+                z={z}
+                active={active === i}
+                onSelect={(v) => {
+                  setHoverIdx(v)
+                  if (v !== null) setTapIdx(v)
+                }}
+              />
+            )
+          })}
+        </Canvas>
 
-      {/* Pop-up melayang mengikuti posisi maket 3D; otomatis turun ke bawah jika maket berada di baris atas */}
-      <AnimatePresence>
-        {cat && screenPos && (
-          <motion.div
-            key={cat.id}
-            role="status"
-            initial={{ opacity: 0, scale: 0.92, y: screenPos.y < 45 ? -6 : 6 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94 }}
-            transition={{ duration: 0.16 }}
-            style={
-              {
-                '--pop-x': `${Math.min(76, Math.max(24, screenPos.x))}%`,
-                '--pop-y': `${screenPos.y}%`,
-              } as CSSProperties
-            }
-            className={`pointer-events-none absolute inset-x-3 top-3 z-20 rounded-2xl border border-line border-b-2 bg-white p-3.5 shadow-lift sm:inset-x-auto sm:left-[var(--pop-x)] sm:top-[var(--pop-y)] sm:w-64 sm:-translate-x-1/2 dark:border-slate-700 dark:bg-slate-900 ${
-              screenPos.y < 45 ? 'sm:translate-y-4' : 'sm:-translate-y-full sm:-mt-4'
-            }`}
-          >
+        {/* Pop-up melayang khusus desktop/tablet (>=640px) agar di HP tidak menutupi objek 3D */}
+        <AnimatePresence>
+          {cat && screenPos && (
+            <motion.div
+              key={cat.id}
+              role="status"
+              initial={{ opacity: 0, scale: 0.92, y: screenPos.y < 45 ? -6 : 6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94 }}
+              transition={{ duration: 0.16 }}
+              style={
+                {
+                  '--pop-x': `${Math.min(76, Math.max(24, screenPos.x))}%`,
+                  '--pop-y': `${screenPos.y}%`,
+                } as CSSProperties
+              }
+              className={`pointer-events-none absolute left-[var(--pop-x)] top-[var(--pop-y)] z-20 hidden w-64 -translate-x-1/2 rounded-2xl border border-line border-b-2 bg-white p-3.5 shadow-lift sm:block dark:border-slate-700 dark:bg-slate-900 ${
+                screenPos.y < 45 ? 'translate-y-4' : '-translate-y-full -mt-4'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="rounded-md bg-haze px-2 py-0.5 text-[11px] font-extrabold text-civic dark:bg-blue-950/80 dark:text-blue-200">
+                  Kategori #{(active ?? 0) + 1}
+                </span>
+                {cat.ai && (
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-progress-deep dark:bg-emerald-950/80 dark:text-emerald-300">
+                    Disarankan AI
+                  </span>
+                )}
+              </div>
+              <p className="mt-1.5 font-display text-sm font-extrabold leading-snug text-navy">{cat.name}</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted">{cat.description}</p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Bar tombol kategori khusus desktop/tablet */}
+        <div
+          role="group"
+          aria-label="Pilih kategori fasilitas publik pada maket 3D"
+          className="absolute inset-x-4 bottom-3 z-20 hidden flex-wrap items-center gap-1.5 sm:flex"
+        >
+          {categories.map((item, i) => {
+            const isAct = active === i
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={isAct}
+                onClick={() => setTapIdx(isAct ? null : i)}
+                className={`min-h-9 rounded-xl border px-2.5 py-1 text-[11px] font-bold shadow-sm transition-colors ${
+                  isAct
+                    ? 'border-civic bg-civic text-white'
+                    : 'border-white/70 bg-white/90 text-navy hover:border-civic hover:text-civic dark:border-slate-700 dark:bg-slate-900/90'
+                }`}
+              >
+                {item.shortName}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Panel bawah khusus HP (<640px): detail + tombol berada di bawah kanvas 3D agar tidak menumpuk */}
+      <div className="space-y-3 border-t border-line/80 bg-white/95 p-4 sm:hidden dark:border-slate-800 dark:bg-slate-900/95">
+        {cat ? (
+          <div role="status" className="rounded-2xl border border-line bg-cloud/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/70">
             <div className="flex items-center justify-between gap-2">
               <span className="rounded-md bg-haze px-2 py-0.5 text-[11px] font-extrabold text-civic dark:bg-blue-950/80 dark:text-blue-200">
                 Kategori #{(active ?? 0) + 1}
@@ -292,33 +341,37 @@ export default function CategoryShelf() {
             </div>
             <p className="mt-1.5 font-display text-sm font-extrabold leading-snug text-navy">{cat.name}</p>
             <p className="mt-1 text-xs leading-relaxed text-muted">{cat.description}</p>
-          </motion.div>
+          </div>
+        ) : (
+          <p className="text-xs font-semibold text-muted">
+            Ketuk maket 3D atau pilih salah satu kategori di bawah untuk melihat detailnya.
+          </p>
         )}
-      </AnimatePresence>
 
-      <div
-        role="group"
-        aria-label="Pilih kategori fasilitas publik pada maket 3D"
-        className="absolute inset-x-3 bottom-3 z-20 flex flex-wrap items-center gap-1.5 sm:inset-x-4"
-      >
-        {categories.map((item, i) => {
-          const isAct = active === i
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={isAct}
-              onClick={() => setTapIdx(isAct ? null : i)}
-              className={`min-h-11 rounded-xl border px-2.5 py-1 text-[11px] font-bold shadow-sm transition-colors sm:min-h-9 ${
-                isAct
-                  ? 'border-civic bg-civic text-white'
-                  : 'border-white/70 bg-white/90 text-navy hover:border-civic hover:text-civic dark:border-slate-700 dark:bg-slate-900/90'
-              }`}
-            >
-              {item.shortName}
-            </button>
-          )
-        })}
+        <div
+          role="group"
+          aria-label="Pilih kategori fasilitas publik pada maket 3D"
+          className="flex flex-wrap gap-1.5"
+        >
+          {categories.map((item, i) => {
+            const isAct = active === i
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={isAct}
+                onClick={() => setTapIdx(isAct ? null : i)}
+                className={`min-h-11 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                  isAct
+                    ? 'border-civic bg-civic text-white'
+                    : 'border-line bg-cloud/70 text-navy hover:border-civic hover:text-civic dark:border-slate-700 dark:bg-slate-800'
+                }`}
+              >
+                {item.shortName}
+              </button>
+            )
+          })}
+        </div>
       </div>
     </div>
   )
