@@ -16,6 +16,7 @@ if os.getenv("VERCEL"):
 from lokara.config import Settings
 from lokara.db import create_connection, init_db
 from lokara.security import PersistentRateLimiter
+from lokara.seed import ensure_user
 from lokara.server import make_handler
 from lokara.services import LokaraService
 
@@ -23,6 +24,7 @@ _settings = Settings()
 _settings.ensure_dirs()
 _conn = create_connection(_settings.effective_dsn())
 init_db(_conn, enable_postgis=_settings.enable_postgis)
+ensure_user(_conn, "Juri Lomba (Demo)", "juri@lokara.id", os.getenv("LOKARA_DEMO_PASSWORD", "LokaraDemo2026!"), "CITIZEN")
 _service = LokaraService(_conn, _settings)
 _limiter = PersistentRateLimiter(_conn)
 _BaseHandler = make_handler(_service, _limiter, _settings)

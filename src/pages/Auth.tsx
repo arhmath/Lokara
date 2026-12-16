@@ -2,7 +2,7 @@ import { Component, Suspense, lazy, useEffect, useState, type FocusEvent, type F
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { ShieldCheck } from 'lucide-react'
-import { Wordmark, btnPrimary, inputCls } from '../components/ui'
+import { Wordmark, btnGhost, btnPrimary, inputCls } from '../components/ui'
 import type { Spot } from '../components/AuthDrive'
 import { useAuth, type Role } from '../lib/auth'
 
@@ -108,6 +108,24 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
     setErr('')
     setSpot('done')
     nav(resolveTarget(res.user.role, from), { replace: true })
+  }
+
+  const loginDemoJudge = async () => {
+    const demoEmail = 'juri@lokara.id'
+    const demoPw = 'LokaraDemo2026!'
+    setName('')
+    setEmail(demoEmail)
+    setPw(demoPw)
+    setErr('')
+    setBusy(true)
+    const res = await loginWithCredentials(demoEmail, demoPw)
+    setBusy(false)
+    if (!res.ok) {
+      setErr(res.error)
+      return
+    }
+    setSpot('done')
+    nav('/dashboard', { replace: true })
   }
 
   return (
@@ -224,6 +242,24 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
             >
               {busy ? 'Memproses...' : reg ? 'Daftar & Masuk sebagai Warga' : 'Masuk'}
             </motion.button>
+
+            {!reg && (
+              <div className="rounded-2xl border border-civic/25 bg-haze/55 p-3.5 dark:border-civic/40 dark:bg-blue-950/35">
+                <p className="text-xs font-bold text-navy">Akses Cepat Demo Lomba</p>
+                <p className="mt-0.5 text-[11px] text-muted">
+                  Akun warga demo: <code className="font-semibold text-navy">juri@lokara.id</code> /{' '}
+                  <code className="font-semibold text-navy">LokaraDemo2026!</code>
+                </p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void loginDemoJudge()}
+                  className={`${btnGhost} mt-2.5 w-full !py-2.5 text-xs`}
+                >
+                  Masuk Akun Demo (Juri)
+                </button>
+              </div>
+            )}
 
             <p className="text-sm text-muted">
               {reg ? 'Sudah punya akun?' : 'Belum punya akun?'}{' '}

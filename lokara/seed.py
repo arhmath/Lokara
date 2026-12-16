@@ -35,8 +35,10 @@ def seed_demo_data(
     """Seed sample Kota Palu reports across pilot districts with is_demo=True clearly marked."""
     admin_pw = admin_password or os.getenv("LOKARA_SEED_ADMIN_PASSWORD") or secrets.token_urlsafe(12)
     citizen_pw = citizen_password or os.getenv("LOKARA_SEED_CITIZEN_PASSWORD") or secrets.token_urlsafe(12)
+    judge_pw = os.getenv("LOKARA_DEMO_PASSWORD", "LokaraDemo2026!")
     admin_id = ensure_user(service.conn, "Admin Lokara (Demo)", "admin@lokara.id", admin_pw, "ADMIN")
     citizen_id = ensure_user(service.conn, "Warga Demo", "warga@lokara.id", citizen_pw, "CITIZEN")
+    ensure_user(service.conn, "Juri Lomba (Demo)", "juri@lokara.id", judge_pw, "CITIZEN")
 
     existing_demo = service.conn.execute("SELECT COUNT(*) AS cnt FROM reports WHERE is_demo = 1").fetchone()["cnt"]
     if existing_demo > 0:

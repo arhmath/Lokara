@@ -5,6 +5,7 @@ from email.parser import BytesParser
 from email.policy import default as email_policy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 import re
 from urllib.parse import parse_qs, urlparse
 
@@ -13,6 +14,7 @@ from lokara.config import Settings
 from lokara.constants import PALU_REGIONS, PRIORITIES, REPORT_STATUSES
 from lokara.db import create_connection, init_db
 from lokara.security import PersistentRateLimiter, RateLimiter
+from lokara.seed import ensure_user
 from lokara.services import AppError, ForbiddenError, LokaraService, ValidationError
 
 
@@ -541,6 +543,7 @@ def create_app_server(settings: Settings | None = None, ai_client: AIClient | No
     settings.ensure_dirs()
     conn = create_connection(settings.effective_dsn())
     init_db(conn, enable_postgis=settings.enable_postgis)
+    ensure_user(conn, "Juri Lomba (Demo)", "juri@lokara.id", os.getenv("LOKARA_DEMO_PASSWORD", "LokaraDemo2026!"), "CITIZEN")
     service = LokaraService(conn, settings, ai_client=ai_client)
     limiter = PersistentRateLimiter(conn)
     handler = make_handler(service, limiter, settings)

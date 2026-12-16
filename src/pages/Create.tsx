@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { AlertTriangle, Camera, CheckCircle2, LocateFixed, Sparkles } from 'lucide-react'
 import { DashboardShell } from '../components/dashboard/DashboardShell'
-import { CategoryIsoArt, makeSimulatedPhotoDataUrl } from '../components/dashboard/CivicIllustrations'
+import { CategoryIsoArt } from '../components/dashboard/CivicIllustrations'
 import { Tilt } from '../components/fx'
 import { StatusBadge, btnGhost, btnPrimary, inputCls } from '../components/ui'
 import { LocationPicker } from '../components/ReportMap'
@@ -128,13 +128,23 @@ export default function Create() {
     await runAiAnalyze(blob, true)
   }
 
-  const useSamplePhoto = async (preset: 'pothole' | 'sidewalk' | 'trash') => {
+  const useDemoPhoto = async () => {
     setErr('')
-    const url = makeSimulatedPhotoDataUrl(preset)
-    const { dataUrl, blob } = await shrinkToJpeg(url)
-    setPhoto(dataUrl)
-    setPhotoBlob(blob)
-    await runAiAnalyze(blob, true)
+    try {
+      const res = await fetch('/demo-sampah.jpg')
+      const ctype = res.headers.get('content-type') ?? ''
+      if (!res.ok || !ctype.startsWith('image/')) {
+        setErr('Foto demo belum tersedia. Taruh gambar penumpukan sampah di public/demo-sampah.jpg.')
+        return
+      }
+      const rawBlob = await res.blob()
+      const { dataUrl, blob } = await shrinkToJpeg(rawBlob)
+      setPhoto(dataUrl)
+      setPhotoBlob(blob)
+      await runAiAnalyze(blob, true)
+    } catch {
+      setErr('Gagal memuat foto demo dari public/demo-sampah.jpg.')
+    }
   }
 
   const gps = () =>
@@ -275,27 +285,14 @@ export default function Create() {
             />
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-semibold text-muted">Uji cepat dengan foto simulasi berlabel:</span>
+              <span className="font-semibold text-muted">Demo juri tanpa unggah manual:</span>
               <button
                 type="button"
-                onClick={() => void useSamplePhoto('pothole')}
-                className="min-h-11 rounded-lg border border-line bg-cloud px-3 py-1.5 font-bold text-navy hover:border-civic hover:text-civic sm:min-h-9 sm:px-2.5 sm:py-1 dark:bg-slate-800"
+                disabled={analyzing}
+                onClick={() => void useDemoPhoto()}
+                className="min-h-11 rounded-lg border border-civic/35 bg-haze/70 px-3 py-1.5 font-bold text-civic transition-colors hover:bg-civic hover:text-white disabled:opacity-50 sm:min-h-9 sm:px-3 sm:py-1 dark:border-civic/40 dark:bg-blue-950/50 dark:text-blue-200"
               >
-                Simulasi Jalan Rusak
-              </button>
-              <button
-                type="button"
-                onClick={() => void useSamplePhoto('sidewalk')}
-                className="min-h-11 rounded-lg border border-line bg-cloud px-3 py-1.5 font-bold text-navy hover:border-civic hover:text-civic sm:min-h-9 sm:px-2.5 sm:py-1 dark:bg-slate-800"
-              >
-                Simulasi Trotoar Rusak
-              </button>
-              <button
-                type="button"
-                onClick={() => void useSamplePhoto('trash')}
-                className="min-h-11 rounded-lg border border-line bg-cloud px-3 py-1.5 font-bold text-navy hover:border-civic hover:text-civic sm:min-h-9 sm:px-2.5 sm:py-1 dark:bg-slate-800"
-              >
-                Simulasi Penumpukan Sampah
+                {analyzing ? 'Menganalisis Foto Demo...' : 'Gunakan Foto Demo: Penumpukan Sampah'}
               </button>
             </div>
 
