@@ -161,6 +161,11 @@
   to { transform: scale(1) translateY(0); opacity: 1; }
 }
 
+@keyframes imgRevealDown {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
 .maplibregl-map { font-family: var(--font-sans); }
 .maplibregl-popup-content { border-radius: 14px; box-shadow: var(--shadow-lift); padding: 12px 16px; line-height: 1.5; }
 
