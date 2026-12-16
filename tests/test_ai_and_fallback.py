@@ -177,6 +177,56 @@ class TestAIAndFallback(unittest.TestCase):
         self.assertEqual(pred["suggested_category"], "Penumpukan sampah di area publik")
         self.assertGreater(pred["confidence"], 0.9)
 
+        # Low-confidence ONNX output must abstain instead of forcing a wrong category
+        class _LowConfNet:
+            def setInput(self, blob):
+                self.shape = blob.shape
+
+            def forward(self):
+                return np.array([[0.1, 0.2, 0.15]], dtype=np.float32)
+
+        with patch("ai_service.analyzer._load_onnx_classifier", return_value=(_LowConfNet(), DATA_BACKED_CATEGORIES, "lokara_classifier.onnx")):
+            abstain = classify_damage(raw)
+        self.assertIsNone(abstain["suggested_category"])
+        self.assertFalse(abstain["is_supported"])
+
+        # Blank/dark images must be gated before classification in analyze_image
+        blank = _img_bytes(np.full((256, 256, 3), 128, dtype=np.uint8))
+        with patch("ai_service.analyzer._load_onnx_classifier", return_value=(fake_net, DATA_BACKED_CATEGORIES, "lokara_classifier.onnx")):
+            gated = analyze_image(blank)
+        self.assertIn("BLANK_OR_IRRELEVANT", gated["image_quality_result"]["issues"])
+        self.assertIsNone(gated["suggested_category"])
+        self.assertFalse(gated["is_supported"])
+
+    def test_ai_server_api_key_protection(self) -> None:
+        import threading
+        import urllib.error
+        import urllib.request
+        from ai_service.server import create_ai_server
+
+        server = create_ai_server("127.0.0.1", 0)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{port}"
+            raw = _img_bytes(np.full((256, 256, 3), 120, dtype=np.uint8))
+            with patch.dict(os.environ, {"LOKARA_AI_API_KEY": "secret-test-key"}):
+                # /health remains public
+                with urllib.request.urlopen(f"{url}/health", timeout=2) as resp:
+                    self.assertEqual(resp.status, 200)
+                # /analyze without key -> 401
+                req = urllib.request.Request(f"{url}/analyze", data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(req, timeout=2)
+                self.assertEqual(ctx.exception.code, 401)
+                # AIClient with matching key -> OK
+                res = AIClient(url, timeout=2.0, api_key="secret-test-key").analyze_photo(raw)
+                self.assertEqual(res["status"], "OK")
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

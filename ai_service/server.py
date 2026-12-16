@@ -1,11 +1,19 @@
 """Standalone HTTP inference server for Lokara AI Computer Vision."""
 
 import base64
+import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 
 from ai_service.analyzer import analyze_image, find_duplicate_candidates, get_active_model_version
+
+
+_MAX_BODY_BYTES = 10 * 1024 * 1024
+
+
+class _PayloadTooLargeError(ValueError):
+    pass
 
 
 class AIHandler(BaseHTTPRequestHandler):
@@ -22,6 +30,8 @@ class AIHandler(BaseHTTPRequestHandler):
 
     def _read_json(self) -> dict:
         length = int(self.headers.get("Content-Length", "0"))
+        if length < 0 or length > _MAX_BODY_BYTES:
+            raise _PayloadTooLargeError("Request body too large")
         raw = self.rfile.read(length) if length > 0 else b"{}"
         return json.loads(raw.decode("utf-8"))
 
@@ -32,8 +42,17 @@ class AIHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "Not found"})
 
     def do_POST(self) -> None:  # noqa: N802
+        expected_key = os.getenv("LOKARA_AI_API_KEY", "").strip()
+        if expected_key:
+            provided = self.headers.get("X-API-Key", "")
+            if not hmac.compare_digest(provided, expected_key):
+                self._send_json(401, {"error": "Unauthorized"})
+                return
         try:
             body = self._read_json()
+        except _PayloadTooLargeError as exc:
+            self._send_json(413, {"error": str(exc)})
+            return
         except Exception:
             self._send_json(400, {"error": "Invalid JSON body"})
             return

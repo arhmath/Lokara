@@ -3,9 +3,11 @@
 import base64
 import io
 import json
+import os
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 
@@ -41,6 +43,9 @@ def _sample_pothole_b64() -> str:
 
 class TestApiEndToEnd(unittest.TestCase):
     def setUp(self) -> None:
+        env_patch = patch.dict(os.environ, {"LOKARA_AI_MODEL_PATH": "/nonexistent/model.onnx"})
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.ai_server = create_ai_server("127.0.0.1", 0)
         ai_port = self.ai_server.server_address[1]

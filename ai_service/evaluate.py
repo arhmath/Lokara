@@ -93,7 +93,7 @@ def load_dataset_dir(dataset_dir: str) -> list[tuple[str, bytes]]:
         if not label:
             continue
         for file in sorted(sub.iterdir()):
-            if file.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") and file.is_file():
+            if file.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp", ".jfif") and file.is_file():
                 samples.append((label, file.read_bytes()))
     return samples
 
@@ -111,25 +111,34 @@ def evaluate_model(dataset_dir: str | None = None) -> dict:
     labels = list(SUPPORTED_CATEGORIES)
     idx = {label: i for i, label in enumerate(labels)}
     matrix = [[0 for _ in labels] for _ in labels]
+    truth_counts = [0 for _ in labels]
+    abstained = 0
 
     model_version = MODEL_VERSION
     for truth, image_bytes in dataset:
         res = classify_damage(image_bytes)
         model_version = res.get("model_version", model_version)
-        pred = res["suggested_category"]
+        truth_counts[idx[truth]] += 1
+        pred = res.get("suggested_category")
+        if pred is None:
+            abstained += 1
+            continue
         if pred not in idx:
             labels.append(pred)
             idx[pred] = len(labels) - 1
+            truth_counts.append(0)
             for row in matrix:
                 row.append(0)
             matrix.append([0 for _ in labels])
         matrix[idx[truth]][idx[pred]] += 1
 
     per_class = {}
+    total_tp = 0
     for i, label in enumerate(labels):
         tp = matrix[i][i]
+        total_tp += tp
         fp = sum(matrix[r][i] for r in range(len(labels)) if r != i)
-        fn = sum(matrix[i][c] for c in range(len(labels)) if c != i)
+        fn = truth_counts[i] - tp
         precision = tp / (tp + fp) if (tp + fp) else 0.0
         recall = tp / (tp + fn) if (tp + fn) else 0.0
         f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) else 0.0
@@ -143,6 +152,8 @@ def evaluate_model(dataset_dir: str | None = None) -> dict:
         "model_version": model_version,
         "dataset_type": dataset_type,
         "sample_count": len(dataset),
+        "accuracy": round(total_tp / len(dataset), 3) if dataset else 0.0,
+        "abstained_count": abstained,
         "note": note,
         "labels": labels,
         "confusion_matrix": matrix,

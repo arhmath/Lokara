@@ -19,6 +19,8 @@ services:
     environment:
       LOKARA_AI_HOST: 0.0.0.0
       LOKARA_AI_PORT: 8001
+    volumes:
+      - ./models:/app/models:ro
     ports:
       - "8001:8001"
 
