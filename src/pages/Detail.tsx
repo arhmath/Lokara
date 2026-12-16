@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { ArrowLeft, Building2, CheckCircle2, MapPin, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowLeft, Building2, CheckCircle2, MapPin, Trash2 } from 'lucide-react'
 import { DashboardShell } from '../components/dashboard/DashboardShell'
 import { CategoryIsoArt } from '../components/dashboard/CivicIllustrations'
 import { Tilt } from '../components/fx'
@@ -273,28 +273,67 @@ export default function Detail() {
             )}
           </div>
 
-          {(inCitizenShell || inAdminShell) && r.aiAnalysis && (
-            <div className={`${card} space-y-2 p-5 text-xs`}>
-              <p className="flex items-center gap-1.5 font-bold text-navy">
-                <Sparkles className="size-4 text-civic" aria-hidden="true" />
-                Analisis Awal AI ({r.aiAnalysis.modelVersion})
-              </p>
-              <p className="text-muted">
-                Status AI: <strong className="text-navy">{r.aiAnalysis.status}</strong>
-                {r.aiAnalysis.suggestedCategory && (
-                  <>
-                    {' '}· Rekomendasi: <strong className="text-navy">{r.aiAnalysis.suggestedCategory}</strong>
-                    {r.aiAnalysis.confidence != null && ` (${Math.round(r.aiAnalysis.confidence * 100)}%)`}
-                  </>
-                )}
-              </p>
-              {(r.aiAnalysis.duplicateCandidates ?? []).length > 0 && (
-                <p className="text-amber-900 dark:text-amber-200">
-                  Kandidat duplikat: {r.aiAnalysis.duplicateCandidates!.map((d) => `${d.report_code} (${Math.round(d.score * 100)}%)`).join(', ')}
-                </p>
-              )}
-            </div>
-          )}
+          {(inCitizenShell || inAdminShell) &&
+            r.aiAnalysis &&
+            (r.aiAnalysis.suggestedCategory || (r.aiAnalysis.duplicateCandidates ?? []).length > 0) && (() => {
+              const pct =
+                r.aiAnalysis.confidence != null
+                  ? Math.max(0, Math.min(100, Math.round(r.aiAnalysis.confidence * 100)))
+                  : 0
+              const rad = 20
+              const circ = 2 * Math.PI * rad
+              const offset = circ - (pct / 100) * circ
+              return (
+                <div className={`${card} space-y-2.5 p-5 text-xs`}>
+                  {r.aiAnalysis.suggestedCategory && (
+                    <div className="flex items-center gap-3.5">
+                      <div className="relative grid size-14 shrink-0 place-items-center">
+                        <svg className="size-14 -rotate-90" viewBox="0 0 48 48" aria-hidden="true">
+                          <circle
+                            cx="24"
+                            cy="24"
+                            r={rad}
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="4.5"
+                            className="text-line dark:text-slate-700"
+                          />
+                          <circle
+                            cx="24"
+                            cy="24"
+                            r={rad}
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="4.5"
+                            strokeLinecap="round"
+                            strokeDasharray={circ}
+                            strokeDashoffset={offset}
+                            className="text-civic transition-all duration-500"
+                          />
+                        </svg>
+                        <span className="absolute text-xs font-extrabold tabular-nums text-navy">{pct}%</span>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+                          Kecocokan Kategori AI
+                        </p>
+                        <p className="truncate font-display text-sm font-extrabold text-navy">
+                          {r.aiAnalysis.suggestedCategory}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  {(r.aiAnalysis.duplicateCandidates ?? []).length > 0 && (
+                    <p className="text-amber-900 dark:text-amber-200">
+                      Kandidat duplikat:{' '}
+                      {r.aiAnalysis.duplicateCandidates!
+                        .map((d) => `${d.report_code} (${Math.round(d.score * 100)}%)`)
+                        .join(', ')}
+                    </p>
+                  )}
+                </div>
+              )
+            })()}
 
           {completionImgs.length > 0 && (
             <div className={`${card} space-y-3 border-t-4 border-t-progress p-5 sm:p-6`}>
