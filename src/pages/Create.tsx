@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { Camera, LocateFixed, Upload } from 'lucide-react'
+import { Camera, Loader2, LocateFixed, Upload } from 'lucide-react'
 import { DashboardShell } from '../components/dashboard/DashboardShell'
 import { CategoryIsoArt } from '../components/dashboard/CivicIllustrations'
 import { Tilt } from '../components/fx'
@@ -393,8 +393,12 @@ export default function Create() {
             </div>
 
             {analyzing && (
-              <p role="status" className="text-xs font-semibold text-civic">
-                Menganalisis foto melalui layanan AI...
+              <p
+                role="status"
+                className="inline-flex items-center gap-2 rounded-xl border border-civic/25 bg-haze/60 px-3.5 py-2 text-xs font-semibold text-civic dark:bg-blue-950/40 dark:text-blue-200"
+              >
+                <Loader2 className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                <span>Menganalisis foto melalui layanan AI...</span>
               </p>
             )}
 
@@ -405,13 +409,11 @@ export default function Create() {
               const offset = circ - (pct / 100) * circ
               const selected = f.category === photoCheck.suggestedCategory
               return (
-                <button
-                  type="button"
-                  onClick={() => setF((prev) => ({ ...prev, category: photoCheck.suggestedCategory! }))}
-                  className={`flex w-full items-center gap-3.5 rounded-2xl border p-3.5 text-left transition-colors sm:w-auto sm:min-w-[260px] ${
+                <div
+                  className={`flex w-full cursor-default items-center gap-3.5 rounded-2xl border p-3.5 text-left sm:w-auto sm:min-w-[260px] ${
                     selected
                       ? 'border-civic bg-haze/60 dark:border-civic dark:bg-blue-950/50'
-                      : 'border-line bg-cloud/65 hover:border-civic/50 dark:bg-slate-800/70'
+                      : 'border-line bg-cloud/65 dark:bg-slate-800/70'
                   }`}
                 >
                   <div className="relative grid size-14 shrink-0 place-items-center">
@@ -444,7 +446,7 @@ export default function Create() {
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Kecocokan Kategori AI</p>
                     <p className="truncate font-display text-sm font-extrabold text-navy">{photoCheck.suggestedCategory}</p>
                   </div>
-                </button>
+                </div>
               )
             })()}
 
