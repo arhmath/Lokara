@@ -15,33 +15,110 @@ export const inputCls = 'w-full min-h-11 rounded-xl border border-line bg-white 
 export function AuthImg({
   src,
   alt,
+  className = '',
+  onLoad,
+  onError,
   ...rest
 }: ImgHTMLAttributes<HTMLImageElement> & { src: string; alt: string }) {
-  const [resolved, setResolved] = useState<string>(src.startsWith('/api/files/') && getToken() ? '' : src)
+  const isInline = src.startsWith('data:') || src.startsWith('blob:')
+  const [resolved, setResolved] = useState<string>(isInline ? src : '')
+  const [previewUrl, setPreviewUrl] = useState<string>('')
+  const [progress, setProgress] = useState<number>(isInline ? 100 : 0)
+  const [imgReady, setImgReady] = useState<boolean>(isInline)
 
   useEffect(() => {
-    if (!src.startsWith('/api/files/') || !getToken()) {
+    if (isInline) {
       setResolved(src)
+      setPreviewUrl('')
+      setProgress(100)
+      setImgReady(true)
       return
     }
     const ctrl = new AbortController()
     let objUrl = ''
-    fetchAuthorizedBlobUrl(src, ctrl.signal)
+    setResolved('')
+    setPreviewUrl('')
+    setProgress(4)
+    setImgReady(false)
+
+    fetchAuthorizedBlobUrl(src, ctrl.signal, (pct, nextPreview) => {
+      if (ctrl.signal.aborted) return
+      setProgress(pct)
+      if (nextPreview) setPreviewUrl(nextPreview)
+    })
       .then((u) => {
+        if (ctrl.signal.aborted) {
+          URL.revokeObjectURL(u)
+          return
+        }
         objUrl = u
+        setPreviewUrl('')
+        setProgress(100)
         setResolved(u)
       })
       .catch(() => {
-        if (!ctrl.signal.aborted) setResolved(src)
+        if (!ctrl.signal.aborted) {
+          setPreviewUrl('')
+          setProgress(100)
+          setResolved(src)
+        }
       })
+
     return () => {
       ctrl.abort()
       if (objUrl) URL.revokeObjectURL(objUrl)
     }
-  }, [src])
+  }, [src, isInline])
 
-  if (!resolved) return <div className={rest.className} aria-label={alt} />
-  return <img src={resolved} alt={alt} {...rest} />
+  const activeSrc = resolved || previewUrl
+  const loading = !(resolved && imgReady && progress >= 100)
+  const hasExplicitHeight = /\bh-(?:\[?\d|full|px|auto)/.test(className)
+
+  return (
+    <div
+      className={`relative overflow-hidden bg-cloud/80 dark:bg-slate-800/80 ${
+        loading && !hasExplicitHeight ? 'min-h-40' : ''
+      } ${className}`}
+    >
+      {activeSrc && (
+        <img
+          src={activeSrc}
+          alt={alt}
+          onLoad={(e) => {
+            if (resolved) setImgReady(true)
+            onLoad?.(e)
+          }}
+          onError={(e) => {
+            if (resolved) {
+              setImgReady(true)
+              onError?.(e)
+            }
+          }}
+          style={{
+            clipPath: loading ? `inset(0 0 ${Math.max(0, 100 - progress)}% 0)` : 'inset(0 0 0% 0)',
+            transition: 'clip-path 150ms ease-out',
+          }}
+          className="block h-full w-full object-cover"
+          {...rest}
+        />
+      )}
+
+      {loading && (
+        <div
+          aria-label={`Memuat foto ${progress}%`}
+          className="pointer-events-none absolute inset-0"
+        >
+          <div
+            className="absolute inset-x-0 top-0 border-b-2 border-civic bg-civic/10 transition-[height] duration-150 ease-out"
+            style={{ height: `${progress}%` }}
+          />
+          <span className="absolute right-2 bottom-2 rounded-md bg-slate-900/80 px-2 py-0.5 text-[11px] font-bold text-white tabular-nums shadow-sm">
+            {progress}%
+          </span>
+        </div>
+      )}
+    </div>
+  )
 }
 
 export function Wordmark({ light = false }: { light?: boolean }) {

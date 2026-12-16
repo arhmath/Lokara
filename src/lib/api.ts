@@ -70,13 +70,54 @@ export async function apiFetch<T>(
   return data as T
 }
 
-export async function fetchAuthorizedBlobUrl(path: string, signal?: AbortSignal): Promise<string> {
+export async function fetchAuthorizedBlobUrl(
+  path: string,
+  signal?: AbortSignal,
+  onProgress?: (pct: number, previewUrl?: string) => void,
+): Promise<string> {
   const token = getToken()
-  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {}
+  const needsAuth = path.startsWith('/api/')
+  const headers: Record<string, string> = needsAuth && token ? { Authorization: `Bearer ${token}` } : {}
   const res = await fetch(path, { headers, signal })
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`)
   }
-  const blob = await res.blob()
-  return URL.createObjectURL(blob)
+
+  const ctype = res.headers.get('content-type') || 'image/jpeg'
+  const total = Number(res.headers.get('content-length') || '0')
+  if (!res.body) {
+    const blob = await res.blob()
+    onProgress?.(100)
+    return URL.createObjectURL(blob)
+  }
+
+  const reader = res.body.getReader()
+  const chunks: Uint8Array[] = []
+  let loaded = 0
+  let lastEmitPct = -15
+  let lastPreviewUrl = ''
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!value) continue
+      chunks.push(value)
+      loaded += value.byteLength
+      const pct = total > 0 ? Math.min(99, Math.round((loaded / total) * 100)) : Math.min(92, Math.max(8, Math.round((loaded / 65536) * 18)))
+      if (pct - lastEmitPct >= 8) {
+        lastEmitPct = pct
+        const nextPreview = URL.createObjectURL(new Blob(chunks as BlobPart[], { type: ctype }))
+        if (lastPreviewUrl) URL.revokeObjectURL(lastPreviewUrl)
+        lastPreviewUrl = nextPreview
+        onProgress?.(pct, nextPreview)
+      }
+    }
+    if (lastPreviewUrl) URL.revokeObjectURL(lastPreviewUrl)
+    onProgress?.(100)
+    return URL.createObjectURL(new Blob(chunks as BlobPart[], { type: ctype }))
+  } catch (err) {
+    if (lastPreviewUrl) URL.revokeObjectURL(lastPreviewUrl)
+    throw err
+  }
 }

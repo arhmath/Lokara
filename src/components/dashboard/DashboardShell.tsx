@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import {
@@ -38,6 +39,52 @@ type NavEntry = {
 
 const COLLAPSE_KEY = 'lokara.rightnav.collapsed.v1'
 
+type HeaderMeta = { title: string; subtitle?: string }
+type WorkspaceCtxValue = {
+  setHeaderMeta: (meta: HeaderMeta) => void
+  actionsSlot: HTMLDivElement | null
+}
+const WorkspaceShellContext = createContext<WorkspaceCtxValue | null>(null)
+
+export function PersistentWorkspaceShell({
+  role,
+  defaultTitle,
+  children,
+}: {
+  role: WorkspaceRole
+  defaultTitle: string
+  children: ReactNode
+}) {
+  const { pathname } = useLocation()
+  const [meta, setMetaState] = useState<HeaderMeta>({ title: defaultTitle, subtitle: undefined })
+  const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    setMetaState({ title: defaultTitle, subtitle: undefined })
+  }, [pathname, defaultTitle])
+
+  const setHeaderMeta = useCallback((next: HeaderMeta) => {
+    setMetaState((prev) =>
+      prev.title === next.title && prev.subtitle === next.subtitle ? prev : next,
+    )
+  }, [])
+
+  const ctxVal = useMemo(() => ({ setHeaderMeta, actionsSlot }), [setHeaderMeta, actionsSlot])
+
+  return (
+    <WorkspaceShellContext.Provider value={ctxVal}>
+      <DashboardShellInner
+        role={role}
+        title={meta.title}
+        subtitle={meta.subtitle}
+        actionsSlotRef={setActionsSlot}
+      >
+        {children}
+      </DashboardShellInner>
+    </WorkspaceShellContext.Provider>
+  )
+}
+
 export function DashboardShell({
   role,
   title,
@@ -49,6 +96,44 @@ export function DashboardShell({
   title: string
   subtitle?: string
   headerActions?: ReactNode
+  children: ReactNode
+}) {
+  const parent = useContext(WorkspaceShellContext)
+
+  useLayoutEffect(() => {
+    if (!parent) return
+    parent.setHeaderMeta({ title, subtitle })
+  }, [parent, title, subtitle])
+
+  if (parent) {
+    return (
+      <>
+        {headerActions && parent.actionsSlot ? createPortal(headerActions, parent.actionsSlot) : null}
+        {children}
+      </>
+    )
+  }
+
+  return (
+    <DashboardShellInner role={role} title={title} subtitle={subtitle} headerActions={headerActions}>
+      {children}
+    </DashboardShellInner>
+  )
+}
+
+function DashboardShellInner({
+  role,
+  title,
+  subtitle,
+  headerActions,
+  actionsSlotRef,
+  children,
+}: {
+  role: WorkspaceRole
+  title: string
+  subtitle?: string
+  headerActions?: ReactNode
+  actionsSlotRef?: (el: HTMLDivElement | null) => void
   children: ReactNode
 }) {
   const { user, signOut } = useAuth()
@@ -362,7 +447,7 @@ export function DashboardShell({
       </header>
 
       {/* Grid utama: Navigasi di KIRI (urutan DOM pertama sesuai bacaan kiri-ke-kanan) + Konten utama pada desktop */}
-      <div className="mx-auto grid max-w-[1440px] lg:grid-cols-[auto_minmax(0,1fr)]">
+      <div className="mx-auto grid w-full max-w-[1440px] lg:grid-cols-[auto_minmax(0,1fr)]">
         {/* NAVIGASI KIRI (Desktop >= 1024px) */}
         <aside
           id="nav-dashboard"
@@ -581,10 +666,10 @@ export function DashboardShell({
           </div>
         </aside>
 
-        <main id="konten-utama" className="min-w-0 px-4 pt-5 pb-safe-nav sm:px-6 lg:px-10 lg:py-8">
+        <main id="konten-utama" className="min-w-0 w-full px-4 pt-5 pb-safe-nav sm:px-6 lg:px-10 lg:py-8">
           {/* Kepala halaman terstruktur */}
           <header className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-line/80 pb-5">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-muted">
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 font-bold ${
@@ -604,7 +689,11 @@ export function DashboardShell({
               {subtitle && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">{subtitle}</p>}
             </div>
 
-            {headerActions && <div className="flex flex-wrap items-center gap-2.5">{headerActions}</div>}
+            {actionsSlotRef ? (
+              <div ref={actionsSlotRef} className="flex flex-wrap items-center gap-2.5" />
+            ) : (
+              headerActions && <div className="flex flex-wrap items-center gap-2.5">{headerActions}</div>
+            )}
           </header>
 
           {children}

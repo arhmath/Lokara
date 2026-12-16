@@ -220,6 +220,44 @@ class LokaraService:
         updated = self.conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
         return _user_dict(updated)
 
+    def reset_password(
+        self,
+        email: str,
+        confirm_name: str,
+        new_password: str,
+        confirm_password: str,
+        confirm_phone: str | None = None,
+        confirm_identity: bool = False,
+    ) -> dict:
+        if not confirm_identity:
+            raise ValidationError("Centang konfirmasi kesadaran penggantian kata sandi terlebih dahulu")
+        if not new_password or len(new_password) < 8:
+            raise ValidationError("Kata sandi baru minimal 8 karakter")
+        if new_password != confirm_password:
+            raise ValidationError("Konfirmasi kata sandi baru tidak cocok")
+
+        clean_email = (email or "").strip().lower()
+        clean_name = (confirm_name or "").strip().lower()
+        if not clean_email or not clean_name:
+            raise ValidationError("Email dan nama lengkap wajib diisi ulang untuk konfirmasi")
+
+        row = self.conn.execute("SELECT * FROM users WHERE email = ?", (clean_email,)).fetchone()
+        stored_name = (row["name"] or "").strip().lower() if row else ""
+        if not row or stored_name != clean_name:
+            raise UnauthorizedError("Konfirmasi identitas akun tidak cocok")
+
+        stored_phone = (row["phone"] or "").strip()
+        if stored_phone and (confirm_phone or "").strip() != stored_phone:
+            raise UnauthorizedError("Konfirmasi identitas akun tidak cocok")
+
+        now = utc_now_iso()
+        self.conn.execute(
+            "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?",
+            (hash_password(new_password), now, row["id"]),
+        )
+        self.conn.commit()
+        return {"ok": True}
+
     # --- Categories ---
 
     def list_categories(self, active_only: bool = True) -> list[dict]:

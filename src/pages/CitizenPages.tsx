@@ -588,8 +588,14 @@ export function CitizenProfilePage() {
   const [phone, setPhone] = useState(user?.phone ?? '')
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
+  const [confirmNewPassword, setConfirmNewPassword] = useState('')
+  const [confirmName, setConfirmName] = useState('')
+  const [confirmEmail, setConfirmEmail] = useState('')
+  const [confirmAware, setConfirmAware] = useState(false)
   const [saved, setSaved] = useState('')
   const [err, setErr] = useState('')
+
+  const changingPassword = Boolean(newPassword || confirmNewPassword || currentPassword)
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault()
@@ -598,7 +604,7 @@ export function CitizenProfilePage() {
       setSaved('')
       return
     }
-    if (newPassword || currentPassword) {
+    if (changingPassword) {
       if (!currentPassword) {
         setErr('Masukkan kata sandi saat ini untuk mengubah kata sandi.')
         setSaved('')
@@ -606,6 +612,24 @@ export function CitizenProfilePage() {
       }
       if (newPassword.length < 8) {
         setErr('Kata sandi baru minimal 8 karakter.')
+        setSaved('')
+        return
+      }
+      if (newPassword !== confirmNewPassword) {
+        setErr('Pengulangan kata sandi baru tidak sama.')
+        setSaved('')
+        return
+      }
+      if (
+        confirmName.trim().toLowerCase() !== (user?.name ?? '').trim().toLowerCase() ||
+        confirmEmail.trim().toLowerCase() !== (user?.email ?? '').trim().toLowerCase()
+      ) {
+        setErr('Tuliskan kembali nama tampilan dan email akun dengan benar sebagai konfirmasi bahwa ini Anda.')
+        setSaved('')
+        return
+      }
+      if (!confirmAware) {
+        setErr('Centang kotak konfirmasi kesadaran mengganti kata sandi terlebih dahulu.')
         setSaved('')
         return
       }
@@ -624,6 +648,10 @@ export function CitizenProfilePage() {
     }
     setCurrentPassword('')
     setNewPassword('')
+    setConfirmNewPassword('')
+    setConfirmName('')
+    setConfirmEmail('')
+    setConfirmAware(false)
     setSaved(newPassword ? 'Profil dan kata sandi berhasil diperbarui.' : 'Profil berhasil disimpan ke server.')
   }
 
@@ -699,7 +727,7 @@ export function CitizenProfilePage() {
 
             <div className="space-y-3 border-t border-line pt-4">
               <p className="text-xs font-bold text-navy">Ubah Kata Sandi (Opsional)</p>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <label htmlFor="prof-cur-pw" className="mb-1 block text-xs font-semibold text-muted">
                     Kata sandi saat ini
@@ -728,7 +756,74 @@ export function CitizenProfilePage() {
                     className={`${inputCls} text-sm`}
                   />
                 </div>
+                <div>
+                  <label htmlFor="prof-new-pw2" className="mb-1 block text-xs font-semibold text-muted">
+                    Ulangi kata sandi baru
+                  </label>
+                  <input
+                    id="prof-new-pw2"
+                    type="password"
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    autoComplete="new-password"
+                    placeholder="Ketik ulang kata sandi baru"
+                    className={`${inputCls} text-sm`}
+                  />
+                </div>
               </div>
+
+              {changingPassword && (
+                <div
+                  role="alert"
+                  className="space-y-3 rounded-2xl border border-amber-300/90 bg-amber-50/90 p-4 text-xs text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+                    <div>
+                      <p className="font-extrabold">Konfirmasi bahwa ini benar-benar Anda</p>
+                      <p className="mt-0.5 leading-relaxed opacity-90">
+                        Tuliskan kembali <strong>nama tampilan</strong> dan <strong>email akun</strong> Anda agar yakin sebelum mengganti kata sandi.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="prof-confirm-name" className="mb-1 block font-bold">
+                        Tuliskan kembali nama
+                      </label>
+                      <input
+                        id="prof-confirm-name"
+                        value={confirmName}
+                        onChange={(e) => setConfirmName(e.target.value)}
+                        placeholder={user?.name ?? 'Nama akun Anda'}
+                        className={`${inputCls} text-sm`}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="prof-confirm-email" className="mb-1 block font-bold">
+                        Tuliskan kembali email
+                      </label>
+                      <input
+                        id="prof-confirm-email"
+                        type="email"
+                        value={confirmEmail}
+                        onChange={(e) => setConfirmEmail(e.target.value)}
+                        placeholder={user?.email ?? 'Email akun Anda'}
+                        className={`${inputCls} text-sm`}
+                      />
+                    </div>
+                  </div>
+                  <label className="flex cursor-pointer items-center gap-2 font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={confirmAware}
+                      onChange={(e) => setConfirmAware(e.target.checked)}
+                      className="size-4 rounded border-amber-400 accent-civic"
+                    />
+                    <span>Saya sadar dan mengonfirmasi ingin mengganti kata sandi akun ini.</span>
+                  </label>
+                </div>
+              )}
             </div>
 
             {err && (

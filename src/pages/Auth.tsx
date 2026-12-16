@@ -1,9 +1,10 @@
 import { Component, Suspense, lazy, useEffect, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { ShieldCheck } from 'lucide-react'
+import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Wordmark, btnGhost, btnPrimary, inputCls } from '../components/ui'
 import type { Spot } from '../components/AuthDrive'
+import { apiFetch } from '../lib/api'
 import { useAuth, type Role } from '../lib/auth'
 
 const AuthDrive = lazy(() => import('../components/AuthDrive'))
@@ -46,11 +47,20 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [show, setShow] = useState(false)
+  const [forgotOpen, setForgotOpen] = useState(false)
+  const [fpName, setFpName] = useState('')
+  const [fpPhone, setFpPhone] = useState('')
+  const [fpPw1, setFpPw1] = useState('')
+  const [fpPw2, setFpPw2] = useState('')
+  const [fpAware, setFpAware] = useState(false)
+  const [fpMsg, setFpMsg] = useState('')
   const [spot, setSpot] = useState<Spot>('idle')
   const [gl] = useState(canWebGL)
 
   useEffect(() => {
     setErr('')
+    setFpMsg('')
+    setForgotOpen(false)
     setSpot('idle')
   }, [mode])
 
@@ -126,6 +136,60 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
     }
     setSpot('done')
     nav('/dashboard', { replace: true })
+  }
+
+  const submitResetPassword = async (e: FormEvent) => {
+    e.preventDefault()
+    setFpMsg('')
+    const cleanEmail = email.trim()
+    const cleanName = fpName.trim()
+    if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) {
+      setErr('Masukkan email akun yang terdaftar terlebih dahulu.')
+      return
+    }
+    if (cleanName.length < 2) {
+      setErr('Tuliskan kembali nama lengkap Anda untuk konfirmasi bahwa ini Anda.')
+      return
+    }
+    if (fpPw1.length < 8) {
+      setErr('Kata sandi baru minimal 8 karakter.')
+      return
+    }
+    if (fpPw1 !== fpPw2) {
+      setErr('Pengulangan kata sandi baru tidak cocok.')
+      return
+    }
+    if (!fpAware) {
+      setErr('Centang kotak konfirmasi kesadaran mengganti kata sandi terlebih dahulu.')
+      return
+    }
+    setErr('')
+    setBusy(true)
+    try {
+      await apiFetch('/api/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: cleanEmail,
+          confirm_name: cleanName,
+          confirm_phone: fpPhone.trim() || undefined,
+          new_password: fpPw1,
+          confirm_password: fpPw2,
+          confirm_identity: fpAware,
+        }),
+      })
+      setFpMsg('Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru.')
+      setPw('')
+      setFpPw1('')
+      setFpPw2('')
+      setFpName('')
+      setFpPhone('')
+      setFpAware(false)
+      setForgotOpen(false)
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : 'Gagal memperbarui kata sandi.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -217,7 +281,115 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
                     : `Minimal 8 karakter (${pw.length}/8).`
                   : 'Autentikasi diproses aman melalui API backend dengan token JWT.'}
               </p>
+              {!reg && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErr('')
+                    setFpMsg('')
+                    setForgotOpen((v) => !v)
+                  }}
+                  className="mt-1.5 text-xs font-bold text-civic underline-offset-4 hover:underline"
+                >
+                  {forgotOpen ? 'Tutup form lupa kata sandi' : 'Lupa kata sandi?'}
+                </button>
+              )}
             </div>
+
+            {!reg && forgotOpen && (
+              <div
+                role="alert"
+                className="space-y-3 rounded-2xl border border-amber-300/90 bg-amber-50/90 p-4 text-xs text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100"
+              >
+                <div className="flex items-start gap-2.5">
+                  <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+                  <div>
+                    <p className="font-extrabold">Konfirmasi bahwa ini saya (Reset Kata Sandi)</p>
+                    <p className="mt-0.5 leading-relaxed opacity-90">
+                      Pastikan Anda benar-benar sadar ingin mengganti kata sandi. Tuliskan kembali <strong>nama terdaftar</strong>, <strong>email</strong> di atas, dan nomor telepon (jika pernah diisi).
+                    </p>
+                  </div>
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="fp-name" className="mb-1 block font-bold">
+                      Tuliskan kembali nama lengkap
+                    </label>
+                    <input
+                      id="fp-name"
+                      value={fpName}
+                      onChange={(e) => setFpName(e.target.value)}
+                      placeholder="Nama sesuai akun"
+                      className={`${inputCls} text-sm`}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="fp-phone" className="mb-1 block font-bold">
+                      Nomor telepon (jika terdaftar)
+                    </label>
+                    <input
+                      id="fp-phone"
+                      type="tel"
+                      value={fpPhone}
+                      onChange={(e) => setFpPhone(e.target.value)}
+                      placeholder="Opsional"
+                      className={`${inputCls} text-sm`}
+                    />
+                  </div>
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="fp-pw1" className="mb-1 block font-bold">
+                      Kata sandi baru (min. 8 karakter)
+                    </label>
+                    <input
+                      id="fp-pw1"
+                      type="password"
+                      value={fpPw1}
+                      onChange={(e) => setFpPw1(e.target.value)}
+                      placeholder="Minimal 8 karakter"
+                      className={`${inputCls} text-sm`}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="fp-pw2" className="mb-1 block font-bold">
+                      Ulangi kata sandi baru
+                    </label>
+                    <input
+                      id="fp-pw2"
+                      type="password"
+                      value={fpPw2}
+                      onChange={(e) => setFpPw2(e.target.value)}
+                      placeholder="Ketik ulang kata sandi baru"
+                      className={`${inputCls} text-sm`}
+                    />
+                  </div>
+                </div>
+                <label className="flex cursor-pointer items-center gap-2 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={fpAware}
+                    onChange={(e) => setFpAware(e.target.checked)}
+                    className="size-4 rounded border-amber-400 accent-civic"
+                  />
+                  <span>Saya sadar dan yakin mengganti kata sandi akun dengan email di atas.</span>
+                </label>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={(e) => void submitResetPassword(e as unknown as FormEvent)}
+                  className={`${btnPrimary} w-full !py-2.5 text-xs`}
+                >
+                  {busy ? 'Menyimpan...' : 'Konfirmasi & Ganti Kata Sandi'}
+                </button>
+              </div>
+            )}
+
+            {fpMsg && (
+              <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+                {fpMsg}
+              </p>
+            )}
 
             <AnimatePresence>
               {err && (

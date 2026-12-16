@@ -227,6 +227,20 @@ def make_handler(service: LokaraService, limiter: RateLimiter, settings: Setting
                 self._send_json(200, {"ok": True})
                 return
 
+            if method == "POST" and path == "/api/auth/reset-password":
+                self._check_rate("auth", settings.auth_rate_limit)
+                body = self._read_json()
+                res = service.reset_password(
+                    email=body.get("email", ""),
+                    confirm_name=body.get("confirm_name", ""),
+                    new_password=body.get("new_password", ""),
+                    confirm_password=body.get("confirm_password", ""),
+                    confirm_phone=body.get("confirm_phone"),
+                    confirm_identity=bool(body.get("confirm_identity", False)),
+                )
+                self._send_json(200, res)
+                return
+
             if method == "GET" and path == "/api/auth/me":
                 user = self._require_user()
                 self._send_json(200, {"user": user})

@@ -57,6 +57,11 @@ class TestAuthAndSecurity(unittest.TestCase):
         with self.assertRaises(UnauthorizedError):
             self.service.authenticate(login_res["token"])
 
+        with self.assertRaises(UnauthorizedError):
+            self.service.reset_password("budi@example.com", "Nama Salah", "ResetPass123", "ResetPass123", "08123456789", True)
+        self.service.reset_password("budi@example.com", "Budi Palu", "ResetPass123", "ResetPass123", "08123456789", True)
+        self.assertIn("token", self.service.login("budi@example.com", "ResetPass123"))
+
     def test_image_validation_and_exif_stripping(self) -> None:
         citizen = self.service.register("Siti", "siti@example.com", "Password123")["user"]
         with self.assertRaises(ValidationError):

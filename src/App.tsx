@@ -1,9 +1,10 @@
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { AuthProvider, useAuth, type Role } from './lib/auth'
 import { ThemeProvider } from './lib/theme'
-import { NavigationSkeleton } from './components/NavigationSkeleton'
+import { NavigationSkeleton, WorkspaceContentSkeleton } from './components/NavigationSkeleton'
+import { PersistentWorkspaceShell, type WorkspaceRole } from './components/dashboard/DashboardShell'
 import Landing from './pages/Landing'
 
 const Auth = lazy(() => import('./pages/Auth'))
@@ -47,6 +48,13 @@ function Guard({ children, allowRole }: { children: ReactNode; allowRole?: Role 
   const { user, ready } = useAuth()
   const loc = useLocation()
   if (!ready && !user) {
+    if (allowRole) {
+      return (
+        <PersistentWorkspaceShell role={allowRole === 'ADMIN' ? 'admin' : 'citizen'} defaultTitle={titleOf(loc.pathname)}>
+          <WorkspaceContentSkeleton />
+        </PersistentWorkspaceShell>
+      )
+    }
     return <NavigationSkeleton pathname={loc.pathname} />
   }
   if (!user) return <Navigate to="/login" state={{ from: loc.pathname }} replace />
@@ -54,6 +62,25 @@ function Guard({ children, allowRole }: { children: ReactNode; allowRole?: Role 
     return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/dashboard'} replace />
   }
   return <>{children}</>
+}
+
+function WorkspaceLayout({ role }: { role: WorkspaceRole }) {
+  const loc = useLocation()
+  const reduce = useReducedMotion()
+  return (
+    <PersistentWorkspaceShell role={role} defaultTitle={titleOf(loc.pathname)}>
+      <Suspense fallback={<WorkspaceContentSkeleton />}>
+        <motion.div
+          key={loc.pathname}
+          initial={reduce ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <Outlet />
+        </motion.div>
+      </Suspense>
+    </PersistentWorkspaceShell>
+  )
 }
 
 const TITLES: [RegExp, string][] = [
@@ -146,22 +173,26 @@ function Shell() {
           <Route path="/register" element={<Auth mode="register" />} />
 
           {/* Area Warga (Mock Role: CITIZEN) */}
-          <Route path="/dashboard" element={<Guard allowRole="CITIZEN"><Dashboard /></Guard>} />
-          <Route path="/dashboard/reports" element={<Guard allowRole="CITIZEN"><CitizenReportsPage /></Guard>} />
-          <Route path="/dashboard/reports/create" element={<Guard allowRole="CITIZEN"><Create /></Guard>} />
-          <Route path="/dashboard/reports/:id" element={<Guard allowRole="CITIZEN"><Detail /></Guard>} />
-          <Route path="/dashboard/map" element={<Guard allowRole="CITIZEN"><CitizenMapPage /></Guard>} />
-          <Route path="/dashboard/notifications" element={<Guard allowRole="CITIZEN"><CitizenNotificationsPage /></Guard>} />
-          <Route path="/dashboard/settings" element={<Guard allowRole="CITIZEN"><CitizenSettingsPage /></Guard>} />
-          <Route path="/dashboard/profile" element={<Guard allowRole="CITIZEN"><CitizenProfilePage /></Guard>} />
+          <Route element={<Guard allowRole="CITIZEN"><WorkspaceLayout role="citizen" /></Guard>}>
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/dashboard/reports" element={<CitizenReportsPage />} />
+            <Route path="/dashboard/reports/create" element={<Create />} />
+            <Route path="/dashboard/reports/:id" element={<Detail />} />
+            <Route path="/dashboard/map" element={<CitizenMapPage />} />
+            <Route path="/dashboard/notifications" element={<CitizenNotificationsPage />} />
+            <Route path="/dashboard/settings" element={<CitizenSettingsPage />} />
+            <Route path="/dashboard/profile" element={<CitizenProfilePage />} />
+          </Route>
 
           {/* Area Admin (Mock Role: ADMIN) */}
-          <Route path="/admin" element={<Guard allowRole="ADMIN"><AdminDashboard /></Guard>} />
-          <Route path="/admin/reports" element={<Guard allowRole="ADMIN"><AdminReportsPage /></Guard>} />
-          <Route path="/admin/reports/:id" element={<Guard allowRole="ADMIN"><Detail /></Guard>} />
-          <Route path="/admin/statistics" element={<Guard allowRole="ADMIN"><AdminStatisticsPage /></Guard>} />
-          <Route path="/admin/categories" element={<Guard allowRole="ADMIN"><AdminCategoriesPage /></Guard>} />
-          <Route path="/admin/settings" element={<Guard allowRole="ADMIN"><AdminSettingsPage /></Guard>} />
+          <Route element={<Guard allowRole="ADMIN"><WorkspaceLayout role="admin" /></Guard>}>
+            <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/admin/reports" element={<AdminReportsPage />} />
+            <Route path="/admin/reports/:id" element={<Detail />} />
+            <Route path="/admin/statistics" element={<AdminStatisticsPage />} />
+            <Route path="/admin/categories" element={<AdminCategoriesPage />} />
+            <Route path="/admin/settings" element={<AdminSettingsPage />} />
+          </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

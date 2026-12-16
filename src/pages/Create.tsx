@@ -1,4 +1,4 @@
-import { useMemo, useState, type DragEvent, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { Camera, LocateFixed, Upload } from 'lucide-react'
@@ -70,12 +70,16 @@ export default function Create() {
   const [photoBlob, setPhotoBlob] = useState<Blob | null>(null)
   const [photoCheck, setPhotoCheck] = useState<PhotoAnalysisResult | null>(null)
   const [analyzing, setAnalyzing] = useState(false)
+  const [demoFilling, setDemoFilling] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [pos, setPos] = useState<[number, number] | null>(null)
   const [manualLocationOnly, setManualLocationOnly] = useState(false)
   const [err, setErr] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [review, setReview] = useState(false)
+  const demoRunRef = useRef(0)
+
+  useEffect(() => () => { demoRunRef.current += 1 }, [])
 
   const done = [
     f.title.trim().length >= 5,
@@ -130,7 +134,11 @@ export default function Create() {
   }
 
   const useDemoReport = async () => {
+    const runId = ++demoRunRef.current
+    const wait = (ms: number) => new Promise((res) => window.setTimeout(res, ms))
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     setErr('')
+    setDemoFilling(true)
     try {
       const res = await fetch('/demo-sampah.jpg')
       const ctype = res.headers.get('content-type') ?? ''
@@ -140,21 +148,69 @@ export default function Create() {
       }
       const rawBlob = await res.blob()
       const { dataUrl, blob } = await shrinkToJpeg(rawBlob)
+      if (demoRunRef.current !== runId) return
+
+      const demoTitle = 'Tumpukan sampah rumah tangga di tepi Jl. Kartini'
+      const demoLoc = 'Dekat pertigaan Jl. Kartini dan Jl. Dewi Sartika'
+      const demoDesc =
+        'Tumpukan kantong sampah dan sisa pasar menumpuk sekitar 3 meter di bahu jalan sejak dua hari terakhir, mulai menimbulkan bau menyengat dan mengganggu pejalan kaki.'
+
+      if (reduced) {
+        setPhoto(dataUrl)
+        setPhotoBlob(blob)
+        setF({
+          title: demoTitle,
+          category: 'Penumpukan sampah di area publik',
+          area: 'Palu Selatan',
+          publicLocationLabel: demoLoc,
+          description: demoDesc,
+        })
+        setManualLocationOnly(false)
+        setPos(AREA_COORDS['Palu Selatan'])
+        await runAiAnalyze(blob, false)
+        return
+      }
+
+      // Isi formulir bertahap agar progres kelengkapan formulir bergerak halus
+      setF({ title: '', category: '', area: '', publicLocationLabel: '', description: '' })
+      setManualLocationOnly(false)
+      setPos(null)
+      setPhotoCheck(null)
+
       setPhoto(dataUrl)
       setPhotoBlob(blob)
-      setF({
-        title: 'Tumpukan sampah rumah tangga di tepi Jl. Kartini',
-        category: 'Tumpukan Sampah',
-        area: 'Palu Selatan',
-        publicLocationLabel: 'Dekat pertigaan Jl. Kartini dan Jl. Dewi Sartika',
-        description:
-          'Tumpukan kantong sampah dan sisa pasar menumpuk sekitar 3 meter di bahu jalan sejak dua hari terakhir, mulai menimbulkan bau menyengat dan mengganggu pejalan kaki.',
-      })
-      setManualLocationOnly(false)
+      await wait(180)
+      if (demoRunRef.current !== runId) return
+
+      for (let i = 4; i <= demoTitle.length; i += 5) {
+        setF((prev) => ({ ...prev, title: demoTitle.slice(0, i) }))
+        await wait(16)
+        if (demoRunRef.current !== runId) return
+      }
+      setF((prev) => ({ ...prev, title: demoTitle }))
+      await wait(140)
+      if (demoRunRef.current !== runId) return
+
+      setF((prev) => ({ ...prev, category: 'Penumpukan sampah di area publik' }))
+      await wait(160)
+      if (demoRunRef.current !== runId) return
+
+      setF((prev) => ({ ...prev, area: 'Palu Selatan', publicLocationLabel: demoLoc }))
       setPos(AREA_COORDS['Palu Selatan'])
+      await wait(180)
+      if (demoRunRef.current !== runId) return
+
+      for (let i = 12; i <= demoDesc.length; i += 14) {
+        setF((prev) => ({ ...prev, description: demoDesc.slice(0, i) }))
+        await wait(16)
+        if (demoRunRef.current !== runId) return
+      }
+      setF((prev) => ({ ...prev, description: demoDesc }))
       await runAiAnalyze(blob, false)
     } catch {
       setErr('Gagal memuat foto demo dari public/demo-sampah.jpg.')
+    } finally {
+      if (demoRunRef.current === runId) setDemoFilling(false)
     }
   }
 
@@ -328,11 +384,11 @@ export default function Create() {
               <span className="font-semibold text-muted">Demo juri tanpa isi manual:</span>
               <button
                 type="button"
-                disabled={analyzing}
+                disabled={analyzing || demoFilling}
                 onClick={() => void useDemoReport()}
                 className="min-h-11 rounded-lg border border-civic/35 bg-haze/70 px-3 py-1.5 font-bold text-civic transition-colors hover:bg-civic hover:text-white disabled:opacity-50 sm:min-h-9 sm:px-3 sm:py-1 dark:border-civic/40 dark:bg-blue-950/50 dark:text-blue-200"
               >
-                {analyzing ? 'Mengisi & Menganalisis Demo...' : 'Isi Demo Laporan: Penumpukan Sampah'}
+                {demoFilling ? 'Mengisi Formulir Demo...' : analyzing ? 'Menganalisis Demo...' : 'Isi Demo Laporan: Penumpukan Sampah'}
               </button>
             </div>
 
@@ -578,22 +634,30 @@ export default function Create() {
               </div>
 
               <Tilt className="mt-5 overflow-hidden rounded-2xl border border-line bg-cloud/40 shadow-soft dark:bg-slate-800/70">
-                <div className="grid h-44 place-items-center bg-[#eaf1ff] dark:bg-slate-800">
+                <div className="relative flex h-44 w-full items-center justify-center overflow-hidden bg-[#eaf1ff] dark:bg-slate-800">
                   {photo ? (
-                    <img src={photo} alt="Pratinjau foto laporan" width={400} height={176} className="h-full w-full object-cover" />
+                    <motion.img
+                      key={photo.slice(0, 64)}
+                      src={photo}
+                      alt="Pratinjau foto laporan"
+                      initial={{ opacity: 0, scale: 1.03 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.35 }}
+                      className="block h-full w-full object-cover"
+                    />
                   ) : (
                     <CategoryIsoArt categoryName={f.category || categories[0].name} className="h-28 w-36" />
                   )}
                 </div>
-                <div className="space-y-2 p-5">
+                <div className="relative z-10 space-y-2 bg-white/95 p-5 dark:bg-slate-900/95">
                   <StatusBadge status="Menunggu Verifikasi" />
-                  <h2 className="font-display text-lg font-extrabold text-navy">
+                  <h2 className="break-words font-display text-lg font-extrabold text-navy">
                     {f.title || 'Judul laporan fasilitas akan tampil di sini'}
                   </h2>
-                  <p className="text-xs font-semibold text-civic">
+                  <p className="break-words text-xs font-semibold text-civic">
                     {f.category || 'Kategori belum dipilih'} · {f.area || 'Kecamatan belum dipilih'}
                   </p>
-                  <p className="line-clamp-3 text-xs leading-relaxed text-muted">
+                  <p className="line-clamp-3 break-words text-xs leading-relaxed text-muted">
                     {f.description || 'Deskripsi singkat kondisi fasilitas publik yang perlu ditindaklanjuti.'}
                   </p>
                 </div>
