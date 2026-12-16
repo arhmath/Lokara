@@ -103,7 +103,18 @@ export default function Landing() {
             <div className="min-w-0 lg:col-span-6">
               <div className="relative overflow-hidden rounded-[2rem] border border-line border-b-2 bg-[#e3edff] shadow-lift dark:border-slate-800 dark:bg-slate-900">
                 <div className="h-[300px] sm:h-[360px] lg:h-[400px]">
-                  <Suspense fallback={null}><CityScene className="h-full w-full" /></Suspense>
+                  <Suspense
+                    fallback={
+                      <div role="status" aria-label="Memuat miniatur kota 3D" className="grid h-full w-full place-items-center p-6">
+                        <div className="w-full max-w-xs space-y-3">
+                          <div className="mx-auto h-36 w-52 animate-pulse rounded-2xl bg-white/60 dark:bg-slate-800" />
+                          <div className="mx-auto h-3 w-32 animate-pulse rounded-full bg-white/60 dark:bg-slate-800" />
+                        </div>
+                      </div>
+                    }
+                  >
+                    <CityScene className="h-full w-full" />
+                  </Suspense>
                 </div>
                 <ul className="grid gap-px border-t border-line bg-line sm:grid-cols-3" aria-label="Contoh laporan (data simulasi)">
                   {LIVE.map(([code, title, status, dot, cls]) => (
@@ -121,7 +132,32 @@ export default function Landing() {
 
         {/* Perjalanan laporan: kamera menyusuri miniatur kota mengikuti scroll (3D). */}
         {gl && (
-          <Suspense fallback={<section id="cara" className="h-[60vh]" />}><CityJourney /></Suspense>
+          <Suspense
+            fallback={
+              <section id="cara" role="status" aria-label="Memuat ilustrasi perjalanan laporan 3D" className="relative h-[75vh] overflow-hidden bg-[#e3edff] px-4 py-12 sm:px-6 dark:bg-slate-950">
+                <div className="mx-auto flex h-full max-w-6xl items-end lg:items-center">
+                  <div className="w-full max-w-sm space-y-4 rounded-3xl border border-white/80 bg-white/85 p-6 shadow-lift dark:border-slate-800 dark:bg-slate-900/85">
+                    <div className="flex items-center justify-between">
+                      <div className="h-4 w-16 animate-pulse rounded-full bg-line dark:bg-slate-800" />
+                      <div className="h-6 w-28 animate-pulse rounded-full bg-line dark:bg-slate-800" />
+                    </div>
+                    <div className="h-7 w-3/4 animate-pulse rounded-xl bg-line dark:bg-slate-800" />
+                    <div className="space-y-2">
+                      <div className="h-3.5 w-full animate-pulse rounded-full bg-line/80 dark:bg-slate-800" />
+                      <div className="h-3.5 w-5/6 animate-pulse rounded-full bg-line/80 dark:bg-slate-800" />
+                    </div>
+                    <div className="flex gap-1.5 pt-2">
+                      {[1, 2, 3, 4].map((n) => (
+                        <div key={n} className="h-1.5 flex-1 animate-pulse rounded-full bg-line dark:bg-slate-800" />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </section>
+            }
+          >
+            <CityJourney />
+          </Suspense>
         )}
 
         {/* Cara melapor dengan ikon animasi Lottie */}
@@ -149,7 +185,17 @@ export default function Landing() {
             <p className="mt-4 leading-relaxed text-muted">
               Status hanya berubah setelah ada dasar yang jelas. Pesan yang sekadar diteruskan tidak dihitung sebagai penanganan.
             </p>
-            <Suspense fallback={<div className="mt-6 h-[260px] rounded-2xl border border-line bg-white dark:bg-slate-900" />}>
+            <Suspense
+              fallback={
+                <div role="status" aria-label="Memuat ilustrasi alur status" className="mt-6 space-y-3 rounded-2xl border border-line bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="h-40 animate-pulse rounded-xl bg-cloud dark:bg-slate-800" />
+                  <div className="flex gap-2">
+                    <div className="h-3 w-1/3 animate-pulse rounded-full bg-cloud dark:bg-slate-800" />
+                    <div className="h-3 w-1/4 animate-pulse rounded-full bg-cloud dark:bg-slate-800" />
+                  </div>
+                </div>
+              }
+            >
               <FlowIllustration />
             </Suspense>
           </div>
@@ -189,7 +235,18 @@ export default function Landing() {
             </p>
             <div className="mt-12">
               {gl ? (
-                <Suspense fallback={<div className="h-[420px] rounded-[2rem] border border-line bg-cloud dark:bg-slate-800" />}>
+                <Suspense
+                  fallback={
+                    <div role="status" aria-label="Memuat rak kategori 3D" className="overflow-hidden rounded-[2rem] border border-line bg-cloud p-6 dark:border-slate-800 dark:bg-slate-900">
+                      <div className="h-[240px] animate-pulse rounded-2xl bg-white/70 sm:h-[320px] dark:bg-slate-800" />
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <div key={n} className="h-10 w-28 animate-pulse rounded-xl bg-white/80 dark:bg-slate-800" />
+                        ))}
+                      </div>
+                    </div>
+                  }
+                >
                   <CategoryShelf />
                 </Suspense>
               ) : (

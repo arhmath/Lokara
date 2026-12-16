@@ -43,9 +43,10 @@ export function CitizenReportsPage() {
   const [catFilter, setCatFilter] = useState('ALL')
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards')
 
-  const { reports: mine } = useReportsFeed('my', Boolean(user))
-  const { reports: pub } = useReportsFeed('public', true)
+  const { reports: mine, loading: mineLoading } = useReportsFeed('my', Boolean(user))
+  const { reports: pub, loading: pubLoading } = useReportsFeed('public', true)
   const [includeSim, setIncludeSim] = useState<boolean>(false)
+  const isFeedLoading = (mineLoading && mine.length === 0) || (includeSim && pubLoading && pub.length === 0)
 
   const baseList = useMemo(() => {
     if (!includeSim) return mine
@@ -177,7 +178,21 @@ export function CitizenReportsPage() {
       </section>
 
       {/* Hasil Daftar Laporan */}
-      {filtered.length === 0 ? (
+      {isFeedLoading ? (
+        <div role="status" aria-label="Memuat daftar laporan" className="mt-6 grid gap-4 md:grid-cols-2">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="space-y-3 rounded-2xl border border-line bg-white p-4 shadow-soft dark:bg-slate-900">
+              <div className="flex items-center justify-between gap-2">
+                <div className="h-3.5 w-20 animate-pulse rounded-full bg-line dark:bg-slate-800" />
+                <div className="h-5 w-28 animate-pulse rounded-full bg-line dark:bg-slate-800" />
+              </div>
+              <div className="h-5 w-4/5 animate-pulse rounded-lg bg-line dark:bg-slate-800" />
+              <div className="h-3.5 w-full animate-pulse rounded-full bg-line/70 dark:bg-slate-800" />
+              <div className="h-3 w-1/2 animate-pulse rounded-full bg-line/70 dark:bg-slate-800" />
+            </div>
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="mt-6 rounded-2xl border border-dashed border-line bg-white p-8 text-center shadow-soft dark:bg-slate-900">
           <EmptyCityArt />
           <h2 className="mt-4 font-display text-lg font-extrabold text-navy">
