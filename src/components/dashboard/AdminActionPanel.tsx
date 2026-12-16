@@ -268,7 +268,12 @@ export function AdminActionPanel({
             </div>
 
             {/* Moderasi foto masuk (PRD 12.3 & FR-06) */}
-            {(detail.images ?? []).length > 0 && (
+            {detail.status !== 'Selesai' &&
+              detail.status !== 'Ditolak' &&
+              detail.status !== 'Duplikat' &&
+              nextStatus !== 'Selesai' &&
+              nextStatus !== 'Ditolak' &&
+              (detail.images ?? []).length > 0 && (
               <div className="space-y-2 rounded-2xl border border-line bg-cloud/40 p-3 text-xs dark:bg-slate-800/40">
                 <p className="font-bold text-navy">Moderasi Foto Laporan ({detail.images!.length})</p>
                 {detail.images!.map((img) => (
@@ -298,7 +303,12 @@ export function AdminActionPanel({
             )}
 
             {/* Kandidat duplikat */}
-            {duplicateCandidates.length > 0 && detail.status !== 'Duplikat' && (
+            {duplicateCandidates.length > 0 &&
+              detail.status !== 'Duplikat' &&
+              detail.status !== 'Selesai' &&
+              detail.status !== 'Ditolak' &&
+              nextStatus !== 'Selesai' &&
+              nextStatus !== 'Ditolak' && (
               <div className="rounded-2xl border border-amber-300/80 bg-amber-50/90 p-3.5 text-xs text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-200">
                 <p className="flex items-center gap-1.5 font-bold">
                   <CopyCheck className="size-4 text-amber-700 dark:text-amber-300" aria-hidden="true" />
@@ -327,7 +337,7 @@ export function AdminActionPanel({
               </div>
             )}
 
-            {detail.status === 'Menunggu Verifikasi' && (
+            {detail.status === 'Menunggu Verifikasi' && nextStatus === 'Menunggu Verifikasi' && (
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"

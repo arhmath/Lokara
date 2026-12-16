@@ -188,8 +188,13 @@ export default function Dashboard() {
           <div className="min-w-0 lg:col-span-6">
             <Suspense
               fallback={
-                <div className="grid h-72 place-items-center rounded-2xl border border-line bg-haze text-xs font-semibold text-muted sm:h-80 lg:h-full lg:min-h-[300px]">
-                  Memuat maket kota isometrik 3D...
+                <div role="status" aria-label="Memuat maket kota isometrik 3D" className="flex h-72 flex-col justify-between rounded-2xl border border-line bg-haze/70 p-5 sm:h-80 lg:h-full lg:min-h-[300px] dark:bg-slate-800/70">
+                  <div className="h-4 w-44 animate-pulse rounded-full bg-white/70 dark:bg-slate-700" />
+                  <div className="mx-auto h-36 w-52 animate-pulse rounded-2xl bg-white/60 dark:bg-slate-700" />
+                  <div className="flex gap-2">
+                    <div className="h-8 w-20 animate-pulse rounded-xl bg-white/70 dark:bg-slate-700" />
+                    <div className="h-8 w-20 animate-pulse rounded-xl bg-white/70 dark:bg-slate-700" />
+                  </div>
                 </div>
               }
             >
@@ -266,10 +271,14 @@ export default function Dashboard() {
                   <span>{cardItem.label}</span>
                   {Icon && <Icon className="size-4" aria-hidden="true" />}
                 </div>
-                <CountUp
-                  to={cardItem.val}
-                  className={`mt-2 block font-display text-3xl font-extrabold tabular-nums sm:text-4xl ${cardItem.numCls}`}
-                />
+                {uiState === 'loading' ? (
+                  <span className="mt-2 block h-9 w-16 animate-pulse rounded-xl bg-line dark:bg-slate-800" />
+                ) : (
+                  <CountUp
+                    to={cardItem.val}
+                    className={`mt-2 block font-display text-3xl font-extrabold tabular-nums sm:text-4xl ${cardItem.numCls}`}
+                  />
+                )}
                 <span className="mt-1 block text-xs text-muted">{cardItem.hint}</span>
               </motion.button>
             )

@@ -28,7 +28,7 @@ const HANDLING: Status[] = ['Dalam Koordinasi', 'Dalam Penanganan']
 
 export default function AdminDashboard() {
   const rootRef = useRef<HTMLDivElement>(null)
-  const { reports, reload } = useReportsFeed('admin', true)
+  const { reports, loading, reload } = useReportsFeed('admin', true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [preset, setPreset] = useState<CameraPreset>('overview')
   const [toast, setToast] = useState('')
@@ -147,8 +147,13 @@ export default function AdminDashboard() {
           <div className="min-w-0 lg:col-span-6">
             <Suspense
               fallback={
-                <div className="grid h-72 place-items-center rounded-2xl border border-line bg-haze text-xs font-semibold text-muted sm:h-80 lg:h-full lg:min-h-[280px]">
-                  Memuat maket konsol 3D...
+                <div role="status" aria-label="Memuat maket konsol 3D" className="flex h-72 flex-col justify-between rounded-2xl border border-line bg-haze/70 p-5 sm:h-80 lg:h-full lg:min-h-[280px] dark:bg-slate-800/70">
+                  <div className="h-4 w-40 animate-pulse rounded-full bg-white/70 dark:bg-slate-700" />
+                  <div className="mx-auto h-36 w-52 animate-pulse rounded-2xl bg-white/60 dark:bg-slate-700" />
+                  <div className="flex gap-2">
+                    <div className="h-8 w-20 animate-pulse rounded-xl bg-white/70 dark:bg-slate-700" />
+                    <div className="h-8 w-20 animate-pulse rounded-xl bg-white/70 dark:bg-slate-700" />
+                  </div>
                 </div>
               }
             >
@@ -185,7 +190,11 @@ export default function AdminDashboard() {
                   {Icon && <Icon className="size-4" aria-hidden="true" />}
                 </dt>
                 <dd className={`mt-2 font-display text-3xl font-extrabold tabular-nums sm:text-4xl ${m.cls}`}>
-                  <CountUp to={m.val} />
+                  {loading && reports.length === 0 ? (
+                    <span className="inline-block h-9 w-16 animate-pulse rounded-xl bg-line dark:bg-slate-800" />
+                  ) : (
+                    <CountUp to={m.val} />
+                  )}
                 </dd>
                 <span className="mt-1 block text-xs text-muted">{m.note}</span>
               </motion.div>
@@ -220,7 +229,20 @@ export default function AdminDashboard() {
             </Link>
           }
         >
-          {triageList.length ? (
+          {loading && reports.length === 0 ? (
+            <div role="status" aria-label="Memuat antrean tinjauan segera" className="space-y-3 py-1">
+              {[1, 2, 3].map((n) => (
+                <div key={n} className="space-y-2 rounded-2xl border border-line bg-cloud/50 p-4 dark:bg-slate-800/50">
+                  <div className="flex gap-2">
+                    <div className="h-4 w-16 animate-pulse rounded-full bg-line dark:bg-slate-700" />
+                    <div className="h-4 w-28 animate-pulse rounded-full bg-line dark:bg-slate-700" />
+                  </div>
+                  <div className="h-4 w-3/4 animate-pulse rounded-lg bg-line dark:bg-slate-700" />
+                  <div className="h-3 w-1/2 animate-pulse rounded-full bg-line/80 dark:bg-slate-700" />
+                </div>
+              ))}
+            </div>
+          ) : triageList.length ? (
             <ul className="divide-y divide-line">
               {triageList.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">

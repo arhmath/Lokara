@@ -110,8 +110,13 @@ export function TwinSection({
         {(view === 'split' || view === '3d') && (
           <Suspense
             fallback={
-              <div className="grid h-[360px] place-items-center rounded-2xl border border-line bg-haze text-sm font-medium text-muted sm:h-[420px]">
-                Memuat peta Kota Palu 3D...
+              <div role="status" aria-label="Memuat peta Kota Palu 3D" className="flex h-[360px] flex-col justify-between rounded-2xl border border-line bg-haze/70 p-5 sm:h-[420px] dark:bg-slate-800/70">
+                <div className="h-4 w-44 animate-pulse rounded-full bg-white/70 dark:bg-slate-700" />
+                <div className="mx-auto h-44 w-64 animate-pulse rounded-2xl bg-white/60 dark:bg-slate-700" />
+                <div className="flex gap-2">
+                  <div className="h-8 w-24 animate-pulse rounded-xl bg-white/70 dark:bg-slate-700" />
+                  <div className="h-8 w-24 animate-pulse rounded-xl bg-white/70 dark:bg-slate-700" />
+                </div>
               </div>
             }
           >

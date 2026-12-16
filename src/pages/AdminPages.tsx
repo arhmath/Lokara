@@ -49,7 +49,7 @@ import {
 /** Halaman /admin/reports: Meja manajemen & verifikasi laporan lengkap (FR-08, FR-09, FR-10). */
 export function AdminReportsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const { reports, reload } = useReportsFeed('admin', true)
+  const { reports, loading, reload } = useReportsFeed('admin', true)
 
   const [q, setQ] = useState('')
   const [areaFilter, setAreaFilter] = useState('ALL')
@@ -201,17 +201,41 @@ export function AdminReportsPage() {
       </section>
 
       <div className="grid gap-6 xl:grid-cols-12">
-        <AdminQueueTable
-          reports={filtered}
-          selectedId={selected?.id ?? null}
-          onSelect={(r) => setSelectedId(r.id)}
-          onResetFilters={resetFilters}
-        />
-        <AdminActionPanel
-          selected={selected}
-          allReports={reports}
-          onUpdated={() => void reload()}
-        />
+        {loading && reports.length === 0 ? (
+          <>
+            <div role="status" aria-label="Memuat antrean laporan admin" className="space-y-3 rounded-2xl border border-line bg-white p-5 xl:col-span-7 dark:bg-slate-900">
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="space-y-2 rounded-2xl border border-line bg-cloud/50 p-4 dark:bg-slate-800/50">
+                  <div className="flex gap-2">
+                    <div className="h-4 w-20 animate-pulse rounded-full bg-line dark:bg-slate-700" />
+                    <div className="h-4 w-28 animate-pulse rounded-full bg-line dark:bg-slate-700" />
+                  </div>
+                  <div className="h-4 w-3/4 animate-pulse rounded-lg bg-line dark:bg-slate-700" />
+                  <div className="h-3 w-1/2 animate-pulse rounded-full bg-line/80 dark:bg-slate-700" />
+                </div>
+              ))}
+            </div>
+            <div role="status" aria-label="Memuat panel aksi admin" className="space-y-4 rounded-2xl border border-line bg-white p-5 xl:col-span-5 dark:bg-slate-900">
+              <div className="h-5 w-40 animate-pulse rounded-lg bg-line dark:bg-slate-800" />
+              <div className="h-24 animate-pulse rounded-2xl bg-line/80 dark:bg-slate-800" />
+              <div className="h-36 animate-pulse rounded-2xl bg-line/70 dark:bg-slate-800" />
+            </div>
+          </>
+        ) : (
+          <>
+            <AdminQueueTable
+              reports={filtered}
+              selectedId={selected?.id ?? null}
+              onSelect={(r) => setSelectedId(r.id)}
+              onResetFilters={resetFilters}
+            />
+            <AdminActionPanel
+              selected={selected}
+              allReports={reports}
+              onUpdated={() => void reload()}
+            />
+          </>
+        )}
       </div>
     </DashboardShell>
   )
@@ -219,7 +243,7 @@ export function AdminReportsPage() {
 
 /** Halaman /admin/statistics: Statistik & sebaran laporan (FR-07 & FR-11). */
 export function AdminStatisticsPage() {
-  const { reports } = useReportsFeed('admin', true)
+  const { reports, loading } = useReportsFeed('admin', true)
   const [selectedArea, setSelectedArea] = useState<string | null>(null)
 
   const scoped = useMemo(
@@ -328,8 +352,14 @@ export function AdminStatisticsPage() {
                 </span>
               </div>
               <p className={`mt-3 font-display text-3xl font-extrabold tracking-tight tabular-nums ${cardItem.accent}`}>
-                <CountUp to={cardItem.value} />
-                {cardItem.suffix}
+                {loading && reports.length === 0 ? (
+                  <span className="inline-block h-9 w-16 animate-pulse rounded-xl bg-line dark:bg-slate-800" />
+                ) : (
+                  <>
+                    <CountUp to={cardItem.value} />
+                    {cardItem.suffix}
+                  </>
+                )}
               </p>
               <p className="mt-1 text-xs font-medium text-muted">{cardItem.hint}</p>
             </motion.div>
