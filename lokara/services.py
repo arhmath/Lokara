@@ -1,6 +1,7 @@
 """Core domain services implementing PRD FR-01 through FR-12 and NFR privacy/security rules."""
 
 from datetime import datetime, timedelta, timezone
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -11,6 +12,7 @@ import uuid
 
 from ai_service.analyzer import haversine_meters
 from lokara.ai_client import AIClient
+from lokara.cache import create_redis_client
 from lokara.config import Settings
 from lokara.constants import (
     PALU_REGIONS,
@@ -79,7 +81,7 @@ def _generalize_coord(val: float | None, generalized: bool) -> float | None:
 
 
 class LokaraService:
-    def __init__(self, conn, settings: Settings, ai_client: AIClient | None = None, storage=None) -> None:
+    def __init__(self, conn, settings: Settings, ai_client: AIClient | None = None, storage=None, cache=None) -> None:
         self.conn = conn
         self.settings = settings
         self.ai_client = ai_client or AIClient(
@@ -88,6 +90,21 @@ class LokaraService:
             api_key=settings.ai_api_key,
         )
         self.storage = storage or create_object_storage(settings)
+        self.cache = cache if cache is not None else create_redis_client(settings)
+
+    def _reports_cache_version(self) -> int:
+        if self.cache is None:
+            return 0
+        val = self.cache.get_json("lokara:v:reports")
+        return int(val) if isinstance(val, int) else 0
+
+    def _bump_reports_cache(self) -> None:
+        if self.cache is not None:
+            self.cache.incr("lokara:v:reports")
+
+    def _invalidate_categories_cache(self) -> None:
+        if self.cache is not None:
+            self.cache.delete("lokara:categories:active", "lokara:categories:all")
 
     # --- Auth & Profile (FR-01) ---
 
@@ -143,6 +160,9 @@ class LokaraService:
                 (jti, exp),
             )
             self.conn.commit()
+            ttl = exp - int(time.time())
+            if self.cache is not None and ttl > 0:
+                self.cache.set_flag(f"lokara:revoked:{jti}", ttl)
 
     def authenticate(self, token: str) -> dict:
         if not token:
@@ -151,9 +171,14 @@ class LokaraService:
             payload = decode_access_token(token, self.settings.jwt_secret)
         except Exception as exc:
             raise UnauthorizedError("Invalid or expired token") from exc
-        revoked = self.conn.execute("SELECT 1 FROM revoked_tokens WHERE jti = ?", (payload.get("jti"),)).fetchone()
-        if revoked:
+        jti = payload.get("jti")
+        revoked_cached = self.cache.exists(f"lokara:revoked:{jti}") if (self.cache is not None and jti) else None
+        if revoked_cached is True:
             raise UnauthorizedError("Token has been revoked")
+        if revoked_cached is None:
+            revoked = self.conn.execute("SELECT 1 FROM revoked_tokens WHERE jti = ?", (jti,)).fetchone()
+            if revoked:
+                raise UnauthorizedError("Token has been revoked")
         user = self.conn.execute("SELECT * FROM users WHERE id = ?", (payload.get("sub"),)).fetchone()
         if not user:
             raise UnauthorizedError("User no longer exists")
@@ -198,12 +223,18 @@ class LokaraService:
     # --- Categories ---
 
     def list_categories(self, active_only: bool = True) -> list[dict]:
+        cache_key = f"lokara:categories:{'active' if active_only else 'all'}"
+        if self.cache is not None:
+            cached = self.cache.get_json(cache_key)
+            if isinstance(cached, list):
+                return cached
+
         sql = "SELECT * FROM categories"
         if active_only:
             sql += " WHERE is_active = 1"
         sql += " ORDER BY created_at ASC, name ASC"
         rows = self.conn.execute(sql).fetchall()
-        return [
+        items = [
             {
                 "id": r["id"],
                 "slug": r["slug"],
@@ -214,6 +245,9 @@ class LokaraService:
             }
             for r in rows
         ]
+        if self.cache is not None:
+            self.cache.set_json(cache_key, items, ttl_seconds=300)
+        return items
 
     def create_category(self, name: str, description: str, is_ai_supported: bool = False) -> dict:
         name = (name or "").strip()
@@ -233,6 +267,7 @@ class LokaraService:
             (cat_id, slug, name, description, 1 if is_ai_supported else 0, now),
         )
         self.conn.commit()
+        self._invalidate_categories_cache()
         return self.get_category(cat_id)
 
     def update_category(self, category_id: str, **fields) -> dict:
@@ -253,6 +288,7 @@ class LokaraService:
             clause = ", ".join(f"{k} = ?" for k in allowed)
             self.conn.execute(f"UPDATE categories SET {clause} WHERE id = ?", (*allowed.values(), category_id))
             self.conn.commit()
+            self._invalidate_categories_cache()
         return self.get_category(category_id)
 
     def get_category(self, category_id: str) -> dict:
@@ -464,6 +500,7 @@ class LokaraService:
             f"Laporan '{title}' telah diterima dan menunggu verifikasi admin.",
         )
         self.conn.commit()
+        self._bump_reports_cache()
         return self.get_my_report(user_id, report_id)
 
     def _serialize_report_summary(self, row: sqlite3.Row, include_private: bool = False) -> dict:
@@ -588,6 +625,19 @@ class LokaraService:
         return where, params
 
     def list_reports(self, **kwargs) -> dict:
+        cache_key = None
+        if (
+            self.cache is not None
+            and kwargs.get("public_only", False)
+            and not kwargs.get("include_private", False)
+            and not kwargs.get("user_id")
+        ):
+            digest = hashlib.sha1(json.dumps(kwargs, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
+            cache_key = f"lokara:reports:v{self._reports_cache_version()}:{digest}"
+            cached = self.cache.get_json(cache_key)
+            if isinstance(cached, dict):
+                return cached
+
         limit = min(100, max(1, int(kwargs.pop("limit", 20))))
         offset = max(0, int(kwargs.pop("offset", 0)))
         include_private = bool(kwargs.pop("include_private", False))
@@ -641,12 +691,15 @@ class LokaraService:
                     item["distance_meters"] = round(dist, 1)
                     matched.append(item)
             matched.sort(key=lambda x: x["distance_meters"])
-            return {
+            result = {
                 "total": len(matched),
                 "limit": limit,
                 "offset": offset,
                 "items": matched[offset : offset + limit],
             }
+            if cache_key is not None:
+                self.cache.set_json(cache_key, result, ttl_seconds=30)
+            return result
 
         total = self.conn.execute(
             f"SELECT COUNT(*) AS cnt FROM reports r JOIN categories c ON c.id = r.category_id {where}",
@@ -666,12 +719,15 @@ class LokaraService:
             (*params, limit, offset),
         ).fetchall()
 
-        return {
+        result = {
             "total": total,
             "limit": limit,
             "offset": offset,
             "items": [self._serialize_report_summary(r, include_private=include_private) for r in rows],
         }
+        if cache_key is not None:
+            self.cache.set_json(cache_key, result, ttl_seconds=30)
+        return result
 
     def _load_report_detail(self, id_or_code: str, include_private: bool = False) -> dict:
         row = self.conn.execute(
@@ -825,6 +881,7 @@ class LokaraService:
             clause = ", ".join(f"{k} = ?" for k in updates)
             self.conn.execute(f"UPDATE reports SET {clause} WHERE id = ?", (*updates.values(), report_id))
             self.conn.commit()
+            self._bump_reports_cache()
         return self.get_admin_report(report_id)
 
     def change_report_status(
@@ -898,6 +955,7 @@ class LokaraService:
             f"Status berubah dari {old_status} menjadi {new_status}. Catatan: {note}",
         )
         self.conn.commit()
+        self._bump_reports_cache()
         return self.get_admin_report(report_id)
 
     def add_follow_up(
@@ -953,6 +1011,7 @@ class LokaraService:
                 f"{responsible_party} ({coordination_status}): {description}",
             )
         self.conn.commit()
+        self._bump_reports_cache()
         return self.get_admin_report(report_id)
 
     def upload_report_image(
@@ -1003,6 +1062,7 @@ class LokaraService:
             ),
         )
         self.conn.commit()
+        self._bump_reports_cache()
         return {
             "id": img_id,
             "storage_key": stored.storage_key,
@@ -1022,6 +1082,7 @@ class LokaraService:
             (moderation_status, image_id),
         )
         self.conn.commit()
+        self._bump_reports_cache()
         return {"id": image_id, "moderation_status": moderation_status}
 
     def authorize_file_access(self, storage_key: str, user: dict | None) -> str:
@@ -1108,6 +1169,13 @@ class LokaraService:
         }
 
     def get_public_statistics(self, include_demo: bool = False) -> dict:
+        cache_key = None
+        if self.cache is not None:
+            cache_key = f"lokara:stats:v{self._reports_cache_version()}:{int(include_demo)}"
+            cached = self.cache.get_json(cache_key)
+            if isinstance(cached, dict):
+                return cached
+
         real_stats = self._compute_stats(include_demo=False)
         demo_count = self.conn.execute("SELECT COUNT(*) AS cnt FROM reports WHERE is_demo = 1").fetchone()["cnt"]
         result = {
@@ -1121,6 +1189,8 @@ class LokaraService:
         }
         if include_demo:
             result["combined_with_demo"] = self._compute_stats(include_demo=True)
+        if cache_key is not None:
+            self.cache.set_json(cache_key, result, ttl_seconds=60)
         return result
 
     def get_admin_dashboard(self) -> dict:
@@ -1234,6 +1304,7 @@ class LokaraService:
             raise ConflictError("Only unverified or rejected reports can be deleted")
         deleted_files = self._delete_report_and_files(row["id"])
         self.conn.commit()
+        self._bump_reports_cache()
         return {"deleted": True, "id": row["id"], "deleted_files": deleted_files}
 
     def run_retention_cleanup(self, retention_days: int | None = None) -> dict:
@@ -1252,6 +1323,8 @@ class LokaraService:
         cur = self.conn.execute("DELETE FROM revoked_tokens WHERE expires_at < ?", (int(time.time()),))
         rl_cur = self.conn.execute("DELETE FROM rate_limits WHERE window_start < ?", (int(time.time()) - 3600,))
         self.conn.commit()
+        if expired_ids:
+            self._bump_reports_cache()
         return {
             "retention_days": days,
             "cutoff": cutoff_iso,

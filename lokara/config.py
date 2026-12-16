@@ -25,6 +25,8 @@ class Settings:
     supabase_url: str = os.getenv("LOKARA_SUPABASE_URL", "")
     supabase_service_key: str = os.getenv("LOKARA_SUPABASE_SERVICE_KEY", "")
     supabase_storage_bucket: str = os.getenv("LOKARA_SUPABASE_BUCKET", "lokara-evidence")
+    upstash_redis_rest_url: str = os.getenv("UPSTASH_REDIS_REST_URL", "")
+    upstash_redis_rest_token: str = os.getenv("UPSTASH_REDIS_REST_TOKEN", "")
     enable_postgis: bool = os.getenv("LOKARA_ENABLE_POSTGIS", "true").lower() in ("1", "true", "yes")
 
     def effective_dsn(self) -> str:

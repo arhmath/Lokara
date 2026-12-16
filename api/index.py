@@ -26,7 +26,7 @@ _conn = create_connection(_settings.effective_dsn())
 init_db(_conn, enable_postgis=_settings.enable_postgis)
 ensure_user(_conn, "Juri Lomba (Demo)", "juri@lokara.id", os.getenv("LOKARA_DEMO_PASSWORD", "LokaraDemo2026!"), "CITIZEN")
 _service = LokaraService(_conn, _settings)
-_limiter = PersistentRateLimiter(_conn)
+_limiter = PersistentRateLimiter(_conn, redis_client=_service.cache)
 _BaseHandler = make_handler(_service, _limiter, _settings)
 
 

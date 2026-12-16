@@ -68,13 +68,19 @@ class RateLimiter:
 
 
 class PersistentRateLimiter:
-    """Database-backed fixed-window rate limiter shared across workers and restarts."""
+    """Rate limiter using Upstash Redis when configured, falling back to database."""
 
-    def __init__(self, conn) -> None:
+    def __init__(self, conn, redis_client=None) -> None:
         self._conn = conn
+        self._redis = redis_client
         self._lock = threading.Lock()
 
     def allow(self, key: str, limit: int, window_seconds: int) -> tuple[bool, int]:
+        if self._redis is not None:
+            res = self._redis.rate_limit(key, limit, window_seconds)
+            if res is not None:
+                return res
+
         now = int(time.time())
         window_start = now - (now % window_seconds)
         with self._lock:

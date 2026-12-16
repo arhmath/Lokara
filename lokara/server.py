@@ -545,7 +545,7 @@ def create_app_server(settings: Settings | None = None, ai_client: AIClient | No
     init_db(conn, enable_postgis=settings.enable_postgis)
     ensure_user(conn, "Juri Lomba (Demo)", "juri@lokara.id", os.getenv("LOKARA_DEMO_PASSWORD", "LokaraDemo2026!"), "CITIZEN")
     service = LokaraService(conn, settings, ai_client=ai_client)
-    limiter = PersistentRateLimiter(conn)
+    limiter = PersistentRateLimiter(conn, redis_client=service.cache)
     handler = make_handler(service, limiter, settings)
     server = ThreadingHTTPServer((settings.host, settings.port), handler)
     return server, service, conn
