@@ -772,7 +772,7 @@ export function CitizenProfilePage() {
                 </div>
                 <div>
                   <label htmlFor="prof-new-pw" className="mb-1 block text-xs font-semibold text-muted">
-                    Kata sandi baru (min. 8 karakter)
+                    Kata sandi baru
                   </label>
                   <input
                     id="prof-new-pw"

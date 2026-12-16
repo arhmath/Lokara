@@ -340,7 +340,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   <div>
                     <label htmlFor="fp-pw1" className="mb-1 block font-bold">
-                      Kata sandi baru (min. 8 karakter)
+                      Kata sandi baru
                     </label>
                     <input
                       id="fp-pw1"
