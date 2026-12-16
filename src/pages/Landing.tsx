@@ -84,10 +84,6 @@ export default function Landing() {
           <div className="bg-grid pointer-events-none absolute inset-0" aria-hidden="true" />
           <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-8 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:pb-24 lg:pt-14">
             <div className="min-w-0 lg:col-span-6">
-              <p className="hero-in inline-flex items-center gap-2 rounded-full border border-amber-300/60 bg-white px-3 py-1 text-xs font-semibold text-navy shadow-soft dark:border-amber-500/30 dark:bg-slate-900">
-                <span className="size-2 rounded-full bg-amber" aria-hidden="true" />
-                Pelaporan fasilitas publik di Kota Palu, Sulteng
-              </p>
               <SplitWords as="h1" delay={0.15} className="mt-5 font-display text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.4rem]" text="Suara warga, tepat di titik masalahnya." />
               <p className="hero-in mt-5 max-w-md text-lg leading-relaxed text-muted">
                 Laporkan jalan berlubang, lampu mati, atau drainase tersumbat, lalu pantau setiap tindak lanjutnya sampai selesai.
