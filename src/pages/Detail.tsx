@@ -58,9 +58,25 @@ export default function Detail() {
 
   if (loading) {
     const skel = (
-      <div role="status" className="space-y-4">
-        <div className="h-24 animate-pulse rounded-2xl bg-white dark:bg-slate-900" />
-        <div className="h-64 animate-pulse rounded-2xl bg-white dark:bg-slate-900" />
+      <div role="status" aria-label="Memuat rincian laporan" className="grid gap-6 lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-8">
+          <div className="space-y-3 rounded-2xl border border-line bg-white p-6 dark:bg-slate-900">
+            <div className="flex gap-2">
+              <div className="h-5 w-24 animate-pulse rounded-full bg-line dark:bg-slate-800" />
+              <div className="h-5 w-28 animate-pulse rounded-full bg-line dark:bg-slate-800" />
+            </div>
+            <div className="h-7 w-3/4 animate-pulse rounded-xl bg-line dark:bg-slate-800" />
+            <div className="h-56 w-full animate-pulse rounded-2xl bg-line/80 dark:bg-slate-800" />
+            <div className="space-y-2 pt-2">
+              <div className="h-4 w-full animate-pulse rounded-full bg-line/80 dark:bg-slate-800" />
+              <div className="h-4 w-5/6 animate-pulse rounded-full bg-line/80 dark:bg-slate-800" />
+            </div>
+          </div>
+        </div>
+        <div className="space-y-4 lg:col-span-4">
+          <div className="h-48 animate-pulse rounded-2xl border border-line bg-white dark:bg-slate-900" />
+          <div className="h-32 animate-pulse rounded-2xl border border-line bg-white dark:bg-slate-900" />
+        </div>
       </div>
     )
     if (inCitizenShell || inAdminShell) {

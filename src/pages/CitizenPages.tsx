@@ -363,7 +363,7 @@ export function CitizenMapPage() {
   const [status, setStatus] = useState<'ALL' | Status>('ALL')
   const [preset, setPreset] = useState<CameraPreset>('overview')
 
-  const { reports: allPublic } = useReportsFeed('public', true)
+  const { reports: allPublic, loading: mapLoading } = useReportsFeed('public', true)
   const publicReports = useMemo(
     () => allPublic.filter((r) => r.visibility !== 'RESTRICTED'),
     [allPublic],
@@ -468,7 +468,20 @@ export function CitizenMapPage() {
         accentTop="civic"
         className="mt-6"
       >
-        {filtered.length ? (
+        {mapLoading && allPublic.length === 0 ? (
+          <div role="status" aria-label="Memuat daftar titik laporan" className="grid gap-3 md:grid-cols-2">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="space-y-2 rounded-2xl border border-line bg-cloud/50 p-4 dark:bg-slate-800/50">
+                <div className="flex gap-2">
+                  <div className="h-4 w-20 animate-pulse rounded-full bg-line dark:bg-slate-700" />
+                  <div className="h-4 w-28 animate-pulse rounded-full bg-line dark:bg-slate-700" />
+                </div>
+                <div className="h-4 w-3/4 animate-pulse rounded-lg bg-line dark:bg-slate-700" />
+                <div className="h-3 w-1/2 animate-pulse rounded-full bg-line/80 dark:bg-slate-700" />
+              </div>
+            ))}
+          </div>
+        ) : filtered.length ? (
           <ul className="grid gap-3 md:grid-cols-2">
             {filtered.map((r) => {
               const isSelected = r.id === selected?.id

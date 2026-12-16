@@ -15,15 +15,21 @@ export const inputCls = 'w-full min-h-11 rounded-xl border border-line bg-white 
 export function AuthImg({
   src,
   alt,
+  className = '',
+  onLoad,
+  onError,
   ...rest
 }: ImgHTMLAttributes<HTMLImageElement> & { src: string; alt: string }) {
   const [resolved, setResolved] = useState<string>(src.startsWith('/api/files/') && getToken() ? '' : src)
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
+    setLoaded(false)
     if (!src.startsWith('/api/files/') || !getToken()) {
       setResolved(src)
       return
     }
+    setResolved('')
     const ctrl = new AbortController()
     let objUrl = ''
     fetchAuthorizedBlobUrl(src, ctrl.signal)
@@ -40,8 +46,23 @@ export function AuthImg({
     }
   }, [src])
 
-  if (!resolved) return <div className={rest.className} aria-label={alt} />
-  return <img src={resolved} alt={alt} {...rest} />
+  if (!resolved) return <div role="status" aria-label={`Memuat ${alt}`} className={`${className} animate-pulse bg-line dark:bg-slate-800`} />
+  return (
+    <img
+      src={resolved}
+      alt={alt}
+      {...rest}
+      onLoad={(e) => {
+        setLoaded(true)
+        onLoad?.(e)
+      }}
+      onError={(e) => {
+        setLoaded(true)
+        onError?.(e)
+      }}
+      className={`${className} ${loaded ? '' : 'animate-pulse bg-line dark:bg-slate-800'}`}
+    />
+  )
 }
 
 export function Wordmark({ light = false }: { light?: boolean }) {
