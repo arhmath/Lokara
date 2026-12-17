@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { AuthProvider, useAuth, type Role } from './lib/auth'
@@ -119,6 +119,95 @@ const zoneOf = (path: string) =>
         ? 'auth'
         : 'public'
 
+function IntroSplash({ onDone }: { onDone: () => void }) {
+  useEffect(() => {
+    const t = window.setTimeout(onDone, 1350)
+    return () => window.clearTimeout(t)
+  }, [onDone])
+
+  return (
+    <motion.div
+      role="status"
+      aria-label="Memuat LOKARA"
+      initial={{ y: '0%' }}
+      exit={{
+        y: '-106%',
+        transition: { duration: 0.6, ease: [0.76, 0, 0.24, 1] },
+      }}
+      onClick={onDone}
+      className="fixed inset-0 z-[110] grid place-items-center bg-[#172b4d] text-white select-none dark:bg-slate-950"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 -bottom-[6vw] h-[6vw] rounded-b-[100%] bg-[#172b4d] dark:bg-slate-950"
+      />
+
+      <div className="relative flex flex-col items-center px-6 text-center">
+        {/* Gelombang titik lokasi + logo jatuh presisi seperti pin peta */}
+        <div className="relative grid size-24 place-items-center">
+          <motion.span
+            aria-hidden="true"
+            initial={{ scale: 0.5, opacity: 0 }}
+            animate={{ scale: [0.55, 1.45], opacity: [0.55, 0] }}
+            transition={{ duration: 1.05, delay: 0.18, ease: 'easeOut' }}
+            className="absolute inset-0 rounded-3xl border-2 border-blue-400/60 dark:border-amber-400/50"
+          />
+          <motion.div
+            initial={{ y: -28, scale: 0.72, opacity: 0, rotate: -10 }}
+            animate={{ y: 0, scale: 1, opacity: 1, rotate: 0 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 20, delay: 0.05 }}
+            className="relative grid size-20 place-items-center rounded-3xl border border-white/15 bg-white/10 shadow-lift backdrop-blur-sm"
+          >
+            <img
+              src="/lokara-logo-dark.png"
+              alt=""
+              width={52}
+              height={52}
+              fetchPriority="high"
+              aria-hidden="true"
+              className="size-13 object-contain"
+            />
+          </motion.div>
+        </div>
+
+        {/* Tipografi identitas LOK + ARA muncul dari balik mask */}
+        <div className="mt-4 overflow-hidden">
+          <motion.p
+            initial={{ y: '110%', opacity: 0 }}
+            animate={{ y: '0%', opacity: 1 }}
+            transition={{ duration: 0.48, delay: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl"
+          >
+            LOK<span className="text-blue-400 dark:text-amber-400">ARA</span>
+          </motion.p>
+        </div>
+
+        <motion.p
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.36 }}
+          className="mt-1.5 text-xs font-semibold tracking-wide text-white/75 sm:text-sm"
+        >
+          Lokasi & Suara Warga · Kota Palu
+        </motion.p>
+
+        {/* Indikator muat singkat */}
+        <div
+          aria-hidden="true"
+          className="mt-6 h-1 w-36 overflow-hidden rounded-full bg-white/15"
+        >
+          <motion.span
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ duration: 1.1, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+            className="block h-full w-full origin-left rounded-full bg-progress"
+          />
+        </div>
+      </div>
+    </motion.div>
+  )
+}
+
 /**
  * Tirai transisi hanya tampil saat berpindah zona utama (masuk ke ruang kerja warga/admin
  * setelah terautentikasi, atau kembali ke beranda dari ruang kerja) agar navigasi harian tetap instan.
@@ -128,8 +217,14 @@ function Shell() {
   const { user } = useAuth()
   const reduce = useReducedMotion()
   const prevPath = useRef(loc.pathname)
+  const [intro, setIntro] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const dismissIntro = useCallback(() => setIntro(false), [])
   const [curtain, setCurtain] = useState<{ key: number; label: string } | null>(null)
   const seq = useRef(0)
+
+  useEffect(() => {
+    if (reduce) setIntro(false)
+  }, [reduce])
 
   useEffect(() => {
     const from = prevPath.current
@@ -197,6 +292,10 @@ function Shell() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+
+      <AnimatePresence>
+        {intro && <IntroSplash key="intro-splash" onDone={dismissIntro} />}
+      </AnimatePresence>
 
       <AnimatePresence>
         {curtain && (
