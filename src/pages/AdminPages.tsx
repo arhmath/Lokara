@@ -227,6 +227,7 @@ export function AdminReportsPage() {
           <>
             <AdminQueueTable
               reports={filtered}
+              pendingCount={reports.filter((r) => r.status === 'Menunggu Verifikasi').length}
               selectedId={selected?.id ?? null}
               onSelect={(r) => setSelectedId(r.id)}
               onResetFilters={resetFilters}

@@ -8,7 +8,7 @@ export function Panel({
   accentTop,
   className = '',
 }: {
-  title: string
+  title: ReactNode
   subtitle?: string
   aside?: ReactNode
   children: ReactNode
