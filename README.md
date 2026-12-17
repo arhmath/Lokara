@@ -111,7 +111,7 @@ python3 -m ai_service.train_onnx --dataset-dir path/to/train_dataset --output mo
 
 ## Tim & Kontributor
 
-| Nama / Username                 | Profil GitHub                                        | Peran                                                                                                       |
-| :------------------------------ | :--------------------------------------------------- | :---------------------------------------------------------------------------------------------------------- |
-| **Arham Athillah** (`@arhmath`) | [github.com/arhmath](https://github.com/arhmath)     | Project Manager & 3D Frontend Lead (UI/UX, React/Three.js/R3F)                                              |
-| **zaaammmmm** (`@zaaammmmm`)    | [github.com/zaaammmmm](https://github.com/zaaammmmm) | AI Service, Backend, Routing & Core Database Engineer (ONNX Computer Vision, Redis Caching & Auth/UX Flows) |
+| Foto | Nama / Username | Profil GitHub | Peran |
+| :---: | :--- | :--- | :--- |
+| <a href="https://github.com/arhmath"><img src="https://github.com/arhmath.png?size=96" width="48" height="48" alt="Arham Athillah" /></a> | **Arham Athillah** (`@arhmath`) | [github.com/arhmath](https://github.com/arhmath) | Project Manager & 3D Frontend Lead (UI/UX, React/Three.js/R3F) |
+| <a href="https://github.com/zaaammmmm"><img src="https://github.com/zaaammmmm.png?size=96" width="48" height="48" alt="Ahmad Zamroni T" /></a> | **Ahmad Zamroni T** (`@zaaammmmm`) | [github.com/zaaammmmm](https://github.com/zaaammmmm) | AI Service, Backend, Routing & Core Database Engineer (ONNX Computer Vision, Redis Caching & Auth/UX Flows) |
