@@ -387,7 +387,7 @@ export function AdminStatisticsPage() {
         className="mt-6"
         aside={
           <span className="text-[11px] font-semibold text-muted">
-            Simulasi Kota Palu · PRD FR-11
+            Simulasi Kota Palu
           </span>
         }
       >
@@ -533,7 +533,7 @@ export function AdminCategoriesPage() {
     <DashboardShell
       role="admin"
       title="Kategori Kerusakan & Asisten AI"
-      subtitle="Daftar tujuh kategori fasilitas publik MVP beserta cakupan asisten klasifikasi awal berbasis foto (PRD Bagian 7 & FR-03)."
+      subtitle="Daftar tujuh kategori fasilitas publik beserta cakupan asisten klasifikasi awal berbasis foto."
     >
       <div className="mb-6 rounded-2xl border border-line bg-white p-5 shadow-soft dark:bg-slate-900">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -745,7 +745,7 @@ export function AdminSettingsPage() {
             </div>
           </Panel>
 
-          <Panel title="Standar Operasional Verifikasi (PRD Bagian 8 & 19)" accentTop="amber">
+          <Panel title="Standar Operasional Verifikasi" accentTop="amber">
             <ol className="space-y-2.5 text-xs leading-relaxed text-navy">
               <li className="rounded-xl bg-cloud/70 p-3 dark:bg-slate-800/70">
                 <strong className="font-bold">1. Verifikasi Awal:</strong> Pastikan objek foto relevan, tidak mengandung data pribadi sensitif, dan lokasi berada di ruang publik.

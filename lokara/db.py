@@ -373,9 +373,20 @@ def init_db(conn, enable_postgis: bool = True) -> None:
             "UPDATE categories SET name = ?, description = ?, is_ai_supported = ? WHERE slug = ?",
             (name0, desc0, 1 if is_ai0 else 0, slug0),
         )
-    conn.execute(
-        "UPDATE categories SET is_ai_supported = 1 WHERE slug = 'penumpukan-sampah'"
-    )
+    ai_synced = conn.execute(
+        "SELECT value FROM app_settings WHERE key = 'categories_ai_v3_synced'"
+    ).fetchone()
+    if not ai_synced:
+        # Hanya Jalan Rusak, Trotoar Rusak, dan Penumpukan Sampah yang didukung saran AI
+        for slug, _name, _desc, is_ai in INITIAL_CATEGORIES:
+            conn.execute(
+                "UPDATE categories SET is_ai_supported = ? WHERE slug = ?",
+                (1 if is_ai else 0, slug),
+            )
+        conn.execute(
+            "INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+            ("categories_ai_v3_synced", "true", now),
+        )
     defaults = {
         "pilot_regions": ",".join(PALU_REGIONS),
         "ai_enabled": "true",

@@ -243,31 +243,49 @@ export default function AdminDashboard() {
               ))}
             </div>
           ) : triageList.length ? (
-            <ul className="divide-y divide-line">
+            <ul className="space-y-3" aria-label="Antrean perlu tinjauan segera">
               {triageList.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-extrabold text-civic tabular-nums">{r.code}</span>
-                      <StatusBadge status={r.status} />
-                      <PriorityBadge priority={r.priority} />
+                <li
+                  key={r.id}
+                  className="flex flex-col gap-3.5 rounded-2xl border border-line/80 bg-cloud/35 p-4 dark:border-slate-800 dark:bg-slate-900/50 md:flex-row md:items-center md:justify-between"
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <span
+                      className="mt-1 h-10 w-1.5 shrink-0 rounded-full"
+                      style={{ background: statusHex[r.status] }}
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                        <p className="font-display text-[15px] font-bold leading-snug text-navy">{r.title}</p>
+                        <span className="shrink-0 text-xs font-semibold text-muted tabular-nums">
+                          {fmt(r.createdAt)}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
+                        <strong className="font-extrabold text-civic tabular-nums">{r.code}</strong>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-semibold text-navy">{r.area}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{r.category}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <StatusBadge status={r.status} />
+                        <PriorityBadge priority={r.priority} />
+                      </div>
                     </div>
-                    <p className="mt-1 truncate font-display text-base font-bold text-navy">{r.title}</p>
-                    <p className="text-xs text-muted">
-                      Kecamatan {r.area} · {fmt(r.createdAt)}
-                    </p>
                   </div>
-                  <div className="flex items-center gap-2.5">
+                  <div className="grid grid-cols-2 gap-2.5 md:flex md:shrink-0 md:items-center">
                     <button
                       type="button"
                       onClick={() => pickReport(r)}
-                      className="min-h-10 rounded-xl border border-line bg-cloud px-3.5 py-1.5 text-xs font-bold text-navy hover:border-civic hover:text-civic dark:bg-slate-800"
+                      className="inline-flex min-h-11 items-center justify-center rounded-xl border border-line bg-white px-3.5 py-2 text-xs font-bold text-navy transition-colors hover:border-civic hover:text-civic md:min-h-10 dark:bg-slate-800"
                     >
                       Sorot Peta
                     </button>
                     <Link
                       to={`/admin/reports?select=${r.id}`}
-                      className="inline-flex min-h-10 items-center rounded-xl bg-civic px-4 py-1.5 text-xs font-bold text-white"
+                      className="inline-flex min-h-11 items-center justify-center rounded-xl bg-civic px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-civic-deep md:min-h-10"
                     >
                       Verifikasi
                     </Link>

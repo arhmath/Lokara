@@ -44,7 +44,7 @@ export function StatusMixChart({ items }: { items: Report[] }) {
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-progress-deep">
             <PieChart className="size-4" aria-hidden="true" />
-            Pemisahan Status (FR-11)
+            Pemisahan Status
           </span>
           <span className="rounded-lg bg-cloud px-2.5 py-1 text-xs font-extrabold text-navy tabular-nums dark:bg-slate-800">
             <CountUp to={items.length} /> total

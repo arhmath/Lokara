@@ -1677,30 +1677,32 @@ export function CivicBeacon3D({
         )}
       </div>
 
-      {/* Pemilih titik laporan kompak di kanan bawah agar sudut maket tetap terbuka */}
+      {/* Pemilih titik laporan simetris di bawah (tengah di HP, kanan bawah di desktop) */}
       {markers.length > 1 && (
-        <div className="pointer-events-none absolute right-2.5 bottom-2.5 z-10">
+        <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 flex justify-center sm:left-auto sm:right-2.5 sm:justify-end">
           <div
             role="group"
             aria-label="Pilih titik laporan pada maket 3D"
-            className="pointer-events-auto inline-flex items-center gap-1 rounded-xl border border-line bg-white/95 p-1 shadow-sm dark:border-slate-700 dark:bg-slate-900/95"
+            className="pointer-events-auto grid max-w-full grid-flow-col auto-cols-fr gap-1 rounded-xl border border-line bg-white/95 p-1 shadow-sm dark:border-slate-700 dark:bg-slate-900/95"
           >
             {markers.map(({ report }) => {
               const isAct = report.id === activeId
+              const shortCode = report.code.replace(/^LOK-/, '#').replace(/^LKR-\d{8}-/, '#')
               return (
                 <button
                   key={report.id}
                   type="button"
                   aria-pressed={isAct}
                   aria-label={`Fokus titik ${report.code}: ${report.title}`}
+                  title={report.code}
                   onClick={() => focusReport(report)}
-                  className={`min-h-11 min-w-11 rounded-lg px-2.5 py-1 text-[11px] font-extrabold tabular-nums transition-colors sm:min-h-8 sm:min-w-0 sm:px-2 sm:py-0.5 sm:text-[10px] ${
+                  className={`min-h-11 whitespace-nowrap rounded-lg px-2.5 py-1 text-center text-[11px] font-extrabold tabular-nums transition-colors sm:min-h-8 sm:px-2.5 sm:py-0.5 sm:text-[10px] ${
                     isAct
                       ? 'bg-civic text-white'
                       : 'text-muted hover:bg-cloud hover:text-navy dark:hover:bg-slate-800'
                   }`}
                 >
-                  {report.code.replace('LOK-', '#')}
+                  {shortCode}
                 </button>
               )
             })}

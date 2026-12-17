@@ -159,22 +159,22 @@ export function AdminActionPanel({
     if (!detail) return
 
     if (nextStatus === 'Ditolak' && note.trim().length < 5) {
-      setErr('Penolakan laporan wajib disertai alasan yang jelas pada kolom catatan (PRD FR-09).')
+      setErr('Penolakan laporan wajib disertai alasan yang jelas pada kolom catatan.')
       setSavedMsg('')
       return
     }
     if (nextStatus === 'Duplikat' && (!duplicateOf.trim() || note.trim().length < 5)) {
-      setErr('Status Duplikat mewajibkan kode laporan acuan utama dan catatan minimal 5 karakter (PRD FR-09).')
+      setErr('Status Duplikat mewajibkan kode laporan acuan utama dan catatan minimal 5 karakter.')
       setSavedMsg('')
       return
     }
     if (nextStatus === 'Dalam Penanganan' && (!unit.trim() || !confirmSource.trim() || note.trim().length < 5)) {
-      setErr('Status Dalam Penanganan memerlukan unit terkait, sumber konfirmasi, dan catatan minimal 5 karakter (PRD FR-09).')
+      setErr('Status Dalam Penanganan memerlukan unit terkait, sumber konfirmasi, dan catatan minimal 5 karakter.')
       setSavedMsg('')
       return
     }
     if (nextStatus === 'Selesai' && !confirmSource.trim() && !evidenceBlob && !detail.completionPhoto) {
-      setErr('Status Selesai mewajibkan sumber konfirmasi atau foto bukti penyelesaian terverifikasi (PRD FR-10).')
+      setErr('Status Selesai mewajibkan sumber konfirmasi atau foto bukti penyelesaian terverifikasi.')
       setSavedMsg('')
       return
     }
@@ -211,7 +211,7 @@ export function AdminActionPanel({
   return (
     <Panel
       title="Meja Verifikasi & Tindak Lanjut"
-      subtitle="Tetapkan prioritas, moderasi foto, catat unit pelaksana, dan unggah bukti (FR-08 s.d. FR-10)"
+      subtitle="Tetapkan prioritas, moderasi foto, catat unit pelaksana, dan unggah bukti"
       accentTop="civic"
       className="min-w-0 xl:col-span-5"
     >
@@ -368,7 +368,7 @@ export function AdminActionPanel({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="adm-status" className="mb-1 block text-xs font-bold text-navy">
-                    Status laporan (FR-09)
+                    Status laporan
                   </label>
                   <select
                     id="adm-status"
@@ -386,7 +386,7 @@ export function AdminActionPanel({
 
                 <div>
                   <label htmlFor="adm-priority" className="mb-1 block text-xs font-bold text-navy">
-                    Prioritas tinjauan (PRD 7.1)
+                    Prioritas tinjauan
                   </label>
                   <select
                     id="adm-priority"
@@ -407,7 +407,7 @@ export function AdminActionPanel({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="adm-cat" className="mb-1 block text-xs font-bold text-navy">
-                    Koreksi kategori (FR-08)
+                    Koreksi kategori
                   </label>
                   <select
                     id="adm-cat"
@@ -425,7 +425,7 @@ export function AdminActionPanel({
 
                 <div>
                   <label htmlFor="adm-vis" className="mb-1 block text-xs font-bold text-navy">
-                    Visibilitas peta publik (FR-04)
+                    Visibilitas peta publik
                   </label>
                   <select
                     id="adm-vis"
@@ -457,7 +457,7 @@ export function AdminActionPanel({
 
               <div>
                 <label htmlFor="adm-unit" className="mb-1 block text-xs font-bold text-navy">
-                  Unit / pihak terkait yang dihubungi (FR-08)
+                  Unit / pihak terkait yang dihubungi
                 </label>
                 <input
                   id="adm-unit"
@@ -476,7 +476,7 @@ export function AdminActionPanel({
 
               <div>
                 <label htmlFor="adm-source" className="mb-1 block text-xs font-bold text-navy">
-                  Sumber konfirmasi tindak lanjut (FR-10)
+                  Sumber konfirmasi tindak lanjut
                 </label>
                 <input
                   id="adm-source"
