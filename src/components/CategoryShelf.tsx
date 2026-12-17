@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { AnimatePresence, motion } from 'motion/react'
@@ -176,13 +176,17 @@ function FitAndProject({
   const { camera, size } = useThree()
   const v = useRef(new THREE.Vector3())
   const last = useRef<{ x: number; y: number } | null>(null)
+  const lastSize = useRef({ w: 0, h: 0 })
 
   useFrame(() => {
     const cam = camera as THREE.OrthographicCamera
-    cam.zoom = Math.min(size.width / 10.2, size.height / 5.4)
-    cam.position.set(9, 8, 9)
-    cam.lookAt(0, 0.3, 0)
-    cam.updateProjectionMatrix()
+    if (lastSize.current.w !== size.width || lastSize.current.h !== size.height) {
+      lastSize.current = { w: size.width, h: size.height }
+      cam.zoom = Math.min(size.width / 10.2, size.height / 5.4)
+      cam.position.set(9, 8, 9)
+      cam.lookAt(0, 0.3, 0)
+      cam.updateProjectionMatrix()
+    }
 
     if (activeIdx === null) {
       if (last.current !== null) {
@@ -206,15 +210,26 @@ function FitAndProject({
 }
 
 export default function CategoryShelf() {
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const [live, setLive] = useState(false)
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
   const [tapIdx, setTapIdx] = useState<number | null>(null)
   const [screenPos, setScreenPos] = useState<{ x: number; y: number } | null>(null)
+
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => setLive(e.isIntersecting), { rootMargin: '200px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
 
   const active = hoverIdx ?? tapIdx
   const cat = active !== null ? categories[active] : null
 
   return (
     <div
+      ref={wrapRef}
       className={`overflow-hidden rounded-[2rem] border border-line border-b-2 bg-[#e3edff] shadow-lift dark:border-slate-800 dark:bg-slate-900 ${
         active !== null ? 'cursor-pointer' : ''
       }`}
@@ -223,8 +238,9 @@ export default function CategoryShelf() {
       <div className="relative h-[250px] w-full sm:h-[420px]">
         <Canvas
           orthographic
-          dpr={[1, 1.75]}
+          dpr={[1, 1.5]}
           shadows
+          frameloop={live ? 'always' : 'never'}
           style={{ touchAction: 'pan-y' }}
           camera={{ position: [9, 8, 9], near: 0.1, far: 60 }}
           onPointerMissed={() => {
