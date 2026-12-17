@@ -80,6 +80,34 @@ class UpstashRedisClient:
         val = self._cmd("INCR", key)
         return int(val) if val is not None else None
 
+    def get_auth_state(self, revoked_key: str | None, user_key: str | None) -> tuple[bool | None, dict | None]:
+        """Fetch token revocation flag and cached user profile in a single pipeline round-trip."""
+        if revoked_key and user_key:
+            res = self._request(
+                "/pipeline",
+                body=json.dumps([["EXISTS", revoked_key], ["GET", user_key]]).encode("utf-8"),
+                method="POST",
+            )
+            if not isinstance(res, list) or len(res) < 2:
+                return None, None
+            rev_item, usr_item = res[0], res[1]
+            revoked: bool | None = None
+            if isinstance(rev_item, dict) and rev_item.get("result") is not None:
+                revoked = int(rev_item["result"]) > 0
+            cached_user: dict | None = None
+            if isinstance(usr_item, dict) and usr_item.get("result") is not None:
+                raw = usr_item["result"]
+                try:
+                    parsed = json.loads(raw) if isinstance(raw, str) else raw
+                    if isinstance(parsed, dict):
+                        cached_user = parsed
+                except json.JSONDecodeError:
+                    cached_user = None
+            return revoked, cached_user
+        revoked_only = self.exists(revoked_key) if revoked_key else None
+        user_only = self.get_json(user_key) if user_key else None
+        return revoked_only, user_only if isinstance(user_only, dict) else None
+
     def rate_limit(self, key: str, limit: int, window_seconds: int) -> tuple[bool, int] | None:
         now = int(time.time())
         window_start = now - (now % window_seconds)
