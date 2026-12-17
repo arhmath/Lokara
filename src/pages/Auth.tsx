@@ -1,8 +1,8 @@
 import { Component, Suspense, lazy, useEffect, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { Loader2, ShieldAlert, ShieldCheck } from 'lucide-react'
-import { Wordmark, btnGhost, btnPrimary, inputCls } from '../components/ui'
+import { Loader2, ShieldCheck } from 'lucide-react'
+import { PasswordIdentityConfirm, Wordmark, btnGhost, btnPrimary, inputCls } from '../components/ui'
 import type { Spot } from '../components/AuthDrive'
 import { apiFetch } from '../lib/api'
 import { useAuth, type Role } from '../lib/auth'
@@ -35,8 +35,9 @@ function resolveTarget(role: Role, from?: string): string {
   return from && from.startsWith('/dashboard') ? from : '/dashboard'
 }
 
-export default function Auth({ mode }: { mode: 'login' | 'register' }) {
+export default function Auth({ mode }: { mode: 'login' | 'register' | 'forget' }) {
   const reg = mode === 'register'
+  const forget = mode === 'forget'
   const { loginWithCredentials, registerAccount } = useAuth()
   const nav = useNavigate()
   const from = (useLocation().state as { from?: string } | null)?.from
@@ -48,8 +49,8 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
   const [busyAction, setBusyAction] = useState<null | 'submit' | 'reset' | 'demo-citizen' | 'demo-admin'>(null)
   const busy = busyAction !== null
   const [show, setShow] = useState(false)
-  const [forgotOpen, setForgotOpen] = useState(false)
   const [fpName, setFpName] = useState('')
+  const [fpConfirmEmail, setFpConfirmEmail] = useState('')
   const [fpPhone, setFpPhone] = useState('')
   const [fpPw1, setFpPw1] = useState('')
   const [fpPw2, setFpPw2] = useState('')
@@ -61,7 +62,6 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
   useEffect(() => {
     setErr('')
     setFpMsg('')
-    setForgotOpen(false)
     setSpot('idle')
   }, [mode])
 
@@ -72,6 +72,10 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (forget) {
+      await submitResetPassword(e)
+      return
+    }
     const cleanEmail = email.trim()
     const cleanName = name.trim()
 
@@ -145,12 +149,9 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
     setFpMsg('')
     const cleanEmail = email.trim()
     const cleanName = fpName.trim()
+    const cleanConfirmEmail = fpConfirmEmail.trim()
     if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) {
       setErr('Masukkan email akun yang terdaftar terlebih dahulu.')
-      return
-    }
-    if (cleanName.length < 2) {
-      setErr('Tuliskan kembali nama lengkap Anda untuk konfirmasi bahwa ini Anda.')
       return
     }
     if (fpPw1.length < 8) {
@@ -159,6 +160,14 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
     }
     if (fpPw1 !== fpPw2) {
       setErr('Pengulangan kata sandi baru tidak cocok.')
+      return
+    }
+    if (cleanName.length < 2) {
+      setErr('Tuliskan kembali nama tampilan Anda untuk konfirmasi bahwa ini Anda.')
+      return
+    }
+    if (cleanConfirmEmail.toLowerCase() !== cleanEmail.toLowerCase()) {
+      setErr('Tuliskan kembali email akun dengan benar agar sama dengan email akun di atas.')
       return
     }
     if (!fpAware) {
@@ -184,9 +193,9 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
       setFpPw1('')
       setFpPw2('')
       setFpName('')
+      setFpConfirmEmail('')
       setFpPhone('')
       setFpAware(false)
-      setForgotOpen(false)
     } catch (error) {
       setErr(error instanceof Error ? error.message : 'Gagal memperbarui kata sandi.')
     } finally {
@@ -199,14 +208,18 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
       <section className="relative z-10 order-2 flex flex-col bg-white px-6 py-8 dark:bg-slate-950 sm:px-12 lg:order-1">
         <Wordmark />
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
-          <p className="text-sm font-bold text-civic">{reg ? 'Registrasi Warga' : 'Akses Ruang Kerja'}</p>
+          <p className="text-sm font-bold text-civic">
+            {forget ? 'Pemulihan Akses Akun' : reg ? 'Registrasi Warga' : 'Akses Ruang Kerja'}
+          </p>
           <h1 className="mt-1.5 font-display text-3xl font-extrabold tracking-tight text-navy">
-            {reg ? 'Daftar Akun Warga' : 'Masuk ke LOKARA'}
+            {forget ? 'Lupa Kata Sandi' : reg ? 'Daftar Akun Warga' : 'Masuk ke LOKARA'}
           </h1>
           <p className="mt-1.5 text-sm text-muted">
-            {reg
-              ? 'Akun baru otomatis terdaftar sebagai Warga Pelapor dan diverifikasi oleh sistem backend.'
-              : 'Masuk dengan akun Warga atau Admin yang terdaftar di server LOKARA.'}
+            {forget
+              ? 'Verifikasi ulang nama tampilan dan email akun Anda sebelum menetapkan kata sandi baru.'
+              : reg
+                ? 'Akun baru otomatis terdaftar sebagai Warga Pelapor dan diverifikasi oleh sistem backend.'
+                : 'Masuk dengan akun Warga atau Admin yang terdaftar di server LOKARA.'}
           </p>
 
           <form onSubmit={submit} onFocus={onFocus} className="mt-6 space-y-4" noValidate>
@@ -232,7 +245,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
 
             <div>
               <label htmlFor="email" className="mb-1 block text-xs font-bold text-navy">
-                Email
+                {forget ? 'Email akun terdaftar' : 'Email'}
               </label>
               <input
                 id="email"
@@ -249,149 +262,157 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
               />
             </div>
 
-            <div>
-              <label htmlFor="password" className="mb-1 block text-xs font-bold text-navy">
-                Kata sandi
-              </label>
-              <div className="relative">
-                <input
-                  id="password"
-                  name="password"
-                  type={show ? 'text' : 'password'}
-                  value={pw}
-                  onChange={(e) => {
-                    setPw(e.target.value)
-                    if (err) setErr('')
-                  }}
-                  placeholder={reg ? 'Minimal 8 karakter' : 'Masukkan kata sandi'}
-                  autoComplete={reg ? 'new-password' : 'current-password'}
-                  aria-describedby="pw-hint"
-                  className={`${inputCls} pr-20 text-sm`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShow(!show)}
-                  className="absolute right-2 top-1/2 min-h-11 -translate-y-1/2 px-2.5 text-xs font-bold text-civic"
-                >
-                  {show ? 'Sembunyi' : 'Lihat'}
-                </button>
-              </div>
-              <p id="pw-hint" className="mt-1 text-xs text-muted">
-                {reg
-                  ? pw.length >= 8
-                    ? 'Panjang kata sandi sudah memenuhi syarat.'
-                    : `Minimal 8 karakter (${pw.length}/8).`
-                  : 'Autentikasi diproses aman melalui API backend dengan token JWT.'}
-              </p>
-              {!reg && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setErr('')
-                    setFpMsg('')
-                    setForgotOpen((v) => !v)
-                  }}
-                  className="mt-1.5 text-xs font-bold text-civic underline-offset-4 hover:underline"
-                >
-                  {forgotOpen ? 'Tutup form lupa kata sandi' : 'Lupa kata sandi?'}
-                </button>
-              )}
-            </div>
+            {forget ? (
+              <>
+                <div>
+                  <label htmlFor="fp-phone" className="mb-1 block text-xs font-bold text-navy">
+                    Nomor telepon (jika pernah didaftarkan)
+                  </label>
+                  <input
+                    id="fp-phone"
+                    type="tel"
+                    value={fpPhone}
+                    onChange={(e) => {
+                      setFpPhone(e.target.value)
+                      if (err) setErr('')
+                    }}
+                    placeholder="Opsional, kosongkan jika tidak pernah diisi"
+                    autoComplete="tel"
+                    className={`${inputCls} text-sm`}
+                  />
+                </div>
 
-            {!reg && forgotOpen && (
-              <div
-                role="alert"
-                className="space-y-3 rounded-2xl border border-amber-300/90 bg-amber-50/90 p-4 text-xs text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100"
-              >
-                <div className="flex items-start gap-2.5">
-                  <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+                <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <p className="font-extrabold">Konfirmasi bahwa ini saya (Reset Kata Sandi)</p>
-                    <p className="mt-0.5 leading-relaxed opacity-90">
-                      Pastikan Anda benar-benar sadar ingin mengganti kata sandi. Tuliskan kembali <strong>nama terdaftar</strong>, <strong>email</strong> di atas, dan nomor telepon (jika pernah diisi).
-                    </p>
-                  </div>
-                </div>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="fp-name" className="mb-1 block font-bold">
-                      Tuliskan kembali nama lengkap
-                    </label>
-                    <input
-                      id="fp-name"
-                      value={fpName}
-                      onChange={(e) => setFpName(e.target.value)}
-                      placeholder="Nama sesuai akun"
-                      className={`${inputCls} text-sm`}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="fp-phone" className="mb-1 block font-bold">
-                      Nomor telepon (jika terdaftar)
-                    </label>
-                    <input
-                      id="fp-phone"
-                      type="tel"
-                      value={fpPhone}
-                      onChange={(e) => setFpPhone(e.target.value)}
-                      placeholder="Opsional"
-                      className={`${inputCls} text-sm`}
-                    />
-                  </div>
-                </div>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="fp-pw1" className="mb-1 block font-bold">
+                    <label htmlFor="fp-pw1" className="mb-1 block text-xs font-bold text-navy">
                       Kata sandi baru
                     </label>
-                    <input
-                      id="fp-pw1"
-                      type="password"
-                      value={fpPw1}
-                      onChange={(e) => setFpPw1(e.target.value)}
-                      placeholder="Minimal 8 karakter"
-                      className={`${inputCls} text-sm`}
-                    />
+                    <div className="relative">
+                      <input
+                        id="fp-pw1"
+                        name="password"
+                        type={show ? 'text' : 'password'}
+                        value={fpPw1}
+                        onChange={(e) => {
+                          setFpPw1(e.target.value)
+                          if (err) setErr('')
+                        }}
+                        placeholder="Minimal 8 karakter"
+                        autoComplete="new-password"
+                        aria-describedby="fp-pw-hint"
+                        className={`${inputCls} pr-16 text-sm`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShow(!show)}
+                        className="absolute right-2 top-1/2 min-h-11 -translate-y-1/2 px-2 text-xs font-bold text-civic"
+                      >
+                        {show ? 'Sembunyi' : 'Lihat'}
+                      </button>
+                    </div>
                   </div>
                   <div>
-                    <label htmlFor="fp-pw2" className="mb-1 block font-bold">
+                    <label htmlFor="fp-pw2" className="mb-1 block text-xs font-bold text-navy">
                       Ulangi kata sandi baru
                     </label>
                     <input
                       id="fp-pw2"
-                      type="password"
+                      name="password"
+                      type={show ? 'text' : 'password'}
                       value={fpPw2}
-                      onChange={(e) => setFpPw2(e.target.value)}
+                      onChange={(e) => {
+                        setFpPw2(e.target.value)
+                        if (err) setErr('')
+                      }}
                       placeholder="Ketik ulang kata sandi baru"
+                      autoComplete="new-password"
                       className={`${inputCls} text-sm`}
                     />
                   </div>
                 </div>
-                <label className="flex cursor-pointer items-center gap-2 font-semibold">
-                  <input
-                    type="checkbox"
-                    checked={fpAware}
-                    onChange={(e) => setFpAware(e.target.checked)}
-                    className="size-4 rounded border-amber-400 accent-civic"
-                  />
-                  <span>Saya sadar dan yakin mengganti kata sandi akun dengan email di atas.</span>
+                <p id="fp-pw-hint" className="-mt-2 text-xs text-muted">
+                  {fpPw1.length >= 8
+                    ? 'Panjang kata sandi baru sudah memenuhi syarat.'
+                    : `Minimal 8 karakter (${fpPw1.length}/8).`}
+                </p>
+
+                <PasswordIdentityConfirm
+                  idPrefix="fp"
+                  confirmName={fpName}
+                  onConfirmNameChange={(v) => {
+                    setFpName(v)
+                    if (err) setErr('')
+                  }}
+                  confirmEmail={fpConfirmEmail}
+                  onConfirmEmailChange={(v) => {
+                    setFpConfirmEmail(v)
+                    if (err) setErr('')
+                  }}
+                  confirmAware={fpAware}
+                  onConfirmAwareChange={(v) => {
+                    setFpAware(v)
+                    if (err) setErr('')
+                  }}
+                  namePlaceholder="Nama akun Anda"
+                  emailPlaceholder="Email akun Anda"
+                />
+              </>
+            ) : (
+              <div>
+                <label htmlFor="password" className="mb-1 block text-xs font-bold text-navy">
+                  Kata sandi
                 </label>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={(e) => void submitResetPassword(e as unknown as FormEvent)}
-                  className={`${btnPrimary} w-full !py-2.5 text-xs`}
-                >
-                  {busyAction === 'reset' && <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-                  {busyAction === 'reset' ? 'Menyimpan Kata Sandi...' : 'Konfirmasi & Ganti Kata Sandi'}
-                </button>
+                <div className="relative">
+                  <input
+                    id="password"
+                    name="password"
+                    type={show ? 'text' : 'password'}
+                    value={pw}
+                    onChange={(e) => {
+                      setPw(e.target.value)
+                      if (err) setErr('')
+                    }}
+                    placeholder={reg ? 'Minimal 8 karakter' : 'Masukkan kata sandi'}
+                    autoComplete={reg ? 'new-password' : 'current-password'}
+                    aria-describedby="pw-hint"
+                    className={`${inputCls} pr-20 text-sm`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShow(!show)}
+                    className="absolute right-2 top-1/2 min-h-11 -translate-y-1/2 px-2.5 text-xs font-bold text-civic"
+                  >
+                    {show ? 'Sembunyi' : 'Lihat'}
+                  </button>
+                </div>
+                <p id="pw-hint" className="mt-1 text-xs text-muted">
+                  {reg
+                    ? pw.length >= 8
+                      ? 'Panjang kata sandi sudah memenuhi syarat.'
+                      : `Minimal 8 karakter (${pw.length}/8).`
+                    : 'Autentikasi diproses aman melalui API backend dengan token JWT.'}
+                </p>
+                {!reg && (
+                  <Link
+                    to="/forget"
+                    className="mt-1.5 inline-block text-xs font-bold text-civic underline-offset-4 hover:underline"
+                  >
+                    Lupa kata sandi?
+                  </Link>
+                )}
               </div>
             )}
 
             {fpMsg && (
-              <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
-                {fpMsg}
-              </p>
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
+              >
+                <span>{fpMsg}</span>
+                <Link to="/login" className="font-extrabold text-civic underline underline-offset-4">
+                  Masuk sekarang
+                </Link>
+              </div>
             )}
 
             <AnimatePresence>
@@ -415,11 +436,21 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
               whileTap={{ scale: 0.98 }}
               className={`${btnPrimary} w-full px-10 text-sm`}
             >
-              {busyAction === 'submit' && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-              {busyAction === 'submit' ? 'Memproses...' : reg ? 'Daftar & Masuk sebagai Warga' : 'Masuk'}
+              {(busyAction === 'submit' || busyAction === 'reset') && (
+                <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              )}
+              {forget
+                ? busyAction === 'reset'
+                  ? 'Menyimpan Kata Sandi...'
+                  : 'Konfirmasi & Ganti Kata Sandi'
+                : busyAction === 'submit'
+                  ? 'Memproses...'
+                  : reg
+                    ? 'Daftar & Masuk sebagai Warga'
+                    : 'Masuk'}
             </motion.button>
 
-            {!reg && (
+            {mode === 'login' && (
               <div className="rounded-2xl border border-civic/25 bg-haze/55 p-3.5 dark:border-civic/40 dark:bg-blue-950/35">
                 <p className="text-xs font-bold text-navy">Akses Cepat Demo Lomba</p>
                 <div className="mt-1 space-y-0.5 text-[11px] text-muted">
@@ -455,10 +486,21 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
             )}
 
             <p className="text-sm text-muted">
-              {reg ? 'Sudah punya akun?' : 'Belum punya akun?'}{' '}
-              <Link className="font-bold text-civic underline-offset-4 hover:underline" to={reg ? '/login' : '/register'}>
-                {reg ? 'Masuk di sini' : 'Daftar akun warga'}
-              </Link>
+              {forget ? (
+                <>
+                  Ingat kata sandi Anda?{' '}
+                  <Link className="font-bold text-civic underline-offset-4 hover:underline" to="/login">
+                    Masuk di sini
+                  </Link>
+                </>
+              ) : (
+                <>
+                  {reg ? 'Sudah punya akun?' : 'Belum punya akun?'}{' '}
+                  <Link className="font-bold text-civic underline-offset-4 hover:underline" to={reg ? '/login' : '/register'}>
+                    {reg ? 'Masuk di sini' : 'Daftar akun warga'}
+                  </Link>
+                </>
+              )}
             </p>
           </form>
 

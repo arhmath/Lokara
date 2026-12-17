@@ -40,7 +40,7 @@ export function WorkspaceContentSkeleton() {
 }
 
 export function NavigationSkeleton({ pathname = '/' }: { pathname?: string }) {
-  const isAuth = pathname === '/login' || pathname === '/register'
+  const isAuth = pathname === '/login' || pathname === '/register' || pathname === '/forget'
 
   return (
     <div

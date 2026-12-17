@@ -92,6 +92,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/docs$/, 'Dokumentasi API'],
   [/^\/login$/, 'Masuk'],
   [/^\/register$/, 'Daftar Akun'],
+  [/^\/forget$/, 'Lupa Kata Sandi'],
   [/^\/dashboard$/, 'Ringkasan Warga'],
   [/^\/dashboard\/reports\/create$/, 'Buat Laporan'],
   [/^\/dashboard\/reports\//, 'Rincian Laporan'],
@@ -115,7 +116,7 @@ const zoneOf = (path: string) =>
     ? 'admin'
     : path.startsWith('/dashboard')
       ? 'citizen'
-      : path === '/login' || path === '/register'
+      : path === '/login' || path === '/register' || path === '/forget'
         ? 'auth'
         : 'public'
 
@@ -266,6 +267,7 @@ function Shell() {
           <Route path="/docs" element={<ApiDocsPage />} />
           <Route path="/login" element={<Auth mode="login" />} />
           <Route path="/register" element={<Auth mode="register" />} />
+          <Route path="/forget" element={<Auth mode="forget" />} />
 
           {/* Area Warga (Mock Role: CITIZEN) */}
           <Route element={<Guard allowRole="CITIZEN"><WorkspaceLayout role="citizen" /></Guard>}>

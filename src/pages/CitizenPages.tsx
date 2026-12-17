@@ -21,7 +21,7 @@ import { Panel } from '../components/dashboard/Panel'
 import { TwinSection } from '../components/dashboard/TwinSection'
 import { CategoryIsoArt, EmptyCityArt } from '../components/dashboard/CivicIllustrations'
 import type { CameraPreset } from '../components/twin3d/geometry'
-import { AuthImg, PriorityBadge, StatusBadge, btnGhost, btnPrimary, inputCls } from '../components/ui'
+import { AuthImg, PasswordIdentityConfirm, PriorityBadge, StatusBadge, btnGhost, btnPrimary, inputCls } from '../components/ui'
 import { allStatuses, categories, regions, type Status } from '../data'
 import { useAuth } from '../lib/auth'
 import { usePreferences } from '../lib/preferences'
@@ -858,56 +858,17 @@ export function CitizenProfilePage() {
               </div>
 
               {changingPassword && (
-                <div
-                  role="alert"
-                  className="space-y-3 rounded-2xl border border-amber-300/90 bg-amber-50/90 p-4 text-xs text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
-                    <div>
-                      <p className="font-extrabold">Konfirmasi bahwa ini benar-benar Anda</p>
-                      <p className="mt-0.5 leading-relaxed opacity-90">
-                        Tuliskan kembali <strong>nama tampilan</strong> dan <strong>email akun</strong> Anda agar yakin sebelum mengganti kata sandi.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor="prof-confirm-name" className="mb-1 block font-bold">
-                        Tuliskan kembali nama
-                      </label>
-                      <input
-                        id="prof-confirm-name"
-                        value={confirmName}
-                        onChange={(e) => setConfirmName(e.target.value)}
-                        placeholder={user?.name ?? 'Nama akun Anda'}
-                        className={`${inputCls} text-sm`}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="prof-confirm-email" className="mb-1 block font-bold">
-                        Tuliskan kembali email
-                      </label>
-                      <input
-                        id="prof-confirm-email"
-                        type="email"
-                        value={confirmEmail}
-                        onChange={(e) => setConfirmEmail(e.target.value)}
-                        placeholder={user?.email ?? 'Email akun Anda'}
-                        className={`${inputCls} text-sm`}
-                      />
-                    </div>
-                  </div>
-                  <label className="flex cursor-pointer items-center gap-2 font-semibold">
-                    <input
-                      type="checkbox"
-                      checked={confirmAware}
-                      onChange={(e) => setConfirmAware(e.target.checked)}
-                      className="size-4 rounded border-amber-400 accent-civic"
-                    />
-                    <span>Saya sadar dan mengonfirmasi ingin mengganti kata sandi akun ini.</span>
-                  </label>
-                </div>
+                <PasswordIdentityConfirm
+                  idPrefix="prof"
+                  confirmName={confirmName}
+                  onConfirmNameChange={setConfirmName}
+                  confirmEmail={confirmEmail}
+                  onConfirmEmailChange={setConfirmEmail}
+                  confirmAware={confirmAware}
+                  onConfirmAwareChange={setConfirmAware}
+                  namePlaceholder={user?.name ?? 'Nama akun Anda'}
+                  emailPlaceholder={user?.email ?? 'Email akun Anda'}
+                />
               )}
             </div>
 
