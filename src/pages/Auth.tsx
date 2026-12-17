@@ -1,7 +1,7 @@
 import { Component, Suspense, lazy, useEffect, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { ShieldAlert, ShieldCheck } from 'lucide-react'
+import { Loader2, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Wordmark, btnGhost, btnPrimary, inputCls } from '../components/ui'
 import type { Spot } from '../components/AuthDrive'
 import { apiFetch } from '../lib/api'
@@ -45,7 +45,8 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
   const [email, setEmail] = useState('')
   const [pw, setPw] = useState('')
   const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [busyAction, setBusyAction] = useState<null | 'submit' | 'reset' | 'demo-citizen' | 'demo-admin'>(null)
+  const busy = busyAction !== null
   const [show, setShow] = useState(false)
   const [forgotOpen, setForgotOpen] = useState(false)
   const [fpName, setFpName] = useState('')
@@ -87,9 +88,9 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
         setErr('Kata sandi minimal 8 karakter.')
         return
       }
-      setBusy(true)
+      setBusyAction('submit')
       const res = await registerAccount({ name: cleanName, email: cleanEmail, password: pw })
-      setBusy(false)
+      setBusyAction(null)
       if (!res.ok) {
         setErr(res.error)
         return
@@ -108,9 +109,9 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
       setErr('Masukkan kata sandi akun.')
       return
     }
-    setBusy(true)
+    setBusyAction('submit')
     const res = await loginWithCredentials(cleanEmail, pw)
-    setBusy(false)
+    setBusyAction(null)
     if (!res.ok) {
       setErr(res.error)
       return
@@ -120,22 +121,23 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
     nav(resolveTarget(res.user.role, from), { replace: true })
   }
 
-  const loginDemoJudge = async () => {
-    const demoEmail = 'juri@lokara.id'
+  const loginDemo = async (role: 'citizen' | 'admin') => {
+    const demoEmail = role === 'admin' ? 'adminjuri@lokara.id' : 'juri@lokara.id'
     const demoPw = 'LokaraDemo2026!'
     setName('')
     setEmail(demoEmail)
     setPw(demoPw)
     setErr('')
-    setBusy(true)
+    setFpMsg('')
+    setBusyAction(role === 'admin' ? 'demo-admin' : 'demo-citizen')
     const res = await loginWithCredentials(demoEmail, demoPw)
-    setBusy(false)
+    setBusyAction(null)
     if (!res.ok) {
       setErr(res.error)
       return
     }
     setSpot('done')
-    nav('/dashboard', { replace: true })
+    nav(role === 'admin' ? '/admin' : '/dashboard', { replace: true })
   }
 
   const submitResetPassword = async (e: FormEvent) => {
@@ -164,7 +166,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
       return
     }
     setErr('')
-    setBusy(true)
+    setBusyAction('reset')
     try {
       await apiFetch('/api/auth/reset-password', {
         method: 'POST',
@@ -188,7 +190,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
     } catch (error) {
       setErr(error instanceof Error ? error.message : 'Gagal memperbarui kata sandi.')
     } finally {
-      setBusy(false)
+      setBusyAction(null)
     }
   }
 
@@ -380,7 +382,8 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
                   onClick={(e) => void submitResetPassword(e as unknown as FormEvent)}
                   className={`${btnPrimary} w-full !py-2.5 text-xs`}
                 >
-                  {busy ? 'Menyimpan...' : 'Konfirmasi & Ganti Kata Sandi'}
+                  {busyAction === 'reset' && <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                  {busyAction === 'reset' ? 'Menyimpan Kata Sandi...' : 'Konfirmasi & Ganti Kata Sandi'}
                 </button>
               </div>
             )}
@@ -412,24 +415,42 @@ export default function Auth({ mode }: { mode: 'login' | 'register' }) {
               whileTap={{ scale: 0.98 }}
               className={`${btnPrimary} w-full px-10 text-sm`}
             >
-              {busy ? 'Memproses...' : reg ? 'Daftar & Masuk sebagai Warga' : 'Masuk'}
+              {busyAction === 'submit' && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+              {busyAction === 'submit' ? 'Memproses...' : reg ? 'Daftar & Masuk sebagai Warga' : 'Masuk'}
             </motion.button>
 
             {!reg && (
               <div className="rounded-2xl border border-civic/25 bg-haze/55 p-3.5 dark:border-civic/40 dark:bg-blue-950/35">
                 <p className="text-xs font-bold text-navy">Akses Cepat Demo Lomba</p>
-                <p className="mt-0.5 text-[11px] text-muted">
-                  Akun warga demo: <code className="font-semibold text-navy">juri@lokara.id</code> /{' '}
-                  <code className="font-semibold text-navy">LokaraDemo2026!</code>
-                </p>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void loginDemoJudge()}
-                  className={`${btnGhost} mt-2.5 w-full !py-2.5 text-xs`}
-                >
-                  Masuk Akun Demo (Juri)
-                </button>
+                <div className="mt-1 space-y-0.5 text-[11px] text-muted">
+                  <p>
+                    Warga: <code className="font-semibold text-navy">juri@lokara.id</code> · Admin:{' '}
+                    <code className="font-semibold text-navy">adminjuri@lokara.id</code>
+                  </p>
+                  <p>
+                    Kata sandi demo: <code className="font-semibold text-navy">LokaraDemo2026!</code>
+                  </p>
+                </div>
+                <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void loginDemo('citizen')}
+                    className={`${btnGhost} w-full !py-2.5 text-xs`}
+                  >
+                    {busyAction === 'demo-citizen' && <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                    {busyAction === 'demo-citizen' ? 'Masuk Warga...' : 'Masuk Demo Warga'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void loginDemo('admin')}
+                    className={`${btnGhost} w-full !py-2.5 text-xs`}
+                  >
+                    {busyAction === 'demo-admin' && <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                    {busyAction === 'demo-admin' ? 'Masuk Admin...' : 'Masuk Demo Admin'}
+                  </button>
+                </div>
               </div>
             )}
 

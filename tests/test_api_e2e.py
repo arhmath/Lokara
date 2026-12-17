@@ -221,6 +221,14 @@ class TestApiEndToEnd(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(ret_res["retention_days"], 365)
 
+        status, demo_admin_login = _http_json(
+            "POST",
+            f"{self.base_url}/api/auth/login",
+            {"email": "adminjuri@lokara.id", "password": os.getenv("LOKARA_DEMO_PASSWORD", "LokaraDemo2026!")},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(demo_admin_login["user"]["role"], "ADMIN")
+
 
 if __name__ == "__main__":
     unittest.main()

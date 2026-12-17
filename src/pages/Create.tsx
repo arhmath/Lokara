@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { Camera, Loader2, LocateFixed, Upload } from 'lucide-react'
+import { Camera, CheckCircle2, Loader2, LocateFixed, Upload } from 'lucide-react'
 import { DashboardShell } from '../components/dashboard/DashboardShell'
 import { CategoryIsoArt } from '../components/dashboard/CivicIllustrations'
 import { Tilt } from '../components/fx'
@@ -71,6 +71,7 @@ export default function Create() {
   const [photoCheck, setPhotoCheck] = useState<PhotoAnalysisResult | null>(null)
   const [analyzing, setAnalyzing] = useState(false)
   const [demoFilling, setDemoFilling] = useState(false)
+  const [demoStatus, setDemoStatus] = useState('')
   const [isDragging, setIsDragging] = useState(false)
   const [pos, setPos] = useState<[number, number] | null>(null)
   const [manualLocationOnly, setManualLocationOnly] = useState(false)
@@ -168,6 +169,7 @@ export default function Create() {
         setManualLocationOnly(false)
         setPos(AREA_COORDS['Palu Selatan'])
         await runAiAnalyze(blob, false)
+        setDemoStatus('Formulir demo Penumpukan Sampah berhasil diisi otomatis dan siap ditinjau.')
         return
       }
 
@@ -207,6 +209,7 @@ export default function Create() {
       }
       setF((prev) => ({ ...prev, description: demoDesc }))
       await runAiAnalyze(blob, false)
+      setDemoStatus('Formulir demo Penumpukan Sampah berhasil diisi otomatis dan siap ditinjau.')
     } catch {
       setErr('Gagal memuat foto demo dari public/demo-sampah.jpg.')
     } finally {
@@ -320,6 +323,7 @@ export default function Create() {
               Kembali &amp; Ubah
             </button>
             <button type="button" onClick={() => void send()} disabled={submitting} className={btnPrimary}>
+              {submitting && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
               {submitting ? 'Mengirim ke Server...' : 'Kirim Laporan Sekarang'}
             </button>
           </div>
@@ -385,12 +389,22 @@ export default function Create() {
               <button
                 type="button"
                 disabled={analyzing || demoFilling}
-                onClick={() => void useDemoReport()}
-                className="min-h-11 rounded-lg border border-civic/35 bg-haze/70 px-3 py-1.5 font-bold text-civic transition-colors hover:bg-civic hover:text-white disabled:opacity-50 sm:min-h-9 sm:px-3 sm:py-1 dark:border-civic/40 dark:bg-blue-950/50 dark:text-blue-200"
+                onClick={() => {
+                  setDemoStatus('')
+                  void useDemoReport()
+                }}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-civic/35 bg-haze/70 px-3 py-1.5 font-bold text-civic transition-colors hover:bg-civic hover:text-white disabled:opacity-50 sm:min-h-9 sm:px-3 sm:py-1 dark:border-civic/40 dark:bg-blue-950/50 dark:text-blue-200"
               >
+                {(demoFilling || analyzing) && <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
                 {demoFilling ? 'Mengisi Formulir Demo...' : analyzing ? 'Menganalisis Demo...' : 'Isi Demo Laporan: Penumpukan Sampah'}
               </button>
             </div>
+            {demoStatus && (
+              <p role="status" className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+                {demoStatus}
+              </p>
+            )}
 
             {analyzing && (
               <p

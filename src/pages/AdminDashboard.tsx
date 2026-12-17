@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Loader2,
   RefreshCcw,
   Wrench,
 } from 'lucide-react'
@@ -56,10 +57,17 @@ export default function AdminDashboard() {
     setPreset('focus')
   }
 
+  const [refreshing, setRefreshing] = useState(false)
+
   const handleRefresh = async () => {
-    await reload()
-    setToast('Data antrean admin disegarkan dari server.')
-    window.setTimeout(() => setToast(''), 3000)
+    setRefreshing(true)
+    try {
+      await reload()
+      setToast('Data antrean admin disegarkan dari server.')
+      window.setTimeout(() => setToast(''), 3000)
+    } finally {
+      setRefreshing(false)
+    }
   }
 
   const stats = useMemo(() => {
@@ -86,9 +94,18 @@ export default function AdminDashboard() {
       subtitle="Periksa antrean laporan baru, tetapkan prioritas, dan dokumentasikan tindak lanjut unit terkait."
       headerActions={
         <>
-          <button type="button" onClick={() => void handleRefresh()} className={`${btnGhost} !px-4 !py-2.5 text-sm`}>
-            <RefreshCcw className="size-4" aria-hidden="true" />
-            Segarkan Data
+          <button
+            type="button"
+            disabled={refreshing}
+            onClick={() => void handleRefresh()}
+            className={`${btnGhost} !px-4 !py-2.5 text-sm`}
+          >
+            {refreshing ? (
+              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            ) : (
+              <RefreshCcw className="size-4" aria-hidden="true" />
+            )}
+            {refreshing ? 'Menyegarkan...' : 'Segarkan Data'}
           </button>
           <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}>
             <Link to="/admin/reports" className={`${btnPrimary} !px-5 !py-2.5 text-sm`}>

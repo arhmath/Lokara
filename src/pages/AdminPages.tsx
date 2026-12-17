@@ -6,6 +6,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock3,
+  Loader2,
   MapPin,
   Moon,
   RefreshCcw,
@@ -498,6 +499,8 @@ export function AdminStatisticsPage() {
 export function AdminCategoriesPage() {
   const { reports } = useReportsFeed('admin', true)
   const [catRows, setCatRows] = useState<CategoryRecord[]>([])
+  const [togglingId, setTogglingId] = useState<string | null>(null)
+  const [catAlert, setCatAlert] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null)
 
   useEffect(() => {
     fetchCategoriesApi(true)
@@ -506,11 +509,22 @@ export function AdminCategoriesPage() {
   }, [])
 
   const toggleAi = async (cat: CategoryRecord) => {
+    setTogglingId(cat.id)
+    setCatAlert(null)
     try {
       const updated = await updateCategoryApi(cat.id, { is_ai_supported: !cat.isAiSupported })
       setCatRows((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
-    } catch {
-      /* abaikan error sementara */
+      setCatAlert({
+        tone: 'ok',
+        text: `Mode kategori "${updated.name}" diubah ke ${updated.isAiSupported ? 'Saran Awal AI' : 'Kategori Manual'}.`,
+      })
+    } catch (e) {
+      setCatAlert({
+        tone: 'err',
+        text: e instanceof Error ? e.message : 'Gagal memperbarui mode dukungan AI kategori.',
+      })
+    } finally {
+      setTogglingId(null)
     }
   }
 
@@ -555,6 +569,24 @@ export function AdminCategoriesPage() {
         </div>
       </div>
 
+      {catAlert && (
+        <div
+          role={catAlert.tone === 'err' ? 'alert' : 'status'}
+          className={`mb-5 flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-bold ${
+            catAlert.tone === 'err'
+              ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+          }`}
+        >
+          {catAlert.tone === 'err' ? (
+            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+          )}
+          <span>{catAlert.text}</span>
+        </div>
+      )}
+
       <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {displayList.map((cat) => {
           const count = reports.filter((r) => r.category === cat.name).length
@@ -589,14 +621,16 @@ export function AdminCategoriesPage() {
                   {catRows.length > 0 ? (
                     <button
                       type="button"
+                      disabled={togglingId !== null}
                       onClick={() => void toggleAi(cat)}
-                      className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-xs font-bold sm:min-h-7 sm:px-2.5 sm:py-0.5 sm:text-[11px] ${
+                      className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold disabled:opacity-60 sm:min-h-7 sm:px-2.5 sm:py-0.5 sm:text-[11px] ${
                         cat.isAiSupported
                           ? 'border-emerald-300/80 bg-emerald-100 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-200'
                           : 'border-line bg-cloud text-muted dark:bg-slate-800'
                       }`}
                     >
-                      {cat.isAiSupported ? 'Saran Awal AI' : 'Kategori Manual'}
+                      {togglingId === cat.id && <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                      {togglingId === cat.id ? 'Menyimpan...' : cat.isAiSupported ? 'Saran Awal AI' : 'Kategori Manual'}
                     </button>
                   ) : cat.isAiSupported ? (
                     <span className="rounded-full border border-emerald-300/80 bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-200">
@@ -631,7 +665,9 @@ export function AdminSettingsPage() {
   const [aiEnabled, setAiEnabled] = useState(true)
   const [autoApprove, setAutoApprove] = useState(false)
   const [retentionDays, setRetentionDays] = useState('365')
-  const [statusMsg, setStatusMsg] = useState('')
+  const [savingSettings, setSavingSettings] = useState(false)
+  const [runningRetention, setRunningRetention] = useState(false)
+  const [statusBanner, setStatusBanner] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null)
 
   useEffect(() => {
     fetchSettingsApi()
@@ -646,24 +682,35 @@ export function AdminSettingsPage() {
   }, [])
 
   const saveSettings = async () => {
+    setSavingSettings(true)
+    setStatusBanner(null)
     try {
       await updateSettingsApi({
         ai_enabled: String(aiEnabled),
         auto_approve_initial_images: String(autoApprove),
         retention_days: retentionDays,
       })
-      setStatusMsg('Pengaturan konsol disimpan ke server.')
+      setStatusBanner({ tone: 'ok', text: 'Pengaturan konsol disimpan ke server.' })
     } catch (e) {
-      setStatusMsg(e instanceof Error ? e.message : 'Gagal menyimpan pengaturan.')
+      setStatusBanner({ tone: 'err', text: e instanceof Error ? e.message : 'Gagal menyimpan pengaturan.' })
+    } finally {
+      setSavingSettings(false)
     }
   }
 
   const runRetention = async () => {
+    setRunningRetention(true)
+    setStatusBanner(null)
     try {
       const res = await runRetentionCleanupApi(Number(retentionDays) || 365)
-      setStatusMsg(`Pembersihan retensi selesai: ${res.deleted_reports} laporan kedaluwarsa & ${res.deleted_files} file dihapus.`)
+      setStatusBanner({
+        tone: 'ok',
+        text: `Pembersihan retensi selesai: ${res.deleted_reports} laporan kedaluwarsa & ${res.deleted_files} file dihapus.`,
+      })
     } catch (e) {
-      setStatusMsg(e instanceof Error ? e.message : 'Gagal menjalankan retensi.')
+      setStatusBanner({ tone: 'err', text: e instanceof Error ? e.message : 'Gagal menjalankan retensi.' })
+    } finally {
+      setRunningRetention(false)
     }
   }
 
@@ -683,7 +730,15 @@ export function AdminSettingsPage() {
                   Mode aktif: {theme === 'dark' ? 'Gelap' : 'Terang'}. Seluruh komponen diuji pada kedua tema.
                 </p>
               </div>
-              <button type="button" onClick={toggle} className={`${btnGhost} !px-4 !py-2.5 text-xs`}>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = theme === 'dark' ? 'Terang' : 'Gelap'
+                  toggle()
+                  setStatusBanner({ tone: 'ok', text: `Mode warna konsol diubah ke ${next}.` })
+                }}
+                className={`${btnGhost} !px-4 !py-2.5 text-xs`}
+              >
                 {theme === 'dark' ? <Sun className="size-4" aria-hidden="true" /> : <Moon className="size-4" aria-hidden="true" />}
                 Ubah ke {theme === 'dark' ? 'Terang' : 'Gelap'}
               </button>
@@ -702,7 +757,11 @@ export function AdminSettingsPage() {
                 type="button"
                 role="switch"
                 aria-checked={prefs.notificationsEnabled}
-                onClick={() => updatePreferences({ notificationsEnabled: !prefs.notificationsEnabled })}
+                onClick={() => {
+                  const next = !prefs.notificationsEnabled
+                  updatePreferences({ notificationsEnabled: next })
+                  setStatusBanner({ tone: 'ok', text: next ? 'Notifikasi antrean diaktifkan.' : 'Notifikasi antrean dinonaktifkan.' })
+                }}
                 className={`${btnGhost} !px-4 !py-2.5 text-xs`}
               >
                 {prefs.notificationsEnabled ? 'Notifikasi Aktif' : 'Notifikasi Nonaktif'}
@@ -724,22 +783,44 @@ export function AdminSettingsPage() {
                 <input id="ret-days" type="number" min={1} value={retentionDays} onChange={(e) => setRetentionDays(e.target.value)} className={`${inputCls} !w-28 !py-1.5 text-xs`} />
               </div>
               <div className="flex flex-wrap gap-2 pt-1">
-                <button type="button" onClick={() => void saveSettings()} className="min-h-11 rounded-xl bg-civic px-4 py-2 font-bold text-white sm:min-h-10">
-                  Simpan Pengaturan Server
+                <button
+                  type="button"
+                  disabled={savingSettings || runningRetention}
+                  onClick={() => void saveSettings()}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-civic px-4 py-2 font-bold text-white disabled:opacity-60 sm:min-h-10"
+                >
+                  {savingSettings && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                  {savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan Server'}
                 </button>
                 <button
                   type="button"
+                  disabled={savingSettings || runningRetention}
                   onClick={() => void runRetention()}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-orange-300 bg-orange-50 px-4 py-2 font-bold text-orange-950 hover:bg-coral hover:text-white sm:min-h-10 dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-200"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-orange-300 bg-orange-50 px-4 py-2 font-bold text-orange-950 hover:bg-coral hover:text-white disabled:opacity-60 sm:min-h-10 dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-200"
                 >
-                  <RefreshCcw className="size-4" aria-hidden="true" />
-                  Jalankan Pembersihan Retensi
+                  {runningRetention ? (
+                    <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  ) : (
+                    <RefreshCcw className="size-4" aria-hidden="true" />
+                  )}
+                  {runningRetention ? 'Membersihkan...' : 'Jalankan Pembersihan Retensi'}
                 </button>
               </div>
-              {statusMsg && (
-                <p role="status" className="inline-flex items-center gap-1.5 font-bold text-progress-deep">
-                  <CheckCircle2 className="size-4" aria-hidden="true" />
-                  {statusMsg}
+              {statusBanner && (
+                <p
+                  role={statusBanner.tone === 'err' ? 'alert' : 'status'}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 font-bold ${
+                    statusBanner.tone === 'err'
+                      ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+                  }`}
+                >
+                  {statusBanner.tone === 'err' ? (
+                    <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+                  )}
+                  {statusBanner.text}
                 </p>
               )}
             </div>

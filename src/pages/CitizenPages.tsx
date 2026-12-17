@@ -1,12 +1,14 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { motion } from 'motion/react'
 import {
+  AlertCircle,
   Bell,
   CheckCircle2,
   FilePlus2,
   LayoutGrid,
   List,
+  Loader2,
   Moon,
   Phone,
   Search,
@@ -43,6 +45,8 @@ export function CitizenReportsPage() {
   const [catFilter, setCatFilter] = useState('ALL')
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards')
 
+  const loc = useLocation()
+  const deletedCode = (loc.state as { deletedCode?: string } | null)?.deletedCode
   const { reports: mine, loading: mineLoading } = useReportsFeed('my', Boolean(user))
   const { reports: pub, loading: pubLoading } = useReportsFeed('public', true)
   const [includeSim, setIncludeSim] = useState<boolean>(false)
@@ -75,6 +79,16 @@ export function CitizenReportsPage() {
         </Link>
       }
     >
+      {deletedCode && (
+        <div
+          role="status"
+          className="mb-5 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
+        >
+          <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+          <span>Laporan {deletedCode} berhasil dihapus permanen.</span>
+        </div>
+      )}
+
       {/* Kontrol Pencarian, Filter, dan Sumber Data */}
       <section
         aria-label="Penyaring daftar laporan warga"
@@ -534,6 +548,21 @@ export function CitizenNotificationsPage() {
   const { prefs } = usePreferences()
   const { items: notifications } = useNotificationsFeed(Boolean(user))
   const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id)
+  const [markingAll, setMarkingAll] = useState(false)
+  const [notifStatus, setNotifStatus] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null)
+
+  const handleMarkAllRead = async () => {
+    setMarkingAll(true)
+    setNotifStatus(null)
+    try {
+      await markAllNotificationsRead()
+      setNotifStatus({ tone: 'ok', text: 'Semua notifikasi ditandai sudah dibaca.' })
+    } catch (e) {
+      setNotifStatus({ tone: 'err', text: e instanceof Error ? e.message : 'Gagal menandai notifikasi.' })
+    } finally {
+      setMarkingAll(false)
+    }
+  }
 
   return (
     <DashboardShell
@@ -544,15 +573,37 @@ export function CitizenNotificationsPage() {
         unreadIds.length > 0 ? (
           <button
             type="button"
-            onClick={() => void markAllNotificationsRead()}
+            disabled={markingAll}
+            onClick={() => void handleMarkAllRead()}
             className={`${btnGhost} !px-4 !py-2.5 text-sm`}
           >
-            <CheckCircle2 className="size-4 text-progress-deep" aria-hidden="true" />
-            Tandai Semua Dibaca ({unreadIds.length})
+            {markingAll ? (
+              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="size-4 text-progress-deep" aria-hidden="true" />
+            )}
+            {markingAll ? 'Menandai...' : `Tandai Semua Dibaca (${unreadIds.length})`}
           </button>
         ) : undefined
       }
     >
+      {notifStatus && (
+        <div
+          role={notifStatus.tone === 'err' ? 'alert' : 'status'}
+          className={`mb-5 flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-bold ${
+            notifStatus.tone === 'err'
+              ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+          }`}
+        >
+          {notifStatus.tone === 'err' ? (
+            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+          )}
+          <span>{notifStatus.text}</span>
+        </div>
+      )}
       {!prefs.notificationsEnabled && (
         <div
           role="status"
@@ -622,6 +673,7 @@ export function CitizenProfilePage() {
   const [confirmAware, setConfirmAware] = useState(false)
   const [saved, setSaved] = useState('')
   const [err, setErr] = useState('')
+  const [saving, setSaving] = useState(false)
 
   const changingPassword = Boolean(newPassword || confirmNewPassword || currentPassword)
 
@@ -663,24 +715,29 @@ export function CitizenProfilePage() {
       }
     }
     setErr('')
-    const res = await updateProfile({
-      name: name.trim(),
-      phone: phone.trim() || undefined,
-      currentPassword: newPassword ? currentPassword : undefined,
-      newPassword: newPassword || undefined,
-    })
-    if (!res.ok) {
-      setErr(res.error)
-      setSaved('')
-      return
+    setSaving(true)
+    try {
+      const res = await updateProfile({
+        name: name.trim(),
+        phone: phone.trim() || undefined,
+        currentPassword: newPassword ? currentPassword : undefined,
+        newPassword: newPassword || undefined,
+      })
+      if (!res.ok) {
+        setErr(res.error)
+        setSaved('')
+        return
+      }
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmNewPassword('')
+      setConfirmName('')
+      setConfirmEmail('')
+      setConfirmAware(false)
+      setSaved(newPassword ? 'Profil dan kata sandi berhasil diperbarui.' : 'Profil berhasil disimpan ke server.')
+    } finally {
+      setSaving(false)
     }
-    setCurrentPassword('')
-    setNewPassword('')
-    setConfirmNewPassword('')
-    setConfirmName('')
-    setConfirmEmail('')
-    setConfirmAware(false)
-    setSaved(newPassword ? 'Profil dan kata sandi berhasil diperbarui.' : 'Profil berhasil disimpan ke server.')
   }
 
   return (
@@ -867,9 +924,13 @@ export function CitizenProfilePage() {
             )}
 
             <div className="pt-1">
-              <button type="submit" className={`${btnPrimary} !px-5 !py-2.5 text-sm`}>
-                <UserCheck className="size-4" aria-hidden="true" />
-                Simpan Perubahan Profil
+              <button type="submit" disabled={saving} className={`${btnPrimary} !px-5 !py-2.5 text-sm`}>
+                {saving ? (
+                  <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                ) : (
+                  <UserCheck className="size-4" aria-hidden="true" />
+                )}
+                {saving ? 'Menyimpan...' : 'Simpan Perubahan Profil'}
               </button>
             </div>
           </form>

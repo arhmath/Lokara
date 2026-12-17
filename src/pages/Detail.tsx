@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { ArrowLeft, Building2, CheckCircle2, MapPin, Trash2 } from 'lucide-react'
+import { ArrowLeft, Building2, CheckCircle2, Loader2, MapPin, Trash2 } from 'lucide-react'
 import { DashboardShell } from '../components/dashboard/DashboardShell'
 import { CategoryIsoArt } from '../components/dashboard/CivicIllustrations'
 import { Tilt } from '../components/fx'
@@ -49,7 +49,7 @@ export default function Detail() {
     setDeleting(true)
     try {
       await deleteMyReportApi(r.id)
-      nav('/dashboard/reports', { replace: true })
+      nav('/dashboard/reports', { replace: true, state: { deletedCode: r.code } })
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Gagal menghapus laporan.')
       setDeleting(false)
@@ -206,7 +206,11 @@ export default function Detail() {
                     onClick={() => void handleDeleteOwn()}
                     className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-red-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-red-800 disabled:opacity-50 sm:min-h-9"
                   >
-                    <Trash2 className="size-3.5" aria-hidden="true" />
+                    {deleting ? (
+                      <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    ) : (
+                      <Trash2 className="size-3.5" aria-hidden="true" />
+                    )}
                     {deleting ? 'Menghapus...' : 'Ya, Hapus Permanen'}
                   </button>
                   <button

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { AlertTriangle, CheckCircle2, CopyCheck, ImagePlus, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, CopyCheck, ImagePlus, Loader2, ShieldCheck } from 'lucide-react'
 import {
   allPriorities,
   allStatuses,
@@ -70,6 +70,8 @@ export function AdminActionPanel({
   const [err, setErr] = useState('')
   const [savedMsg, setSavedMsg] = useState('')
   const [saving, setSaving] = useState(false)
+  const [moderating, setModerating] = useState<{ id: string; status: 'APPROVED' | 'REJECTED' } | null>(null)
+  const [moderationAlert, setModerationAlert] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null)
 
   useEffect(() => {
     if (!selected) {
@@ -90,6 +92,7 @@ export function AdminActionPanel({
     setNote('')
     setErr('')
     setSavedMsg('')
+    setModerationAlert(null)
 
     let active = true
     fetchReportDetailApi(selected.id, 'admin')
@@ -143,14 +146,26 @@ export function AdminActionPanel({
 
   const handleModerate = async (imageId: string, status: 'APPROVED' | 'REJECTED') => {
     if (!detail) return
+    setModerating({ id: imageId, status })
+    setModerationAlert(null)
+    setErr('')
     try {
       await moderateImageApi(imageId, status)
       const refreshed = await fetchReportDetailApi(detail.id, 'admin')
       setDetail(refreshed)
       onUpdated()
-      setSavedMsg(`Moderasi foto diubah menjadi ${status}.`)
+      const okText =
+        status === 'APPROVED'
+          ? 'Foto disetujui untuk publik. Tombol aksi moderasi telah ditutup.'
+          : 'Foto ditolak dan disembunyikan dari publik. Tombol aksi moderasi telah ditutup.'
+      setModerationAlert({ tone: 'ok', text: okText })
+      setSavedMsg(okText)
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Gagal memoderasi foto.')
+      const msg = e instanceof Error ? e.message : 'Gagal memoderasi foto.'
+      setModerationAlert({ tone: 'err', text: msg })
+      setErr(msg)
+    } finally {
+      setModerating(null)
     }
   }
 
@@ -276,29 +291,73 @@ export function AdminActionPanel({
               (detail.images ?? []).length > 0 && (
               <div className="space-y-2 rounded-2xl border border-line bg-cloud/40 p-3 text-xs dark:bg-slate-800/40">
                 <p className="font-bold text-navy">Moderasi Foto Laporan ({detail.images!.length})</p>
-                {detail.images!.map((img) => (
-                  <div key={img.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 dark:bg-slate-900">
-                    <span>
-                      <strong>{img.imageType}</strong> · Status: <strong>{img.moderationStatus}</strong>
-                    </span>
-                    <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => void handleModerate(img.id, 'APPROVED')}
-                        className="inline-flex min-h-11 items-center rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-950 hover:bg-emerald-200 sm:min-h-8 sm:px-2.5 sm:py-1 sm:text-[11px] dark:bg-emerald-950/70 dark:text-emerald-200 dark:hover:bg-emerald-900"
-                      >
-                        Setujui
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleModerate(img.id, 'REJECTED')}
-                        className="inline-flex min-h-11 items-center rounded-lg bg-red-100 px-3 py-1.5 text-xs font-bold text-red-900 hover:bg-red-200 sm:min-h-8 sm:px-2.5 sm:py-1 sm:text-[11px] dark:bg-red-950/70 dark:text-red-200 dark:hover:bg-red-900"
-                      >
-                        Tolak
-                      </button>
-                    </div>
+                {moderationAlert && (
+                  <div
+                    role={moderationAlert.tone === 'err' ? 'alert' : 'status'}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-[11px] font-bold ${
+                      moderationAlert.tone === 'err'
+                        ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+                    }`}
+                  >
+                    {moderationAlert.tone === 'err' ? (
+                      <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{moderationAlert.text}</span>
                   </div>
-                ))}
+                )}
+                {detail.images!.map((img) => {
+                  const isPending = img.moderationStatus === 'PENDING'
+                  const isApproving = moderating?.id === img.id && moderating.status === 'APPROVED'
+                  const isRejecting = moderating?.id === img.id && moderating.status === 'REJECTED'
+                  return (
+                    <div key={img.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 dark:bg-slate-900">
+                      <span>
+                        <strong>{img.imageType}</strong> · Status: <strong>{img.moderationStatus}</strong>
+                      </span>
+                      {isPending ? (
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            disabled={moderating !== null}
+                            onClick={() => void handleModerate(img.id, 'APPROVED')}
+                            className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-950 hover:bg-emerald-200 disabled:opacity-60 sm:min-h-8 sm:px-2.5 sm:py-1 sm:text-[11px] dark:bg-emerald-950/70 dark:text-emerald-200 dark:hover:bg-emerald-900"
+                          >
+                            {isApproving && <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                            {isApproving ? 'Menyetujui...' : 'Setujui'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={moderating !== null}
+                            onClick={() => void handleModerate(img.id, 'REJECTED')}
+                            className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-red-100 px-3 py-1.5 text-xs font-bold text-red-900 hover:bg-red-200 disabled:opacity-60 sm:min-h-8 sm:px-2.5 sm:py-1 sm:text-[11px] dark:bg-red-950/70 dark:text-red-200 dark:hover:bg-red-900"
+                          >
+                            {isRejecting && <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                            {isRejecting ? 'Menolak...' : 'Tolak'}
+                          </button>
+                        </div>
+                      ) : (
+                        <span
+                          role="status"
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                            img.moderationStatus === 'APPROVED'
+                              ? 'bg-emerald-100 text-emerald-950 dark:bg-emerald-950/70 dark:text-emerald-200'
+                              : 'bg-red-100 text-red-900 dark:bg-red-950/70 dark:text-red-200'
+                          }`}
+                        >
+                          {img.moderationStatus === 'APPROVED' ? (
+                            <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                          ) : (
+                            <AlertTriangle className="size-3.5" aria-hidden="true" />
+                          )}
+                          {img.moderationStatus === 'APPROVED' ? 'Disetujui' : 'Ditolak'}
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             )}
 
@@ -548,6 +607,7 @@ export function AdminActionPanel({
               )}
 
               <motion.button whileTap={{ scale: 0.98 }} disabled={saving} type="submit" className={`${btnPrimary} w-full !py-3 text-sm`}>
+                {saving && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
                 {saving ? 'Menyimpan...' : 'Simpan Keputusan & Catat Riwayat'}
               </motion.button>
             </form>

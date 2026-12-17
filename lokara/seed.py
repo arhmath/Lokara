@@ -39,6 +39,7 @@ def seed_demo_data(
     admin_id = ensure_user(service.conn, "Admin Lokara (Demo)", "admin@lokara.id", admin_pw, "ADMIN")
     citizen_id = ensure_user(service.conn, "Warga Demo", "warga@lokara.id", citizen_pw, "CITIZEN")
     ensure_user(service.conn, "Juri Lomba (Demo)", "juri@lokara.id", judge_pw, "CITIZEN")
+    ensure_user(service.conn, "Admin Juri (Demo)", "adminjuri@lokara.id", judge_pw, "ADMIN")
 
     existing_demo = service.conn.execute("SELECT COUNT(*) AS cnt FROM reports WHERE is_demo = 1").fetchone()["cnt"]
     if existing_demo > 0:
