@@ -1,11 +1,12 @@
 import { Component, Suspense, lazy, useEffect, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import { Loader2, ShieldCheck } from 'lucide-react'
 import { PasswordIdentityConfirm, Wordmark, btnGhost, btnPrimary, inputCls } from '../components/ui'
 import type { Spot } from '../components/AuthDrive'
 import { apiFetch } from '../lib/api'
 import { useAuth, type Role } from '../lib/auth'
+import { useToast } from '../lib/toast'
 
 const AuthDrive = lazy(() => import('../components/AuthDrive'))
 
@@ -39,13 +40,13 @@ export default function Auth({ mode }: { mode: 'login' | 'register' | 'forget' }
   const reg = mode === 'register'
   const forget = mode === 'forget'
   const { loginWithCredentials, registerAccount } = useAuth()
+  const { showToast } = useToast()
   const nav = useNavigate()
   const from = (useLocation().state as { from?: string } | null)?.from
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [pw, setPw] = useState('')
-  const [err, setErr] = useState('')
   const [busyAction, setBusyAction] = useState<null | 'submit' | 'reset' | 'demo-citizen' | 'demo-admin'>(null)
   const busy = busyAction !== null
   const [show, setShow] = useState(false)
@@ -55,13 +56,10 @@ export default function Auth({ mode }: { mode: 'login' | 'register' | 'forget' }
   const [fpPw1, setFpPw1] = useState('')
   const [fpPw2, setFpPw2] = useState('')
   const [fpAware, setFpAware] = useState(false)
-  const [fpMsg, setFpMsg] = useState('')
   const [spot, setSpot] = useState<Spot>('idle')
   const [gl] = useState(canWebGL)
 
   useEffect(() => {
-    setErr('')
-    setFpMsg('')
     setSpot('idle')
   }, [mode])
 
@@ -81,47 +79,47 @@ export default function Auth({ mode }: { mode: 'login' | 'register' | 'forget' }
 
     if (reg) {
       if (cleanName.length < 2) {
-        setErr('Nama tampilan minimal 2 karakter.')
+        showToast('Nama tampilan minimal 2 karakter.', 'err')
         return
       }
       if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) {
-        setErr('Format email belum benar. Contoh: warga@lokara.id')
+        showToast('Format email belum benar. Contoh: warga@lokara.id', 'err')
         return
       }
       if (pw.length < 8) {
-        setErr('Kata sandi minimal 8 karakter.')
+        showToast('Kata sandi minimal 8 karakter.', 'err')
         return
       }
       setBusyAction('submit')
       const res = await registerAccount({ name: cleanName, email: cleanEmail, password: pw })
       setBusyAction(null)
       if (!res.ok) {
-        setErr(res.error)
+        showToast(res.error, 'err')
         return
       }
-      setErr('')
       setSpot('done')
+      showToast('Akun warga berhasil dibuat.', 'ok')
       nav('/dashboard', { replace: true })
       return
     }
 
     if (!cleanEmail) {
-      setErr('Masukkan email akun terlebih dahulu.')
+      showToast('Masukkan email akun terlebih dahulu.', 'err')
       return
     }
     if (!pw) {
-      setErr('Masukkan kata sandi akun.')
+      showToast('Masukkan kata sandi akun.', 'err')
       return
     }
     setBusyAction('submit')
     const res = await loginWithCredentials(cleanEmail, pw)
     setBusyAction(null)
     if (!res.ok) {
-      setErr(res.error)
+      showToast(res.error, 'err')
       return
     }
-    setErr('')
     setSpot('done')
+    showToast(`Selamat datang, ${res.user.name}.`, 'ok')
     nav(resolveTarget(res.user.role, from), { replace: true })
   }
 
@@ -131,50 +129,47 @@ export default function Auth({ mode }: { mode: 'login' | 'register' | 'forget' }
     setName('')
     setEmail(demoEmail)
     setPw(demoPw)
-    setErr('')
-    setFpMsg('')
     setBusyAction(role === 'admin' ? 'demo-admin' : 'demo-citizen')
     const res = await loginWithCredentials(demoEmail, demoPw)
     setBusyAction(null)
     if (!res.ok) {
-      setErr(res.error)
+      showToast(res.error, 'err')
       return
     }
     setSpot('done')
+    showToast(role === 'admin' ? 'Masuk sebagai Admin Demo.' : 'Masuk sebagai Warga Demo.', 'ok')
     nav(role === 'admin' ? '/admin' : '/dashboard', { replace: true })
   }
 
   const submitResetPassword = async (e: FormEvent) => {
     e.preventDefault()
-    setFpMsg('')
     const cleanEmail = email.trim()
     const cleanName = fpName.trim()
     const cleanConfirmEmail = fpConfirmEmail.trim()
     if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) {
-      setErr('Masukkan email akun yang terdaftar terlebih dahulu.')
+      showToast('Masukkan email akun yang terdaftar terlebih dahulu.', 'err')
       return
     }
     if (fpPw1.length < 8) {
-      setErr('Kata sandi baru minimal 8 karakter.')
+      showToast('Kata sandi baru minimal 8 karakter.', 'err')
       return
     }
     if (fpPw1 !== fpPw2) {
-      setErr('Pengulangan kata sandi baru tidak cocok.')
+      showToast('Pengulangan kata sandi baru tidak cocok.', 'err')
       return
     }
     if (cleanName.length < 2) {
-      setErr('Tuliskan kembali nama tampilan Anda untuk konfirmasi bahwa ini Anda.')
+      showToast('Tuliskan kembali nama tampilan Anda untuk konfirmasi bahwa ini Anda.', 'err')
       return
     }
     if (cleanConfirmEmail.toLowerCase() !== cleanEmail.toLowerCase()) {
-      setErr('Tuliskan kembali email akun dengan benar agar sama dengan email akun di atas.')
+      showToast('Tuliskan kembali email akun dengan benar agar sama dengan email akun di atas.', 'err')
       return
     }
     if (!fpAware) {
-      setErr('Centang kotak konfirmasi kesadaran mengganti kata sandi terlebih dahulu.')
+      showToast('Centang kotak konfirmasi kesadaran mengganti kata sandi terlebih dahulu.', 'err')
       return
     }
-    setErr('')
     setBusyAction('reset')
     try {
       await apiFetch('/api/auth/reset-password', {
@@ -188,7 +183,6 @@ export default function Auth({ mode }: { mode: 'login' | 'register' | 'forget' }
           confirm_identity: fpAware,
         }),
       })
-      setFpMsg('Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru.')
       setPw('')
       setFpPw1('')
       setFpPw2('')
@@ -196,8 +190,10 @@ export default function Auth({ mode }: { mode: 'login' | 'register' | 'forget' }
       setFpConfirmEmail('')
       setFpPhone('')
       setFpAware(false)
+      showToast('Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru.', 'ok')
+      nav('/login', { replace: true })
     } catch (error) {
-      setErr(error instanceof Error ? error.message : 'Gagal memperbarui kata sandi.')
+      showToast(error instanceof Error ? error.message : 'Gagal memperbarui kata sandi.', 'err')
     } finally {
       setBusyAction(null)
     }
@@ -232,10 +228,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' | 'forget' }
                   id="name"
                   name="name"
                   value={name}
-                  onChange={(e) => {
-                    setName(e.target.value)
-                    if (err) setErr('')
-                  }}
+                  onChange={(e) => setName(e.target.value)}
                   placeholder="Contoh: Rizky Pratama"
                   autoComplete="name"
                   className={`${inputCls} text-sm`}
@@ -252,10 +245,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' | 'forget' }
                 name="email"
                 type="email"
                 value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value)
-                  if (err) setErr('')
-                }}
+                onChange={(e) => setEmail(e.target.value)}
                 placeholder="nama@domain.id"
                 autoComplete="email"
                 className={`${inputCls} text-sm`}
@@ -272,10 +262,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' | 'forget' }
                     id="fp-phone"
                     type="tel"
                     value={fpPhone}
-                    onChange={(e) => {
-                      setFpPhone(e.target.value)
-                      if (err) setErr('')
-                    }}
+                    onChange={(e) => setFpPhone(e.target.value)}
                     placeholder="Opsional, kosongkan jika tidak pernah diisi"
                     autoComplete="tel"
                     className={`${inputCls} text-sm`}
@@ -293,10 +280,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' | 'forget' }
                         name="password"
                         type={show ? 'text' : 'password'}
                         value={fpPw1}
-                        onChange={(e) => {
-                          setFpPw1(e.target.value)
-                          if (err) setErr('')
-                        }}
+                        onChange={(e) => setFpPw1(e.target.value)}
                         placeholder="Minimal 8 karakter"
                         autoComplete="new-password"
                         aria-describedby="fp-pw-hint"
@@ -320,10 +304,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' | 'forget' }
                       name="password"
                       type={show ? 'text' : 'password'}
                       value={fpPw2}
-                      onChange={(e) => {
-                        setFpPw2(e.target.value)
-                        if (err) setErr('')
-                      }}
+                      onChange={(e) => setFpPw2(e.target.value)}
                       placeholder="Ketik ulang kata sandi baru"
                       autoComplete="new-password"
                       className={`${inputCls} text-sm`}
@@ -339,20 +320,11 @@ export default function Auth({ mode }: { mode: 'login' | 'register' | 'forget' }
                 <PasswordIdentityConfirm
                   idPrefix="fp"
                   confirmName={fpName}
-                  onConfirmNameChange={(v) => {
-                    setFpName(v)
-                    if (err) setErr('')
-                  }}
+                  onConfirmNameChange={setFpName}
                   confirmEmail={fpConfirmEmail}
-                  onConfirmEmailChange={(v) => {
-                    setFpConfirmEmail(v)
-                    if (err) setErr('')
-                  }}
+                  onConfirmEmailChange={setFpConfirmEmail}
                   confirmAware={fpAware}
-                  onConfirmAwareChange={(v) => {
-                    setFpAware(v)
-                    if (err) setErr('')
-                  }}
+                  onConfirmAwareChange={setFpAware}
                   namePlaceholder="Nama akun Anda"
                   emailPlaceholder="Email akun Anda"
                 />
@@ -368,10 +340,7 @@ export default function Auth({ mode }: { mode: 'login' | 'register' | 'forget' }
                     name="password"
                     type={show ? 'text' : 'password'}
                     value={pw}
-                    onChange={(e) => {
-                      setPw(e.target.value)
-                      if (err) setErr('')
-                    }}
+                    onChange={(e) => setPw(e.target.value)}
                     placeholder={reg ? 'Minimal 8 karakter' : 'Masukkan kata sandi'}
                     autoComplete={reg ? 'new-password' : 'current-password'}
                     aria-describedby="pw-hint"
@@ -402,33 +371,6 @@ export default function Auth({ mode }: { mode: 'login' | 'register' | 'forget' }
                 )}
               </div>
             )}
-
-            {fpMsg && (
-              <div
-                role="status"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
-              >
-                <span>{fpMsg}</span>
-                <Link to="/login" className="font-extrabold text-civic underline underline-offset-4">
-                  Masuk sekarang
-                </Link>
-              </div>
-            )}
-
-            <AnimatePresence>
-              {err && (
-                <motion.p
-                  key={err}
-                  role="alert"
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200"
-                >
-                  {err}
-                </motion.p>
-              )}
-            </AnimatePresence>
 
             <motion.button
               type="submit"

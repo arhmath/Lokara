@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { Camera, CheckCircle2, Loader2, LocateFixed, Upload } from 'lucide-react'
+import { Camera, Loader2, LocateFixed, Upload } from 'lucide-react'
 import { DashboardShell } from '../components/dashboard/DashboardShell'
 import { CategoryIsoArt } from '../components/dashboard/CivicIllustrations'
 import { Tilt } from '../components/fx'
@@ -9,6 +9,7 @@ import { StatusBadge, btnGhost, btnPrimary, inputCls } from '../components/ui'
 import { LocationPicker } from '../components/ReportMap'
 import { categories, regions } from '../data'
 import { loadPreferences } from '../lib/preferences'
+import { useToast } from '../lib/toast'
 import {
   analyzePhotoApi,
   createReportApi,
@@ -56,6 +57,7 @@ async function shrinkToJpeg(source: Blob | string): Promise<{ dataUrl: string; b
 
 export default function Create() {
   const nav = useNavigate()
+  const { showToast } = useToast()
   const { reports: publicReports } = useReportsFeed('public', true)
 
   const [f, setF] = useState({
@@ -71,11 +73,9 @@ export default function Create() {
   const [photoCheck, setPhotoCheck] = useState<PhotoAnalysisResult | null>(null)
   const [analyzing, setAnalyzing] = useState(false)
   const [demoFilling, setDemoFilling] = useState(false)
-  const [demoStatus, setDemoStatus] = useState('')
   const [isDragging, setIsDragging] = useState(false)
   const [pos, setPos] = useState<[number, number] | null>(null)
   const [manualLocationOnly, setManualLocationOnly] = useState(false)
-  const [err, setErr] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [review, setReview] = useState(false)
   const demoRunRef = useRef(0)
@@ -120,14 +120,13 @@ export default function Create() {
   const onPhoto = async (file?: File) => {
     if (!file) return
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setErr('Foto harus berformat JPG, PNG, atau WebP.')
+      showToast('Foto harus berformat JPG, PNG, atau WebP.', 'err')
       return
     }
     if (file.size > 5 * 1024 * 1024) {
-      setErr('Ukuran foto maksimal 5 MB.')
+      showToast('Ukuran foto maksimal 5 MB.', 'err')
       return
     }
-    setErr('')
     const { dataUrl, blob } = await shrinkToJpeg(file)
     setPhoto(dataUrl)
     setPhotoBlob(blob)
@@ -138,13 +137,12 @@ export default function Create() {
     const runId = ++demoRunRef.current
     const wait = (ms: number) => new Promise((res) => window.setTimeout(res, ms))
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    setErr('')
     setDemoFilling(true)
     try {
       const res = await fetch('/demo-sampah.jpg')
       const ctype = res.headers.get('content-type') ?? ''
       if (!res.ok || !ctype.startsWith('image/')) {
-        setErr('Foto demo belum tersedia. Taruh gambar penumpukan sampah di public/demo-sampah.jpg.')
+        showToast('Foto demo belum tersedia. Taruh gambar penumpukan sampah di public/demo-sampah.jpg.', 'err')
         return
       }
       const rawBlob = await res.blob()
@@ -169,7 +167,7 @@ export default function Create() {
         setManualLocationOnly(false)
         setPos(AREA_COORDS['Palu Selatan'])
         await runAiAnalyze(blob, false)
-        setDemoStatus('Formulir demo Penumpukan Sampah berhasil diisi otomatis dan siap ditinjau.')
+        showToast('Formulir demo Penumpukan Sampah berhasil diisi otomatis dan siap ditinjau.', 'ok')
         return
       }
 
@@ -209,9 +207,9 @@ export default function Create() {
       }
       setF((prev) => ({ ...prev, description: demoDesc }))
       await runAiAnalyze(blob, false)
-      setDemoStatus('Formulir demo Penumpukan Sampah berhasil diisi otomatis dan siap ditinjau.')
+      showToast('Formulir demo Penumpukan Sampah berhasil diisi otomatis dan siap ditinjau.', 'ok')
     } catch {
-      setErr('Gagal memuat foto demo dari public/demo-sampah.jpg.')
+      showToast('Gagal memuat foto demo dari public/demo-sampah.jpg.', 'err')
     } finally {
       if (demoRunRef.current === runId) setDemoFilling(false)
     }
@@ -230,7 +228,7 @@ export default function Create() {
         setManualLocationOnly(false)
         setPos([p.coords.latitude, p.coords.longitude])
       },
-      () => setErr('Akses GPS ditolak browser. Klik peta, pilih titik kecamatan, atau aktifkan lokasi manual.'),
+      () => showToast('Akses GPS ditolak browser. Klik peta, pilih titik kecamatan, atau aktifkan lokasi manual.', 'err'),
     )
 
   const applyAreaFallbackPoint = () => {
@@ -243,22 +241,39 @@ export default function Create() {
 
   const toReview = (e: FormEvent) => {
     e.preventDefault()
-    if (!photoBlob) return setErr('Unggah foto bukti atau pilih contoh foto simulasi terlebih dahulu.')
-    if (f.title.trim().length < 5) return setErr('Judul laporan minimal 5 karakter.')
-    if (!f.category) return setErr('Pilih kategori kerusakan fasilitas.')
-    if (!f.area) return setErr('Pilih kecamatan lokasi laporan.')
-    if (f.publicLocationLabel.trim().length < 3) return setErr('Isi patokan lokasi publik minimal 3 karakter.')
-    if (f.description.trim().length < 10) return setErr('Deskripsi minimal 10 karakter agar mudah diverifikasi.')
-    if (!pos && !manualLocationOnly) {
-      return setErr('Tandai titik di peta, pilih titik kecamatan, atau centang input lokasi manual.')
+    if (!photoBlob) {
+      showToast('Unggah foto bukti kerusakan terlebih dahulu.', 'err')
+      return
     }
-    setErr('')
+    if (f.title.trim().length < 5) {
+      showToast('Judul laporan minimal 5 karakter.', 'err')
+      return
+    }
+    if (!f.category) {
+      showToast('Pilih kategori kerusakan fasilitas.', 'err')
+      return
+    }
+    if (!f.area) {
+      showToast('Pilih kecamatan lokasi laporan.', 'err')
+      return
+    }
+    if (f.publicLocationLabel.trim().length < 3) {
+      showToast('Isi patokan lokasi publik minimal 3 karakter.', 'err')
+      return
+    }
+    if (f.description.trim().length < 10) {
+      showToast('Deskripsi minimal 10 karakter agar mudah diverifikasi.', 'err')
+      return
+    }
+    if (!pos && !manualLocationOnly) {
+      showToast('Tandai titik di peta, pilih titik kecamatan, atau centang input lokasi manual.', 'err')
+      return
+    }
     setReview(true)
   }
 
   const send = async () => {
     setSubmitting(true)
-    setErr('')
     try {
       const created = await createReportApi({
         title: f.title,
@@ -273,7 +288,7 @@ export default function Create() {
       })
       nav(`/dashboard/reports/${created.id}`, { state: { created: true } })
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Gagal mengirim laporan ke server.')
+      showToast(e instanceof Error ? e.message : 'Gagal mengirim laporan ke server.', 'err')
       setSubmitting(false)
     }
   }
@@ -311,12 +326,6 @@ export default function Create() {
               ? `Koordinat: ${pos[0].toFixed(5)}, ${pos[1].toFixed(5)}`
               : 'Tanpa koordinat peta (tampil di daftar saja)'}
           </p>
-
-          {err && (
-            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-red-900">
-              {err}
-            </p>
-          )}
 
           <div className="flex flex-wrap gap-3 border-t border-line pt-4">
             <button type="button" onClick={() => setReview(false)} disabled={submitting} className={btnGhost}>
@@ -389,22 +398,13 @@ export default function Create() {
               <button
                 type="button"
                 disabled={analyzing || demoFilling}
-                onClick={() => {
-                  setDemoStatus('')
-                  void useDemoReport()
-                }}
+                onClick={() => void useDemoReport()}
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-civic/35 bg-haze/70 px-3 py-1.5 font-bold text-civic transition-colors hover:bg-civic hover:text-white disabled:opacity-50 sm:min-h-9 sm:px-3 sm:py-1 dark:border-civic/40 dark:bg-blue-950/50 dark:text-blue-200"
               >
                 {(demoFilling || analyzing) && <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
                 {demoFilling ? 'Mengisi Formulir Demo...' : analyzing ? 'Menganalisis Demo...' : 'Isi Demo Laporan: Penumpukan Sampah'}
               </button>
             </div>
-            {demoStatus && (
-              <p role="status" className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
-                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
-                {demoStatus}
-              </p>
-            )}
 
             {analyzing && (
               <p
@@ -622,12 +622,6 @@ export default function Create() {
                   : 'Klik langsung pada peta untuk menandai titik kerusakan.'}
             </p>
           </div>
-
-          {err && (
-            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200">
-              {err}
-            </p>
-          )}
 
           <motion.button whileTap={{ scale: 0.98 }} type="submit" className={btnPrimary}>
             Tinjau Laporan Sebelum Kirim

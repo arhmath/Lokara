@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'rea
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { AuthProvider, useAuth, type Role } from './lib/auth'
 import { ThemeProvider } from './lib/theme'
+import { ToastProvider } from './lib/toast'
 import { NavigationSkeleton, WorkspaceContentSkeleton } from './components/NavigationSkeleton'
 import { PersistentWorkspaceShell, type WorkspaceRole } from './components/dashboard/DashboardShell'
 import Landing from './pages/Landing'
@@ -329,11 +330,13 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <ThemeProvider>
-        <AuthProvider>
-          <BrowserRouter>
-            <Shell />
-          </BrowserRouter>
-        </AuthProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <BrowserRouter>
+              <Shell />
+            </BrowserRouter>
+          </AuthProvider>
+        </ToastProvider>
       </ThemeProvider>
     </MotionConfig>
   )

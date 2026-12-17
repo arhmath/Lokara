@@ -22,6 +22,7 @@ import {
 import { CategoryIsoArt, makeSimulatedPhotoDataUrl } from './CivicIllustrations'
 import { AuthImg, PriorityBadge, StatusBadge, btnPrimary, inputCls } from '../ui'
 import { Panel } from './Panel'
+import { useToast } from '../../lib/toast'
 
 async function shrinkEvidenceToBlob(source: File | string): Promise<{ preview: string; blob: Blob }> {
   const url = typeof source === 'string' ? source : URL.createObjectURL(source)
@@ -66,12 +67,10 @@ export function AdminActionPanel({
   const [visibility, setVisibility] = useState<Visibility>('PUBLIC')
   const [evidencePreview, setEvidencePreview] = useState<string | undefined>(undefined)
   const [evidenceBlob, setEvidenceBlob] = useState<Blob | null>(null)
+  const { showToast } = useToast()
   const [note, setNote] = useState('')
-  const [err, setErr] = useState('')
-  const [savedMsg, setSavedMsg] = useState('')
   const [saving, setSaving] = useState(false)
   const [moderating, setModerating] = useState<{ id: string; status: 'APPROVED' | 'REJECTED' } | null>(null)
-  const [moderationAlert, setModerationAlert] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null)
 
   useEffect(() => {
     if (!selected) {
@@ -90,9 +89,6 @@ export function AdminActionPanel({
     setEvidencePreview(selected.completionPhoto)
     setEvidenceBlob(null)
     setNote('')
-    setErr('')
-    setSavedMsg('')
-    setModerationAlert(null)
 
     let active = true
     fetchReportDetailApi(selected.id, 'admin')
@@ -128,17 +124,15 @@ export function AdminActionPanel({
   const handleEvidenceUpload = async (file?: File) => {
     if (!file) return
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setErr('Foto bukti harus berformat JPG, PNG, atau WebP.')
+      showToast('Foto bukti harus berformat JPG, PNG, atau WebP.', 'err')
       return
     }
-    setErr('')
     const { preview, blob } = await shrinkEvidenceToBlob(file)
     setEvidencePreview(preview)
     setEvidenceBlob(blob)
   }
 
   const handleSimulatedEvidence = async () => {
-    setErr('')
     const { preview, blob } = await shrinkEvidenceToBlob(makeSimulatedPhotoDataUrl('after'))
     setEvidencePreview(preview)
     setEvidenceBlob(blob)
@@ -147,8 +141,6 @@ export function AdminActionPanel({
   const handleModerate = async (imageId: string, status: 'APPROVED' | 'REJECTED') => {
     if (!detail) return
     setModerating({ id: imageId, status })
-    setModerationAlert(null)
-    setErr('')
     try {
       await moderateImageApi(imageId, status)
       const refreshed = await fetchReportDetailApi(detail.id, 'admin')
@@ -158,12 +150,9 @@ export function AdminActionPanel({
         status === 'APPROVED'
           ? 'Foto disetujui untuk publik. Tombol aksi moderasi telah ditutup.'
           : 'Foto ditolak dan disembunyikan dari publik. Tombol aksi moderasi telah ditutup.'
-      setModerationAlert({ tone: 'ok', text: okText })
-      setSavedMsg(okText)
+      showToast(okText, 'ok')
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Gagal memoderasi foto.'
-      setModerationAlert({ tone: 'err', text: msg })
-      setErr(msg)
+      showToast(e instanceof Error ? e.message : 'Gagal memoderasi foto.', 'err')
     } finally {
       setModerating(null)
     }
@@ -174,27 +163,22 @@ export function AdminActionPanel({
     if (!detail) return
 
     if (nextStatus === 'Ditolak' && note.trim().length < 5) {
-      setErr('Penolakan laporan wajib disertai alasan yang jelas pada kolom catatan.')
-      setSavedMsg('')
+      showToast('Penolakan laporan wajib disertai alasan yang jelas pada kolom catatan.', 'err')
       return
     }
     if (nextStatus === 'Duplikat' && (!duplicateOf.trim() || note.trim().length < 5)) {
-      setErr('Status Duplikat mewajibkan kode laporan acuan utama dan catatan minimal 5 karakter.')
-      setSavedMsg('')
+      showToast('Status Duplikat mewajibkan kode laporan acuan utama dan catatan minimal 5 karakter.', 'err')
       return
     }
     if (nextStatus === 'Dalam Penanganan' && (!unit.trim() || !confirmSource.trim() || note.trim().length < 5)) {
-      setErr('Status Dalam Penanganan memerlukan unit terkait, sumber konfirmasi, dan catatan minimal 5 karakter.')
-      setSavedMsg('')
+      showToast('Status Dalam Penanganan memerlukan unit terkait, sumber konfirmasi, dan catatan minimal 5 karakter.', 'err')
       return
     }
     if (nextStatus === 'Selesai' && !confirmSource.trim() && !evidenceBlob && !detail.completionPhoto) {
-      setErr('Status Selesai mewajibkan sumber konfirmasi atau foto bukti penyelesaian terverifikasi.')
-      setSavedMsg('')
+      showToast('Status Selesai mewajibkan sumber konfirmasi atau foto bukti penyelesaian terverifikasi.', 'err')
       return
     }
 
-    setErr('')
     setSaving(true)
     try {
       const updated = await submitAdminDecisionApi({
@@ -213,9 +197,9 @@ export function AdminActionPanel({
       setEvidenceBlob(null)
       setNote('')
       onUpdated()
-      setSavedMsg(`Pembaruan ${updated.code} (${nextStatus}) berhasil disimpan ke server.`)
+      showToast(`Pembaruan ${updated.code} (${nextStatus}) berhasil disimpan ke server.`, 'ok')
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'Gagal menyimpan pembaruan laporan.')
+      showToast(ex instanceof Error ? ex.message : 'Gagal menyimpan pembaruan laporan.', 'err')
     } finally {
       setSaving(false)
     }
@@ -291,23 +275,6 @@ export function AdminActionPanel({
               (detail.images ?? []).length > 0 && (
               <div className="space-y-2 rounded-2xl border border-line bg-cloud/40 p-3 text-xs dark:bg-slate-800/40">
                 <p className="font-bold text-navy">Moderasi Foto Laporan ({detail.images!.length})</p>
-                {moderationAlert && (
-                  <div
-                    role={moderationAlert.tone === 'err' ? 'alert' : 'status'}
-                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-[11px] font-bold ${
-                      moderationAlert.tone === 'err'
-                        ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200'
-                        : 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
-                    }`}
-                  >
-                    {moderationAlert.tone === 'err' ? (
-                      <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
-                    )}
-                    <span>{moderationAlert.text}</span>
-                  </div>
-                )}
                 {detail.images!.map((img) => {
                   const isPending = img.moderationStatus === 'PENDING'
                   const isApproving = moderating?.id === img.id && moderating.status === 'APPROVED'
@@ -591,20 +558,6 @@ export function AdminActionPanel({
                   className={`${inputCls} text-xs`}
                 />
               </div>
-
-              {err && (
-                <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-bold text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                  <span>{err}</span>
-                </div>
-              )}
-
-              {savedMsg && (
-                <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
-                  <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-                  <span>{savedMsg}</span>
-                </div>
-              )}
 
               <motion.button whileTap={{ scale: 0.98 }} disabled={saving} type="submit" className={`${btnPrimary} w-full !py-3 text-sm`}>
                 {saving && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}

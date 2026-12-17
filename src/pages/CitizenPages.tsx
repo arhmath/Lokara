@@ -1,8 +1,7 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { motion } from 'motion/react'
 import {
-  AlertCircle,
   Bell,
   CheckCircle2,
   FilePlus2,
@@ -25,6 +24,7 @@ import { AuthImg, PasswordIdentityConfirm, PriorityBadge, StatusBadge, btnGhost,
 import { allStatuses, categories, regions, type Status } from '../data'
 import { useAuth } from '../lib/auth'
 import { usePreferences } from '../lib/preferences'
+import { useToast } from '../lib/toast'
 import { useTheme } from '../lib/theme'
 import {
   fmt,
@@ -47,6 +47,14 @@ export function CitizenReportsPage() {
 
   const loc = useLocation()
   const deletedCode = (loc.state as { deletedCode?: string } | null)?.deletedCode
+  const { showToast } = useToast()
+  const shownDeletedRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (deletedCode && shownDeletedRef.current !== deletedCode) {
+      shownDeletedRef.current = deletedCode
+      showToast(`Laporan ${deletedCode} berhasil dihapus permanen.`, 'ok')
+    }
+  }, [deletedCode, showToast])
   const { reports: mine, loading: mineLoading } = useReportsFeed('my', Boolean(user))
   const { reports: pub, loading: pubLoading } = useReportsFeed('public', true)
   const [includeSim, setIncludeSim] = useState<boolean>(false)
@@ -79,16 +87,6 @@ export function CitizenReportsPage() {
         </Link>
       }
     >
-      {deletedCode && (
-        <div
-          role="status"
-          className="mb-5 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
-        >
-          <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-          <span>Laporan {deletedCode} berhasil dihapus permanen.</span>
-        </div>
-      )}
-
       {/* Kontrol Pencarian, Filter, dan Sumber Data */}
       <section
         aria-label="Penyaring daftar laporan warga"
@@ -546,19 +544,18 @@ export function CitizenMapPage() {
 export function CitizenNotificationsPage() {
   const { user } = useAuth()
   const { prefs } = usePreferences()
+  const { showToast } = useToast()
   const { items: notifications } = useNotificationsFeed(Boolean(user))
   const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id)
   const [markingAll, setMarkingAll] = useState(false)
-  const [notifStatus, setNotifStatus] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null)
 
   const handleMarkAllRead = async () => {
     setMarkingAll(true)
-    setNotifStatus(null)
     try {
       await markAllNotificationsRead()
-      setNotifStatus({ tone: 'ok', text: 'Semua notifikasi ditandai sudah dibaca.' })
+      showToast('Semua notifikasi ditandai sudah dibaca.', 'ok')
     } catch (e) {
-      setNotifStatus({ tone: 'err', text: e instanceof Error ? e.message : 'Gagal menandai notifikasi.' })
+      showToast(e instanceof Error ? e.message : 'Gagal menandai notifikasi.', 'err')
     } finally {
       setMarkingAll(false)
     }
@@ -587,23 +584,6 @@ export function CitizenNotificationsPage() {
         ) : undefined
       }
     >
-      {notifStatus && (
-        <div
-          role={notifStatus.tone === 'err' ? 'alert' : 'status'}
-          className={`mb-5 flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-bold ${
-            notifStatus.tone === 'err'
-              ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
-          }`}
-        >
-          {notifStatus.tone === 'err' ? (
-            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-          ) : (
-            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-          )}
-          <span>{notifStatus.text}</span>
-        </div>
-      )}
       {!prefs.notificationsEnabled && (
         <div
           role="status"
@@ -663,6 +643,7 @@ export function CitizenNotificationsPage() {
 /** Halaman /dashboard/profile: Pengaturan profil warga dan preferensi tampilan (PRD FR-01 & 7.1). */
 export function CitizenProfilePage() {
   const { user, updateProfile } = useAuth()
+  const { showToast } = useToast()
   const [name, setName] = useState(user?.name ?? '')
   const [phone, setPhone] = useState(user?.phone ?? '')
   const [currentPassword, setCurrentPassword] = useState('')
@@ -671,8 +652,6 @@ export function CitizenProfilePage() {
   const [confirmName, setConfirmName] = useState('')
   const [confirmEmail, setConfirmEmail] = useState('')
   const [confirmAware, setConfirmAware] = useState(false)
-  const [saved, setSaved] = useState('')
-  const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
 
   const changingPassword = Boolean(newPassword || confirmNewPassword || currentPassword)
@@ -680,41 +659,34 @@ export function CitizenProfilePage() {
   const handleSave = async (e: FormEvent) => {
     e.preventDefault()
     if (name.trim().length < 2) {
-      setErr('Nama tampilan minimal 2 karakter.')
-      setSaved('')
+      showToast('Nama tampilan minimal 2 karakter.', 'err')
       return
     }
     if (changingPassword) {
       if (!currentPassword) {
-        setErr('Masukkan kata sandi saat ini untuk mengubah kata sandi.')
-        setSaved('')
+        showToast('Masukkan kata sandi saat ini untuk mengubah kata sandi.', 'err')
         return
       }
       if (newPassword.length < 8) {
-        setErr('Kata sandi baru minimal 8 karakter.')
-        setSaved('')
+        showToast('Kata sandi baru minimal 8 karakter.', 'err')
         return
       }
       if (newPassword !== confirmNewPassword) {
-        setErr('Pengulangan kata sandi baru tidak sama.')
-        setSaved('')
+        showToast('Pengulangan kata sandi baru tidak sama.', 'err')
         return
       }
       if (
         confirmName.trim().toLowerCase() !== (user?.name ?? '').trim().toLowerCase() ||
         confirmEmail.trim().toLowerCase() !== (user?.email ?? '').trim().toLowerCase()
       ) {
-        setErr('Tuliskan kembali nama tampilan dan email akun dengan benar sebagai konfirmasi bahwa ini Anda.')
-        setSaved('')
+        showToast('Tuliskan kembali nama tampilan dan email akun dengan benar sebagai konfirmasi bahwa ini Anda.', 'err')
         return
       }
       if (!confirmAware) {
-        setErr('Centang kotak konfirmasi kesadaran mengganti kata sandi terlebih dahulu.')
-        setSaved('')
+        showToast('Centang kotak konfirmasi kesadaran mengganti kata sandi terlebih dahulu.', 'err')
         return
       }
     }
-    setErr('')
     setSaving(true)
     try {
       const res = await updateProfile({
@@ -724,8 +696,7 @@ export function CitizenProfilePage() {
         newPassword: newPassword || undefined,
       })
       if (!res.ok) {
-        setErr(res.error)
-        setSaved('')
+        showToast(res.error, 'err')
         return
       }
       setCurrentPassword('')
@@ -734,7 +705,7 @@ export function CitizenProfilePage() {
       setConfirmName('')
       setConfirmEmail('')
       setConfirmAware(false)
-      setSaved(newPassword ? 'Profil dan kata sandi berhasil diperbarui.' : 'Profil berhasil disimpan ke server.')
+      showToast(newPassword ? 'Profil dan kata sandi berhasil diperbarui.' : 'Profil berhasil disimpan ke server.', 'ok')
     } finally {
       setSaving(false)
     }
@@ -872,18 +843,6 @@ export function CitizenProfilePage() {
               )}
             </div>
 
-            {err && (
-              <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200">
-                {err}
-              </p>
-            )}
-            {saved && (
-              <p role="status" className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
-                <CheckCircle2 className="size-4" aria-hidden="true" />
-                {saved}
-              </p>
-            )}
-
             <div className="pt-1">
               <button type="submit" disabled={saving} className={`${btnPrimary} !px-5 !py-2.5 text-sm`}>
                 {saving ? (
@@ -923,11 +882,10 @@ export function CitizenSettingsPage() {
   const { user } = useAuth()
   const { theme, toggle } = useTheme()
   const { prefs, updatePreferences } = usePreferences()
-  const [savedNote, setSavedNote] = useState('')
+  const { showToast } = useToast()
 
   const notifySaved = (text: string) => {
-    setSavedNote(text)
-    window.setTimeout(() => setSavedNote(''), 2600)
+    showToast(text, 'ok')
   }
 
   const visOptions: { value: Exclude<Visibility, 'RESTRICTED'>; label: string; desc: string }[] = [
@@ -949,16 +907,6 @@ export function CitizenSettingsPage() {
       title="Pengaturan Aplikasi"
       subtitle="Atur tema tampilan, notifikasi dalam aplikasi, dan preferensi privasi saat melapor."
     >
-      {savedNote && (
-        <p
-          role="status"
-          className="mb-5 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
-        >
-          <CheckCircle2 className="size-4" aria-hidden="true" />
-          {savedNote}
-        </p>
-      )}
-
       <div className="grid gap-6 xl:grid-cols-12">
         <Panel title="Tampilan & Notifikasi" accentTop="civic" className="min-w-0 xl:col-span-6">
           <div className="space-y-5">

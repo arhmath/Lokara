@@ -36,6 +36,7 @@ import {
 } from '../data'
 import { useTheme } from '../lib/theme'
 import { usePreferences } from '../lib/preferences'
+import { useToast } from '../lib/toast'
 import {
   fetchCategoriesApi,
   fetchSettingsApi,
@@ -497,10 +498,10 @@ export function AdminStatisticsPage() {
 
 /** Halaman /admin/categories: Pengelolaan 7 kategori & dukungan AI Computer Vision (PRD Bagian 7 & FR-03). */
 export function AdminCategoriesPage() {
+  const { showToast } = useToast()
   const { reports } = useReportsFeed('admin', true)
   const [catRows, setCatRows] = useState<CategoryRecord[]>([])
   const [togglingId, setTogglingId] = useState<string | null>(null)
-  const [catAlert, setCatAlert] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null)
 
   useEffect(() => {
     fetchCategoriesApi(true)
@@ -510,19 +511,15 @@ export function AdminCategoriesPage() {
 
   const toggleAi = async (cat: CategoryRecord) => {
     setTogglingId(cat.id)
-    setCatAlert(null)
     try {
       const updated = await updateCategoryApi(cat.id, { is_ai_supported: !cat.isAiSupported })
       setCatRows((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
-      setCatAlert({
-        tone: 'ok',
-        text: `Mode kategori "${updated.name}" diubah ke ${updated.isAiSupported ? 'Saran Awal AI' : 'Kategori Manual'}.`,
-      })
+      showToast(
+        `Mode kategori "${updated.name}" diubah ke ${updated.isAiSupported ? 'Saran Awal AI' : 'Kategori Manual'}.`,
+        'ok',
+      )
     } catch (e) {
-      setCatAlert({
-        tone: 'err',
-        text: e instanceof Error ? e.message : 'Gagal memperbarui mode dukungan AI kategori.',
-      })
+      showToast(e instanceof Error ? e.message : 'Gagal memperbarui mode dukungan AI kategori.', 'err')
     } finally {
       setTogglingId(null)
     }
@@ -568,24 +565,6 @@ export function AdminCategoriesPage() {
           </span>
         </div>
       </div>
-
-      {catAlert && (
-        <div
-          role={catAlert.tone === 'err' ? 'alert' : 'status'}
-          className={`mb-5 flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-bold ${
-            catAlert.tone === 'err'
-              ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
-          }`}
-        >
-          {catAlert.tone === 'err' ? (
-            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-          ) : (
-            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-          )}
-          <span>{catAlert.text}</span>
-        </div>
-      )}
 
       <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {displayList.map((cat) => {
@@ -659,6 +638,7 @@ export function AdminCategoriesPage() {
 
 /** Halaman /admin/settings: Pengaturan server, retensi data (NFR 12.3), dan simulasi UI States. */
 export function AdminSettingsPage() {
+  const { showToast } = useToast()
   const { theme, toggle } = useTheme()
   const { prefs, updatePreferences } = usePreferences()
   const [previewState, setPreviewState] = useState<'normal' | 'empty' | 'loading' | 'error'>('normal')
@@ -667,7 +647,6 @@ export function AdminSettingsPage() {
   const [retentionDays, setRetentionDays] = useState('365')
   const [savingSettings, setSavingSettings] = useState(false)
   const [runningRetention, setRunningRetention] = useState(false)
-  const [statusBanner, setStatusBanner] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null)
 
   useEffect(() => {
     fetchSettingsApi()
@@ -683,16 +662,15 @@ export function AdminSettingsPage() {
 
   const saveSettings = async () => {
     setSavingSettings(true)
-    setStatusBanner(null)
     try {
       await updateSettingsApi({
         ai_enabled: String(aiEnabled),
         auto_approve_initial_images: String(autoApprove),
         retention_days: retentionDays,
       })
-      setStatusBanner({ tone: 'ok', text: 'Pengaturan konsol disimpan ke server.' })
+      showToast('Pengaturan konsol disimpan ke server.', 'ok')
     } catch (e) {
-      setStatusBanner({ tone: 'err', text: e instanceof Error ? e.message : 'Gagal menyimpan pengaturan.' })
+      showToast(e instanceof Error ? e.message : 'Gagal menyimpan pengaturan.', 'err')
     } finally {
       setSavingSettings(false)
     }
@@ -700,15 +678,14 @@ export function AdminSettingsPage() {
 
   const runRetention = async () => {
     setRunningRetention(true)
-    setStatusBanner(null)
     try {
       const res = await runRetentionCleanupApi(Number(retentionDays) || 365)
-      setStatusBanner({
-        tone: 'ok',
-        text: `Pembersihan retensi selesai: ${res.deleted_reports} laporan kedaluwarsa & ${res.deleted_files} file dihapus.`,
-      })
+      showToast(
+        `Pembersihan retensi selesai: ${res.deleted_reports} laporan kedaluwarsa & ${res.deleted_files} file dihapus.`,
+        'ok',
+      )
     } catch (e) {
-      setStatusBanner({ tone: 'err', text: e instanceof Error ? e.message : 'Gagal menjalankan retensi.' })
+      showToast(e instanceof Error ? e.message : 'Gagal menjalankan retensi.', 'err')
     } finally {
       setRunningRetention(false)
     }
@@ -735,7 +712,7 @@ export function AdminSettingsPage() {
                 onClick={() => {
                   const next = theme === 'dark' ? 'Terang' : 'Gelap'
                   toggle()
-                  setStatusBanner({ tone: 'ok', text: `Mode warna konsol diubah ke ${next}.` })
+                  showToast(`Mode warna konsol diubah ke ${next}.`, 'ok')
                 }}
                 className={`${btnGhost} !px-4 !py-2.5 text-xs`}
               >
@@ -760,7 +737,7 @@ export function AdminSettingsPage() {
                 onClick={() => {
                   const next = !prefs.notificationsEnabled
                   updatePreferences({ notificationsEnabled: next })
-                  setStatusBanner({ tone: 'ok', text: next ? 'Notifikasi antrean diaktifkan.' : 'Notifikasi antrean dinonaktifkan.' })
+                  showToast(next ? 'Notifikasi antrean diaktifkan.' : 'Notifikasi antrean dinonaktifkan.', 'ok')
                 }}
                 className={`${btnGhost} !px-4 !py-2.5 text-xs`}
               >
@@ -806,23 +783,6 @@ export function AdminSettingsPage() {
                   {runningRetention ? 'Membersihkan...' : 'Jalankan Pembersihan Retensi'}
                 </button>
               </div>
-              {statusBanner && (
-                <p
-                  role={statusBanner.tone === 'err' ? 'alert' : 'status'}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 font-bold ${
-                    statusBanner.tone === 'err'
-                      ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200'
-                      : 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
-                  }`}
-                >
-                  {statusBanner.tone === 'err' ? (
-                    <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-                  )}
-                  {statusBanner.text}
-                </p>
-              )}
             </div>
           </Panel>
 

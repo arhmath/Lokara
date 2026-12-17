@@ -8,11 +8,13 @@ import { Tilt } from '../components/fx'
 import { AuthImg, Page, PriorityBadge, Stepper, StatusBadge, btnGhost, card } from '../components/ui'
 import { ReportMap } from '../components/ReportMap'
 import { deleteMyReportApi, fetchReportDetailApi, fmt, fmtDateTime, type Report } from '../lib/store'
+import { useToast } from '../lib/toast'
 
 export default function Detail() {
   const { id } = useParams()
   const loc = useLocation()
   const nav = useNavigate()
+  const { showToast } = useToast()
   const created = (loc.state as { created?: boolean } | null)?.created
   const inCitizenShell = loc.pathname.startsWith('/dashboard/')
   const inAdminShell = loc.pathname.startsWith('/admin/')
@@ -51,7 +53,7 @@ export default function Detail() {
       await deleteMyReportApi(r.id)
       nav('/dashboard/reports', { replace: true, state: { deletedCode: r.code } })
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Gagal menghapus laporan.')
+      showToast(e instanceof Error ? e.message : 'Gagal menghapus laporan.', 'err')
       setDeleting(false)
     }
   }
@@ -162,12 +164,6 @@ export default function Detail() {
             </motion.div>
           </div>
         </motion.div>
-      )}
-
-      {err && (
-        <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200">
-          {err}
-        </p>
       )}
 
       <div className="mb-6">
