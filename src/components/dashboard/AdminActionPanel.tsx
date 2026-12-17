@@ -69,12 +69,14 @@ export function AdminActionPanel({
   const [evidenceBlob, setEvidenceBlob] = useState<Blob | null>(null)
   const { showToast } = useToast()
   const [note, setNote] = useState('')
+  const [loadingDetail, setLoadingDetail] = useState(false)
   const [saving, setSaving] = useState(false)
   const [moderating, setModerating] = useState<{ id: string; status: 'APPROVED' | 'REJECTED' } | null>(null)
 
   useEffect(() => {
     if (!selected) {
       setDetail(null)
+      setLoadingDetail(false)
       return
     }
     setDetail(selected)
@@ -89,6 +91,7 @@ export function AdminActionPanel({
     setEvidencePreview(selected.completionPhoto)
     setEvidenceBlob(null)
     setNote('')
+    setLoadingDetail(true)
 
     let active = true
     fetchReportDetailApi(selected.id, 'admin')
@@ -101,6 +104,9 @@ export function AdminActionPanel({
       })
       .catch(() => {
         /* keep summary view */
+      })
+      .finally(() => {
+        if (active) setLoadingDetail(false)
       })
     return () => {
       active = false
@@ -249,6 +255,12 @@ export function AdminActionPanel({
                   height={76}
                   className="h-[76px] w-24 shrink-0 rounded-xl border border-line object-cover"
                 />
+              ) : loadingDetail ? (
+                <div
+                  role="status"
+                  aria-label="Memuat foto laporan"
+                  className="h-[76px] w-24 shrink-0 animate-pulse rounded-xl border border-line bg-line/70 motion-reduce:animate-none dark:bg-slate-800"
+                />
               ) : (
                 <div className="grid h-[76px] w-24 shrink-0 place-items-center rounded-xl border border-line bg-white dark:bg-slate-900">
                   <CategoryIsoArt categoryName={detail.category} className="h-14 w-20" />
@@ -272,7 +284,22 @@ export function AdminActionPanel({
               detail.status !== 'Duplikat' &&
               nextStatus !== 'Selesai' &&
               nextStatus !== 'Ditolak' &&
-              (detail.images ?? []).length > 0 && (
+              (loadingDetail && (detail.images ?? []).length === 0 ? (
+                <div
+                  role="status"
+                  aria-label="Memuat moderasi foto laporan"
+                  className="animate-pulse space-y-2 rounded-2xl border border-line bg-cloud/40 p-3 motion-reduce:animate-none dark:bg-slate-800/40"
+                >
+                  <div className="h-3.5 w-40 rounded bg-line/80 dark:bg-slate-700" />
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 dark:bg-slate-900">
+                    <div className="h-3.5 w-36 rounded bg-line/70 dark:bg-slate-800" />
+                    <div className="flex gap-1.5">
+                      <div className="h-7 w-14 rounded-lg bg-line/70 dark:bg-slate-800" />
+                      <div className="h-7 w-12 rounded-lg bg-line/70 dark:bg-slate-800" />
+                    </div>
+                  </div>
+                </div>
+              ) : (detail.images ?? []).length > 0 && (
               <div className="space-y-2 rounded-2xl border border-line bg-cloud/40 p-3 text-xs dark:bg-slate-800/40">
                 <p className="font-bold text-navy">Moderasi Foto Laporan ({detail.images!.length})</p>
                 {detail.images!.map((img) => {
@@ -326,7 +353,7 @@ export function AdminActionPanel({
                   )
                 })}
               </div>
-            )}
+              ))}
 
             {/* Kandidat duplikat */}
             {duplicateCandidates.length > 0 &&
