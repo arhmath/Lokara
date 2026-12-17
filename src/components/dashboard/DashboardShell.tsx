@@ -668,7 +668,7 @@ function DashboardShellInner({
 
         <main id="konten-utama" className="min-w-0 w-full px-4 pt-5 pb-safe-nav sm:px-6 lg:px-10 lg:py-8">
           {/* Kepala halaman terstruktur */}
-          <header className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-line/80 pb-5">
+          <header className="mb-6 flex flex-col gap-4 border-b border-line/80 pb-5 md:flex-row md:items-start md:justify-between">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-muted">
                 <span
@@ -690,9 +690,9 @@ function DashboardShellInner({
             </div>
 
             {actionsSlotRef ? (
-              <div ref={actionsSlotRef} className="flex flex-wrap items-center gap-2.5" />
+              <div ref={actionsSlotRef} className="flex flex-wrap items-center gap-2.5 md:shrink-0" />
             ) : (
-              headerActions && <div className="flex flex-wrap items-center gap-2.5">{headerActions}</div>
+              headerActions && <div className="flex flex-wrap items-center gap-2.5 md:shrink-0">{headerActions}</div>
             )}
           </header>
 

@@ -757,7 +757,7 @@ export default function CityJourney() {
 
   const c = CHAPTERS[stage]
   return (
-    <section ref={wrap} id="cara" aria-label="Cara kerja LOKARA di miniatur kota" className="relative h-[400vh] scroll-mt-0">
+    <section ref={wrap} id="cara" aria-label="Cara kerja LOKARA di miniatur kota" className="relative h-[280svh] scroll-mt-0 lg:h-[360svh]">
       <div className="sticky top-0 h-[100svh] overflow-hidden bg-[#e3edff] dark:bg-slate-950">
         <div className="bg-grid pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" />
         <div
@@ -767,7 +767,7 @@ export default function CityJourney() {
         >
           <Canvas
             orthographic
-            dpr={[1, 1.75]}
+            dpr={[1, 1.5]}
             shadows
             frameloop={live ? 'always' : 'never'}
             camera={{ position: [12, 10.5, 12], near: 0.1, far: 100 }}

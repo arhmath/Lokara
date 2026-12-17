@@ -15,6 +15,7 @@ const FlowIllustration = lazy(() => import('../components/FlowIllustration'))
 import { categories, flow } from '../data'
 
 gsap.registerPlugin(ScrollTrigger)
+ScrollTrigger.config({ ignoreMobileResize: true })
 
 const STEPS: readonly [string, string, LottieName][] = [
   ['Foto dan tandai lokasi', 'Ambil foto kerusakan, lalu tandai titiknya di peta. Cukup beberapa menit.', 'camera'],
@@ -65,10 +66,14 @@ export default function Landing() {
   useEffect(() => {
     const main = document.querySelector('main')
     if (!main) return
+    let lastH = main.scrollHeight
     let t = 0
     const ro = new ResizeObserver(() => {
+      const nextH = main.scrollHeight
+      if (Math.abs(nextH - lastH) < 40) return
+      lastH = nextH
       window.clearTimeout(t)
-      t = window.setTimeout(() => ScrollTrigger.refresh(), 120)
+      t = window.setTimeout(() => ScrollTrigger.refresh(), 180)
     })
     ro.observe(main)
     return () => { ro.disconnect(); window.clearTimeout(t) }
@@ -130,22 +135,24 @@ export default function Landing() {
         {gl && (
           <Suspense
             fallback={
-              <section id="cara" role="status" aria-label="Memuat ilustrasi perjalanan laporan 3D" className="relative h-[75vh] overflow-hidden bg-[#e3edff] px-4 py-12 sm:px-6 dark:bg-slate-950">
-                <div className="mx-auto flex h-full max-w-6xl items-end lg:items-center">
-                  <div className="w-full max-w-sm space-y-4 rounded-3xl border border-white/80 bg-white/85 p-6 shadow-lift dark:border-slate-800 dark:bg-slate-900/85">
-                    <div className="flex items-center justify-between">
-                      <div className="h-4 w-16 animate-pulse rounded-full bg-line dark:bg-slate-800" />
-                      <div className="h-6 w-28 animate-pulse rounded-full bg-line dark:bg-slate-800" />
-                    </div>
-                    <div className="h-7 w-3/4 animate-pulse rounded-xl bg-line dark:bg-slate-800" />
-                    <div className="space-y-2">
-                      <div className="h-3.5 w-full animate-pulse rounded-full bg-line/80 dark:bg-slate-800" />
-                      <div className="h-3.5 w-5/6 animate-pulse rounded-full bg-line/80 dark:bg-slate-800" />
-                    </div>
-                    <div className="flex gap-1.5 pt-2">
-                      {[1, 2, 3, 4].map((n) => (
-                        <div key={n} className="h-1.5 flex-1 animate-pulse rounded-full bg-line dark:bg-slate-800" />
-                      ))}
+              <section id="cara" role="status" aria-label="Memuat ilustrasi perjalanan laporan 3D" className="relative h-[280svh] lg:h-[360svh]">
+                <div className="sticky top-0 h-[100svh] overflow-hidden bg-[#e3edff] px-4 py-12 sm:px-6 dark:bg-slate-950">
+                  <div className="mx-auto flex h-full max-w-6xl items-end lg:items-center">
+                    <div className="w-full max-w-sm space-y-4 rounded-3xl border border-white/80 bg-white/85 p-6 shadow-lift dark:border-slate-800 dark:bg-slate-900/85">
+                      <div className="flex items-center justify-between">
+                        <div className="h-4 w-16 animate-pulse rounded-full bg-line dark:bg-slate-800" />
+                        <div className="h-6 w-28 animate-pulse rounded-full bg-line dark:bg-slate-800" />
+                      </div>
+                      <div className="h-7 w-3/4 animate-pulse rounded-xl bg-line dark:bg-slate-800" />
+                      <div className="space-y-2">
+                        <div className="h-3.5 w-full animate-pulse rounded-full bg-line/80 dark:bg-slate-800" />
+                        <div className="h-3.5 w-5/6 animate-pulse rounded-full bg-line/80 dark:bg-slate-800" />
+                      </div>
+                      <div className="flex gap-1.5 pt-2">
+                        {[1, 2, 3, 4].map((n) => (
+                          <div key={n} className="h-1.5 flex-1 animate-pulse rounded-full bg-line dark:bg-slate-800" />
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
