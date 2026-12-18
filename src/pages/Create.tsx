@@ -55,6 +55,44 @@ async function shrinkToJpeg(source: Blob | string): Promise<{ dataUrl: string; b
   }
 }
 
+const DEMO_PRESETS = {
+  sampah: {
+    label: 'Isi Demo Laporan: Penumpukan Sampah',
+    shortLabel: 'Penumpukan Sampah',
+    imageUrl: '/demo/demo-sampah.jpg',
+    title: 'Tumpukan sampah rumah tangga di tepi Jl. Kartini',
+    category: 'Penumpukan sampah di area publik',
+    area: 'Palu Selatan',
+    publicLocationLabel: 'Dekat pertigaan Jl. Kartini dan Jl. Dewi Sartika',
+    description:
+      'Tumpukan kantong sampah dan sisa pasar menumpuk sekitar 3 meter di bahu jalan sejak dua hari terakhir, mulai menimbulkan bau menyengat dan mengganggu pejalan kaki.',
+  },
+  jalan: {
+    label: 'Isi Demo Laporan: Jalan Rusak',
+    shortLabel: 'Jalan Rusak',
+    imageUrl: '/demo/demo-jalan.jpeg',
+    title: 'Jalan berlubang dan aspal mengelupas di Jl. Sam Ratulangi',
+    category: 'Jalan rusak',
+    area: 'Palu Timur',
+    publicLocationLabel: 'Lajur kiri Jl. Sam Ratulangi dekat simpang lampu merah',
+    description:
+      'Permukaan aspal berlubang cukup lebar dan terkelupas di lajur kiri jalan utama sehingga membahayakan pengendara motor, terutama saat malam hari atau hujan.',
+  },
+  trotoar: {
+    label: 'Isi Demo Laporan: Trotoar Rusak',
+    shortLabel: 'Trotoar Rusak',
+    imageUrl: '/demo/demo-trotoar.webp',
+    title: 'Conblock trotoar terangkat dan retak di area Taman Vatulemo',
+    category: 'Trotoar atau jalur pedestrian rusak',
+    area: 'Mantikulore',
+    publicLocationLabel: 'Sisi utara trotoar Taman Vatulemo, Mantikulore',
+    description:
+      'Conblock jalur pedestrian dan guiding block penyandang disabilitas terangkat akibat akar pohon sehingga permukaan tidak rata dan membahayakan pejalan kaki.',
+  },
+} as const
+
+type DemoPresetKey = keyof typeof DEMO_PRESETS
+
 export default function Create() {
   const nav = useNavigate()
   const { showToast } = useToast()
@@ -72,7 +110,8 @@ export default function Create() {
   const [photoBlob, setPhotoBlob] = useState<Blob | null>(null)
   const [photoCheck, setPhotoCheck] = useState<PhotoAnalysisResult | null>(null)
   const [analyzing, setAnalyzing] = useState(false)
-  const [demoFilling, setDemoFilling] = useState(false)
+  const [demoPreset, setDemoPreset] = useState<DemoPresetKey | null>(null)
+  const demoFilling = demoPreset !== null
   const [isDragging, setIsDragging] = useState(false)
   const [pos, setPos] = useState<[number, number] | null>(null)
   const [manualLocationOnly, setManualLocationOnly] = useState(false)
@@ -133,41 +172,39 @@ export default function Create() {
     await runAiAnalyze(blob, true)
   }
 
-  const useDemoReport = async () => {
+  const useDemoReport = async (presetKey: DemoPresetKey) => {
+    const preset = DEMO_PRESETS[presetKey]
     const runId = ++demoRunRef.current
     const wait = (ms: number) => new Promise((res) => window.setTimeout(res, ms))
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    setDemoFilling(true)
+    setDemoPreset(presetKey)
     try {
-      const res = await fetch('/demo/demo-sampah.jpg')
+      const res = await fetch(preset.imageUrl)
       const ctype = res.headers.get('content-type') ?? ''
       if (!res.ok || !ctype.startsWith('image/')) {
-        showToast('Foto demo belum tersedia. Taruh gambar penumpukan sampah di public/demo/demo-sampah.jpg.', 'err')
+        showToast(`Foto demo belum tersedia di public${preset.imageUrl}.`, 'err')
         return
       }
       const rawBlob = await res.blob()
       const { dataUrl, blob } = await shrinkToJpeg(rawBlob)
       if (demoRunRef.current !== runId) return
 
-      const demoTitle = 'Tumpukan sampah rumah tangga di tepi Jl. Kartini'
-      const demoLoc = 'Dekat pertigaan Jl. Kartini dan Jl. Dewi Sartika'
-      const demoDesc =
-        'Tumpukan kantong sampah dan sisa pasar menumpuk sekitar 3 meter di bahu jalan sejak dua hari terakhir, mulai menimbulkan bau menyengat dan mengganggu pejalan kaki.'
+      const areaCoord = AREA_COORDS[preset.area] ?? AREA_COORDS['Palu Timur']
 
       if (reduced) {
         setPhoto(dataUrl)
         setPhotoBlob(blob)
         setF({
-          title: demoTitle,
-          category: 'Penumpukan sampah di area publik',
-          area: 'Palu Selatan',
-          publicLocationLabel: demoLoc,
-          description: demoDesc,
+          title: preset.title,
+          category: preset.category,
+          area: preset.area,
+          publicLocationLabel: preset.publicLocationLabel,
+          description: preset.description,
         })
         setManualLocationOnly(false)
-        setPos(AREA_COORDS['Palu Selatan'])
+        setPos(areaCoord)
         await runAiAnalyze(blob, false)
-        showToast('Formulir demo Penumpukan Sampah berhasil diisi otomatis dan siap ditinjau.', 'ok')
+        showToast(`Formulir demo ${preset.shortLabel} berhasil diisi otomatis dan siap ditinjau.`, 'ok')
         return
       }
 
@@ -182,36 +219,36 @@ export default function Create() {
       await wait(180)
       if (demoRunRef.current !== runId) return
 
-      for (let i = 4; i <= demoTitle.length; i += 5) {
-        setF((prev) => ({ ...prev, title: demoTitle.slice(0, i) }))
+      for (let i = 4; i <= preset.title.length; i += 5) {
+        setF((prev) => ({ ...prev, title: preset.title.slice(0, i) }))
         await wait(16)
         if (demoRunRef.current !== runId) return
       }
-      setF((prev) => ({ ...prev, title: demoTitle }))
+      setF((prev) => ({ ...prev, title: preset.title }))
       await wait(140)
       if (demoRunRef.current !== runId) return
 
-      setF((prev) => ({ ...prev, category: 'Penumpukan sampah di area publik' }))
+      setF((prev) => ({ ...prev, category: preset.category }))
       await wait(160)
       if (demoRunRef.current !== runId) return
 
-      setF((prev) => ({ ...prev, area: 'Palu Selatan', publicLocationLabel: demoLoc }))
-      setPos(AREA_COORDS['Palu Selatan'])
+      setF((prev) => ({ ...prev, area: preset.area, publicLocationLabel: preset.publicLocationLabel }))
+      setPos(areaCoord)
       await wait(180)
       if (demoRunRef.current !== runId) return
 
-      for (let i = 12; i <= demoDesc.length; i += 14) {
-        setF((prev) => ({ ...prev, description: demoDesc.slice(0, i) }))
+      for (let i = 12; i <= preset.description.length; i += 14) {
+        setF((prev) => ({ ...prev, description: preset.description.slice(0, i) }))
         await wait(16)
         if (demoRunRef.current !== runId) return
       }
-      setF((prev) => ({ ...prev, description: demoDesc }))
+      setF((prev) => ({ ...prev, description: preset.description }))
       await runAiAnalyze(blob, false)
-      showToast('Formulir demo Penumpukan Sampah berhasil diisi otomatis dan siap ditinjau.', 'ok')
+      showToast(`Formulir demo ${preset.shortLabel} berhasil diisi otomatis dan siap ditinjau.`, 'ok')
     } catch {
-      showToast('Gagal memuat foto demo dari public/demo/demo-sampah.jpg.', 'err')
+      showToast(`Gagal memuat foto demo dari public${preset.imageUrl}.`, 'err')
     } finally {
-      if (demoRunRef.current === runId) setDemoFilling(false)
+      if (demoRunRef.current === runId) setDemoPreset(null)
     }
   }
 
@@ -395,15 +432,24 @@ export default function Create() {
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-semibold text-muted">Demo juri tanpa isi manual:</span>
-              <button
-                type="button"
-                disabled={analyzing || demoFilling}
-                onClick={() => void useDemoReport()}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-civic/35 bg-haze/70 px-3 py-1.5 font-bold text-civic transition-colors hover:bg-civic hover:text-white disabled:opacity-50 sm:min-h-9 sm:px-3 sm:py-1 dark:border-civic/40 dark:bg-blue-950/50 dark:text-blue-200"
-              >
-                {(demoFilling || analyzing) && <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-                {demoFilling ? 'Mengisi Formulir Demo...' : analyzing ? 'Menganalisis Demo...' : 'Isi Demo Laporan: Penumpukan Sampah'}
-              </button>
+              {(['sampah', 'jalan', 'trotoar'] as const).map((key) => {
+                const preset = DEMO_PRESETS[key]
+                const isActive = demoPreset === key
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={analyzing || demoFilling}
+                    onClick={() => void useDemoReport(key)}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-civic/35 bg-haze/70 px-3 py-1.5 font-bold text-civic transition-colors hover:bg-civic hover:text-white disabled:opacity-50 sm:min-h-9 sm:px-3 sm:py-1 dark:border-civic/40 dark:bg-blue-950/50 dark:text-blue-200"
+                  >
+                    {(isActive || (analyzing && isActive)) && (
+                      <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    )}
+                    {isActive ? 'Mengisi Formulir Demo...' : analyzing ? 'Menganalisis Demo...' : preset.label}
+                  </button>
+                )
+              })}
             </div>
 
             {analyzing && (
