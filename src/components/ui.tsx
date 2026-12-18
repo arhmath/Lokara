@@ -125,7 +125,7 @@ export function Wordmark({ light = false }: { light?: boolean }) {
   const { theme } = useTheme()
   const logoSrc = light || theme === 'dark' ? '/lokara-logo-dark.png' : '/lokara-logo.png'
   return (
-    <Link to="/" className="inline-flex items-center gap-2.5" aria-label="LOKARA, ke beranda">
+    <Link to="/" className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap" aria-label="LOKARA, ke beranda">
       <motion.img
         src={logoSrc}
         alt=""
@@ -170,7 +170,7 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
 
 function NavItem({ to, end, children }: { to: string; end?: boolean; children: ReactNode }) {
   return (
-    <NavLink to={to} end={end} className="relative rounded-full px-4 py-2 transition-colors hover:text-civic">
+    <NavLink to={to} end={end} className="relative inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-2.5 py-2 transition-colors hover:text-civic xl:px-3.5">
       {({ isActive }) => (
         <>
           {isActive && <motion.span layoutId="nav-pill" className="absolute inset-0 -z-10 rounded-full bg-civic/10" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
@@ -194,7 +194,14 @@ export function Header() {
   const { theme, toggle } = useTheme()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(() => (typeof window !== 'undefined' ? window.scrollY > 16 : false))
   useEffect(() => { setOpen(false) }, [pathname])
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 16)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -209,23 +216,30 @@ export function Header() {
   const workspaceLabel = user?.role === 'ADMIN' ? 'Konsol Admin' : 'Dashboard'
 
   return (
-    <header className="sticky top-3 z-40 px-3">
-      <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-2xl border border-white/80 bg-white/85 px-4 py-2 shadow-soft backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/85" aria-label="Navigasi utama">
+    <header className={`sticky top-0 z-40 transition-[padding] duration-300 ${scrolled ? 'px-3 pt-3' : 'px-0 pt-0'}`}>
+      <nav
+        className={`mx-auto flex items-center justify-between gap-2 transition-all duration-300 ${
+          scrolled
+            ? 'max-w-6xl rounded-2xl border border-white/80 bg-white/85 px-4 py-2 shadow-soft backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/85'
+            : 'w-full max-w-full rounded-none border-b border-line/80 bg-white/95 px-4 py-2.5 shadow-none backdrop-blur-md sm:px-6 lg:px-8 dark:border-slate-800 dark:bg-slate-900/95'
+        }`}
+        aria-label="Navigasi utama"
+      >
         <Wordmark />
-        <ul className="hidden items-center gap-1 text-sm font-medium text-muted lg:flex">
+        <ul className="hidden items-center gap-0.5 text-[13px] font-medium text-muted lg:flex xl:gap-1 xl:text-sm">
           {LANDING_SECTIONS.map((sec) => (
             <li key={sec.id}>
               {isLanding ? (
                 <a
                   href={`#${sec.id}`}
-                  className="inline-flex min-h-10 items-center rounded-full px-3.5 py-2 transition-colors hover:bg-civic/10 hover:text-civic"
+                  className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-2.5 py-2 transition-colors hover:bg-civic/10 hover:text-civic xl:px-3.5"
                 >
                   {sec.label}
                 </a>
               ) : (
                 <Link
                   to={`/#${sec.id}`}
-                  className="inline-flex min-h-10 items-center rounded-full px-3.5 py-2 transition-colors hover:bg-civic/10 hover:text-civic"
+                  className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-2.5 py-2 transition-colors hover:bg-civic/10 hover:text-civic xl:px-3.5"
                 >
                   {sec.label}
                 </Link>
@@ -237,7 +251,7 @@ export function Header() {
           <li><NavItem to="/statistics">Statistik</NavItem></li>
           {user && <li><NavItem to={workspaceTo}>{workspaceLabel}</NavItem></li>}
         </ul>
-        <div className="flex items-center gap-1 text-sm">
+        <div className="flex shrink-0 items-center gap-1 text-sm">
           <button
             type="button"
             onClick={toggle}
@@ -256,9 +270,9 @@ export function Header() {
             )}
           </button>
           {user ? (
-            <button onClick={signOut} className="hidden min-h-11 cursor-pointer px-3 font-semibold text-navy transition-colors hover:text-civic lg:block">Keluar</button>
+            <button onClick={signOut} className="hidden min-h-11 cursor-pointer whitespace-nowrap px-3 font-semibold text-navy transition-colors hover:text-civic lg:block">Keluar</button>
           ) : (
-            <Link to="/login" className="hidden min-h-11 items-center px-3 font-semibold text-navy transition-colors hover:text-civic lg:inline-flex">Masuk</Link>
+            <Link to="/login" className="hidden min-h-11 items-center whitespace-nowrap px-3 font-semibold text-navy transition-colors hover:text-civic lg:inline-flex">Masuk</Link>
           )}
           <motion.span whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} className="shrink-0">
             <Link to="/dashboard/reports/create" className={`${btnPrimary} whitespace-nowrap !px-2.5 !py-2 text-xs sm:!px-4 sm:text-sm`}>Buat laporan</Link>
