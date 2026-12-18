@@ -1,9 +1,24 @@
-import { AlertCircle } from 'lucide-react'
+import { useState } from 'react'
+import { AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react'
 import { statusHex } from '../../data'
 import { fmt, type Report } from '../../lib/store'
 import { EmptyCityArt } from './CivicIllustrations'
 import { PriorityBadge, StatusBadge, inputCls } from '../ui'
 import { Panel } from './Panel'
+
+const PAGE_SIZE = 10
+
+function buildPageNumbers(current: number, total: number): Array<number | 'ellipsis'> {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
+  const pages: Array<number | 'ellipsis'> = [1]
+  const start = Math.max(2, current - 1)
+  const end = Math.min(total - 1, current + 1)
+  if (start > 2) pages.push('ellipsis')
+  for (let p = start; p <= end; p++) pages.push(p)
+  if (end < total - 1) pages.push('ellipsis')
+  pages.push(total)
+  return pages
+}
 
 export function AdminQueueTable({
   reports,
@@ -18,6 +33,12 @@ export function AdminQueueTable({
   onSelect: (r: Report) => void
   onResetFilters?: () => void
 }) {
+  const [page, setPage] = useState(1)
+  const totalPages = Math.max(1, Math.ceil(reports.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const startIdx = (currentPage - 1) * PAGE_SIZE
+  const endIdx = Math.min(startIdx + PAGE_SIZE, reports.length)
+  const visibleReports = reports.slice(startIdx, endIdx)
   const waitingCount = pendingCount ?? reports.filter((r) => r.status === 'Menunggu Verifikasi').length
   return (
     <Panel
@@ -65,7 +86,7 @@ export function AdminQueueTable({
           </div>
 
           <ul className="hidden space-y-3 xl:block" aria-label="Daftar antrean laporan masuk">
-            {reports.map((r) => {
+            {visibleReports.map((r) => {
               const active = r.id === selectedId
               return (
                 <li key={r.id}>
@@ -120,6 +141,63 @@ export function AdminQueueTable({
               )
             })}
           </ul>
+
+          {totalPages > 1 && (
+            <nav
+              aria-label="Navigasi halaman antrean laporan"
+              className="mt-4 hidden items-center justify-between gap-3 border-t border-line/80 pt-4 xl:flex dark:border-slate-800"
+            >
+              <p className="text-xs font-medium text-muted tabular-nums">
+                Menampilkan <strong className="font-bold text-navy">{startIdx + 1}-{endIdx}</strong> dari{' '}
+                <strong className="font-bold text-navy">{reports.length}</strong> laporan
+              </p>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.max(1, Math.min(p, totalPages) - 1))}
+                  disabled={currentPage <= 1}
+                  aria-label="Halaman sebelumnya"
+                  className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-xl border border-line bg-white px-2 text-navy transition-colors hover:border-civic hover:text-civic disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:bg-slate-900"
+                >
+                  <ChevronLeft className="size-4" aria-hidden="true" />
+                </button>
+
+                {buildPageNumbers(currentPage, totalPages).map((item, idx) =>
+                  item === 'ellipsis' ? (
+                    <span key={`e-${idx}`} className="px-1.5 text-xs font-bold text-muted" aria-hidden="true">
+                      ...
+                    </span>
+                  ) : (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => setPage(item)}
+                      aria-current={item === currentPage ? 'page' : undefined}
+                      aria-label={`Halaman ${item}`}
+                      className={`inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-xl border px-2.5 text-xs font-bold tabular-nums transition-colors ${
+                        item === currentPage
+                          ? 'border-civic bg-civic text-white shadow-sm'
+                          : 'border-line bg-white text-navy hover:border-civic hover:text-civic dark:border-slate-700 dark:bg-slate-900'
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  ),
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.min(totalPages, Math.min(p, totalPages) + 1))}
+                  disabled={currentPage >= totalPages}
+                  aria-label="Halaman berikutnya"
+                  className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-xl border border-line bg-white px-2 text-navy transition-colors hover:border-civic hover:text-civic disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:bg-slate-900"
+                >
+                  <ChevronRight className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+            </nav>
+          )}
         </>
       ) : (
         <div className="py-6 text-center">

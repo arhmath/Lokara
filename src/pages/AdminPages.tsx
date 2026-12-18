@@ -202,7 +202,7 @@ export function AdminReportsPage() {
         </div>
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-12">
+      <div className="grid gap-6 xl:grid-cols-12 xl:items-start">
         {loading && reports.length === 0 ? (
           <>
             <div role="status" aria-label="Memuat antrean laporan admin" className="space-y-3 rounded-2xl border border-line bg-white p-5 xl:col-span-7 dark:bg-slate-900">
@@ -698,7 +698,7 @@ export function AdminSettingsPage() {
       title="Pengaturan Konsol Admin"
       subtitle="Atur tema tampilan operator, tinjau panduan verifikasi, dan kelola data simulasi demonstrasi."
     >
-      <div className="grid gap-6 xl:grid-cols-12">
+      <div className="grid gap-6 xl:grid-cols-12 xl:items-start">
         <div className="min-w-0 space-y-6 xl:col-span-6">
           <Panel title="Tema & Pengelolaan Data Simulasi" accentTop="civic">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
