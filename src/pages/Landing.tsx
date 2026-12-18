@@ -45,6 +45,30 @@ const Check = () => (
   <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-progress-deep" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
 )
 
+/** Hiasan arsitektural lampu jalan PJU beserta sorot cahaya lembut (terhubung langsung ke domain fasilitas publik LOKARA). */
+function StreetLampDecor({ className = '', warm = false }: { className?: string; warm?: boolean }) {
+  const beamColor = warm ? '#fbbf24' : '#60a5fa'
+  const poleColor = warm ? 'rgba(255,255,255,0.28)' : 'rgba(37,99,235,0.22)'
+  return (
+    <svg viewBox="0 0 180 260" fill="none" aria-hidden="true" className={`pointer-events-none select-none ${className}`}>
+      <defs>
+        <linearGradient id={warm ? 'lamp-beam-warm' : 'lamp-beam-cool'} x1="68" y1="42" x2="68" y2="250" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor={beamColor} stopOpacity="0.32" />
+          <stop offset="65%" stopColor={beamColor} stopOpacity="0.08" />
+          <stop offset="100%" stopColor={beamColor} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      {/* Sorot cahaya lampu */}
+      <polygon points="56,42 84,42 132,250 8,250" fill={`url(#${warm ? 'lamp-beam-warm' : 'lamp-beam-cool'})`} />
+      {/* Tiang dan lengan lampu PJU */}
+      <path d="M138 256V54c0-18-12-28-30-28H72" stroke={poleColor} strokeWidth="4" strokeLinecap="round" />
+      <rect x="54" y="22" width="28" height="8" rx="4" fill={poleColor} />
+      {/* Sumber cahaya */}
+      <ellipse cx="68" cy="33" rx="10" ry="3.5" fill={beamColor} fillOpacity="0.85" />
+    </svg>
+  )
+}
+
 export default function Landing() {
   const [gl] = useState(canWebGL)
   useLayoutEffect(() => {
@@ -87,6 +111,7 @@ export default function Landing() {
         {/* Hero: teks dan scene 3D menempati kolomnya masing-masing, tidak saling menimpa. */}
         <section className="relative overflow-hidden">
           <div className="bg-grid pointer-events-none absolute inset-0" aria-hidden="true" />
+          <StreetLampDecor className="absolute right-2 top-0 hidden h-64 w-44 opacity-60 lg:block dark:opacity-75" />
           <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-8 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:pb-24 lg:pt-14">
             <div className="min-w-0 lg:col-span-6">
               <SplitWords as="h1" delay={0.15} className="mt-5 font-display text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.4rem]" text="Suara warga, tepat di titik masalahnya." />
@@ -181,6 +206,16 @@ export default function Landing() {
           </div>
         </section>
 
+        {/* Pemisah visual bergaya marka jalan & titik koordinat */}
+        <div className="mx-auto flex max-w-6xl items-center gap-4 px-6 pb-12" aria-hidden="true">
+          <div className="h-px flex-1 border-t border-dashed border-line" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1 text-[11px] font-bold tracking-wide text-muted shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <span className="size-1.5 rounded-full bg-civic" />
+            ALUR PENANGANAN
+          </span>
+          <div className="h-px flex-1 border-t border-dashed border-line" />
+        </div>
+
         {/* Alur status */}
         <section id="alur" className="mx-auto grid max-w-6xl scroll-mt-24 gap-12 px-4 pb-24 sm:px-6 lg:grid-cols-12">
           <div className="min-w-0 self-start lg:sticky lg:top-28 lg:col-span-5">
@@ -271,14 +306,15 @@ export default function Landing() {
 
         {/* Arti nama */}
         <section id="nama" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-20 sm:px-6 sm:py-24">
-          <div className="grid gap-10 overflow-hidden rounded-3xl bg-[#172b4d] p-6 text-white dark:border dark:border-slate-800 dark:bg-slate-900 sm:p-12 md:grid-cols-2">
-            <div>
+          <div className="relative grid gap-10 overflow-hidden rounded-3xl bg-[#172b4d] p-6 text-white dark:border dark:border-slate-800 dark:bg-slate-900 sm:p-12 md:grid-cols-2">
+            <StreetLampDecor warm className="absolute -top-2 right-4 h-60 w-40 opacity-85" />
+            <div className="relative z-10">
               <Flip className="font-display text-6xl font-extrabold tracking-tight sm:text-7xl" text="LOK" />
               <p className="mt-3 max-w-sm text-lg leading-relaxed text-white/80">
                 Lokasi: titik tempat masalah fasilitas publik ditemukan.
               </p>
             </div>
-            <div>
+            <div className="relative z-10">
               <Flip className="font-display text-6xl font-extrabold tracking-tight text-blue-400 dark:text-amber-400 sm:text-7xl" text="ARA" />
               <p className="mt-3 max-w-sm text-lg leading-relaxed text-white/80">
                 Suara: aspirasi dan partisipasi masyarakat.
@@ -305,10 +341,13 @@ export default function Landing() {
 
         {/* CTA */}
         <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6 sm:pb-24">
-          <div className="rounded-3xl border-b-4 border-civic-deep bg-civic px-6 py-10 text-white shadow-lift sm:px-14 sm:py-14">
-            <SplitWords as="h2" scroll className="max-w-2xl font-display text-3xl font-extrabold tracking-tight sm:text-4xl" text="Kota yang lebih baik dimulai dari satu laporan." />
-            <p className="mt-4 max-w-lg text-white/90">Lihat sesuatu yang rusak di sekitarmu? Foto, tandai lokasinya, dan kirim.</p>
-            <Link to="/dashboard/reports/create" className="mt-8 inline-flex min-h-11 items-center rounded-xl bg-white px-6 py-3 font-semibold text-civic-deep transition duration-200 hover:-translate-y-0.5 hover:bg-cloud hover:shadow-lift">Buat laporan</Link>
+          <div className="relative overflow-hidden rounded-3xl border-b-4 border-civic-deep bg-civic px-6 py-10 text-white shadow-lift sm:px-14 sm:py-14">
+            <StreetLampDecor warm className="absolute -top-2 right-4 hidden h-64 w-44 opacity-75 sm:block" />
+            <div className="relative z-10">
+              <SplitWords as="h2" scroll className="max-w-2xl font-display text-3xl font-extrabold tracking-tight sm:text-4xl" text="Kota yang lebih baik dimulai dari satu laporan." />
+              <p className="mt-4 max-w-lg text-white/90">Lihat sesuatu yang rusak di sekitarmu? Foto, tandai lokasinya, dan kirim.</p>
+              <Link to="/dashboard/reports/create" className="mt-8 inline-flex min-h-11 items-center rounded-xl bg-white px-6 py-3 font-semibold text-civic-deep transition duration-200 hover:-translate-y-0.5 hover:bg-cloud hover:shadow-lift">Buat laporan</Link>
+            </div>
           </div>
         </section>
       </main>
