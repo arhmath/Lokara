@@ -111,7 +111,6 @@ export default function Landing() {
         {/* Hero: teks dan scene 3D menempati kolomnya masing-masing, tidak saling menimpa. */}
         <section className="relative overflow-hidden">
           <div className="bg-grid pointer-events-none absolute inset-0" aria-hidden="true" />
-          <StreetLampDecor className="absolute right-2 top-0 hidden h-64 w-44 opacity-60 lg:block dark:opacity-75" />
           <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-8 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:pb-24 lg:pt-14">
             <div className="min-w-0 lg:col-span-6">
               <SplitWords as="h1" delay={0.15} className="mt-5 font-display text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.4rem]" text="Suara warga, tepat di titik masalahnya." />
@@ -341,13 +340,10 @@ export default function Landing() {
 
         {/* CTA */}
         <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6 sm:pb-24">
-          <div className="relative overflow-hidden rounded-3xl border-b-4 border-civic-deep bg-civic px-6 py-10 text-white shadow-lift sm:px-14 sm:py-14">
-            <StreetLampDecor warm className="absolute -top-2 right-4 hidden h-64 w-44 opacity-75 sm:block" />
-            <div className="relative z-10">
-              <SplitWords as="h2" scroll className="max-w-2xl font-display text-3xl font-extrabold tracking-tight sm:text-4xl" text="Kota yang lebih baik dimulai dari satu laporan." />
-              <p className="mt-4 max-w-lg text-white/90">Lihat sesuatu yang rusak di sekitarmu? Foto, tandai lokasinya, dan kirim.</p>
-              <Link to="/dashboard/reports/create" className="mt-8 inline-flex min-h-11 items-center rounded-xl bg-white px-6 py-3 font-semibold text-civic-deep transition duration-200 hover:-translate-y-0.5 hover:bg-cloud hover:shadow-lift">Buat laporan</Link>
-            </div>
+          <div className="rounded-3xl border-b-4 border-civic-deep bg-civic px-6 py-10 text-white shadow-lift sm:px-14 sm:py-14">
+            <SplitWords as="h2" scroll className="max-w-2xl font-display text-3xl font-extrabold tracking-tight sm:text-4xl" text="Kota yang lebih baik dimulai dari satu laporan." />
+            <p className="mt-4 max-w-lg text-white/90">Lihat sesuatu yang rusak di sekitarmu? Foto, tandai lokasinya, dan kirim.</p>
+            <Link to="/dashboard/reports/create" className="mt-8 inline-flex min-h-11 items-center rounded-xl bg-white px-6 py-3 font-semibold text-civic-deep transition duration-200 hover:-translate-y-0.5 hover:bg-cloud hover:shadow-lift">Buat laporan</Link>
           </div>
         </section>
       </main>
