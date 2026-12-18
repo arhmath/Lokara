@@ -155,7 +155,7 @@ export default function Detail() {
               className="w-full max-w-[290px] overflow-hidden rounded-2xl border border-emerald-200/80 bg-[#f2fbf6] shadow-soft dark:border-slate-700"
             >
               <motion.img
-                src="/report-confirmed-3d.jpg"
+                src="/images/report-confirmed-3d.jpg"
                 alt="Ilustrasi 3D laporan fasilitas publik terverifikasi sistem"
                 animate={{ y: [0, -4, 0] }}
                 transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}

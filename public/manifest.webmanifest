@@ -1,0 +1,45 @@
+{
+  "name": "LOKARA — Lapor & Pantau Fasilitas Publik Kota Palu",
+  "short_name": "LOKARA",
+  "description": "Platform pelaporan dan pemantauan kerusakan fasilitas publik Kota Palu, Sulawesi Tengah.",
+  "lang": "id",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f7fb",
+  "theme_color": "#2563eb",
+  "categories": ["government", "utilities", "social"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/lokara-logo.png",
+      "sizes": "182x181",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/lokara-logo-dark.png",
+      "sizes": "182x181",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

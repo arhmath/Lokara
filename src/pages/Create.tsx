@@ -139,10 +139,10 @@ export default function Create() {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     setDemoFilling(true)
     try {
-      const res = await fetch('/demo-sampah.jpg')
+      const res = await fetch('/demo/demo-sampah.jpg')
       const ctype = res.headers.get('content-type') ?? ''
       if (!res.ok || !ctype.startsWith('image/')) {
-        showToast('Foto demo belum tersedia. Taruh gambar penumpukan sampah di public/demo-sampah.jpg.', 'err')
+        showToast('Foto demo belum tersedia. Taruh gambar penumpukan sampah di public/demo/demo-sampah.jpg.', 'err')
         return
       }
       const rawBlob = await res.blob()
@@ -209,7 +209,7 @@ export default function Create() {
       await runAiAnalyze(blob, false)
       showToast('Formulir demo Penumpukan Sampah berhasil diisi otomatis dan siap ditinjau.', 'ok')
     } catch {
-      showToast('Gagal memuat foto demo dari public/demo-sampah.jpg.', 'err')
+      showToast('Gagal memuat foto demo dari public/demo/demo-sampah.jpg.', 'err')
     } finally {
       if (demoRunRef.current === runId) setDemoFilling(false)
     }
