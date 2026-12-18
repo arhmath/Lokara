@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'rea
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { AuthProvider, useAuth, type Role } from './lib/auth'
 import { ThemeProvider } from './lib/theme'
+import { ToastProvider } from './lib/toast'
 import { NavigationSkeleton, WorkspaceContentSkeleton } from './components/NavigationSkeleton'
 import { PersistentWorkspaceShell, type WorkspaceRole } from './components/dashboard/DashboardShell'
 import Landing from './pages/Landing'
@@ -92,6 +93,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/docs$/, 'Dokumentasi API'],
   [/^\/login$/, 'Masuk'],
   [/^\/register$/, 'Daftar Akun'],
+  [/^\/forget$/, 'Lupa Kata Sandi'],
   [/^\/dashboard$/, 'Ringkasan Warga'],
   [/^\/dashboard\/reports\/create$/, 'Buat Laporan'],
   [/^\/dashboard\/reports\//, 'Rincian Laporan'],
@@ -115,7 +117,7 @@ const zoneOf = (path: string) =>
     ? 'admin'
     : path.startsWith('/dashboard')
       ? 'citizen'
-      : path === '/login' || path === '/register'
+      : path === '/login' || path === '/register' || path === '/forget'
         ? 'auth'
         : 'public'
 
@@ -266,6 +268,7 @@ function Shell() {
           <Route path="/docs" element={<ApiDocsPage />} />
           <Route path="/login" element={<Auth mode="login" />} />
           <Route path="/register" element={<Auth mode="register" />} />
+          <Route path="/forget" element={<Auth mode="forget" />} />
 
           {/* Area Warga (Mock Role: CITIZEN) */}
           <Route element={<Guard allowRole="CITIZEN"><WorkspaceLayout role="citizen" /></Guard>}>
@@ -327,11 +330,13 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <ThemeProvider>
-        <AuthProvider>
-          <BrowserRouter>
-            <Shell />
-          </BrowserRouter>
-        </AuthProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <BrowserRouter>
+              <Shell />
+            </BrowserRouter>
+          </AuthProvider>
+        </ToastProvider>
       </ThemeProvider>
     </MotionConfig>
   )

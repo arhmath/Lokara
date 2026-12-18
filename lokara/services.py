@@ -106,6 +106,14 @@ class LokaraService:
         if self.cache is not None:
             self.cache.delete("lokara:categories:active", "lokara:categories:all")
 
+    def _cache_user(self, user_dict: dict) -> None:
+        if self.cache is not None and user_dict.get("id"):
+            self.cache.set_json(f"lokara:user:{user_dict['id']}", user_dict, ttl_seconds=180)
+
+    def _invalidate_user_cache(self, user_id: str) -> None:
+        if self.cache is not None and user_id:
+            self.cache.delete(f"lokara:user:{user_id}")
+
     # --- Auth & Profile (FR-01) ---
 
     def register(self, name: str, email: str, password: str, phone: str | None = None) -> dict:
@@ -136,16 +144,20 @@ class LokaraService:
         )
         self.conn.commit()
         user = self.conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        user_dict = _user_dict(user)
+        self._cache_user(user_dict)
         token = create_access_token(user_id, "CITIZEN", self.settings.jwt_secret, self.settings.jwt_exp_seconds)
-        return {"token": token, "user": _user_dict(user)}
+        return {"token": token, "user": user_dict}
 
     def login(self, email: str, password: str) -> dict:
         email = (email or "").strip().lower()
         row = self.conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
         if not row or not verify_password(password or "", row["password_hash"]):
             raise UnauthorizedError("Invalid email or password")
+        user_dict = _user_dict(row)
+        self._cache_user(user_dict)
         token = create_access_token(row["id"], row["role"], self.settings.jwt_secret, self.settings.jwt_exp_seconds)
-        return {"token": token, "user": _user_dict(row)}
+        return {"token": token, "user": user_dict}
 
     def logout(self, token: str) -> None:
         try:
@@ -172,17 +184,28 @@ class LokaraService:
         except Exception as exc:
             raise UnauthorizedError("Invalid or expired token") from exc
         jti = payload.get("jti")
-        revoked_cached = self.cache.exists(f"lokara:revoked:{jti}") if (self.cache is not None and jti) else None
+        uid = payload.get("sub")
+        revoked_cached: bool | None = None
+        cached_user: dict | None = None
+        if self.cache is not None:
+            revoked_cached, cached_user = self.cache.get_auth_state(
+                f"lokara:revoked:{jti}" if jti else None,
+                f"lokara:user:{uid}" if uid else None,
+            )
         if revoked_cached is True:
             raise UnauthorizedError("Token has been revoked")
-        if revoked_cached is None:
+        if revoked_cached is None and jti:
             revoked = self.conn.execute("SELECT 1 FROM revoked_tokens WHERE jti = ?", (jti,)).fetchone()
             if revoked:
                 raise UnauthorizedError("Token has been revoked")
-        user = self.conn.execute("SELECT * FROM users WHERE id = ?", (payload.get("sub"),)).fetchone()
+        if isinstance(cached_user, dict) and cached_user.get("id") == uid:
+            return cached_user
+        user = self.conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
         if not user:
             raise UnauthorizedError("User no longer exists")
-        return _user_dict(user)
+        user_dict = _user_dict(user)
+        self._cache_user(user_dict)
+        return user_dict
 
     def update_profile(
         self,
@@ -218,7 +241,10 @@ class LokaraService:
             self.conn.commit()
 
         updated = self.conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
-        return _user_dict(updated)
+        user_dict = _user_dict(updated)
+        if updates:
+            self._cache_user(user_dict)
+        return user_dict
 
     def reset_password(
         self,
@@ -256,6 +282,7 @@ class LokaraService:
             (hash_password(new_password), now, row["id"]),
         )
         self.conn.commit()
+        self._invalidate_user_cache(row["id"])
         return {"ok": True}
 
     # --- Categories ---
@@ -1291,6 +1318,7 @@ class LokaraService:
     def mark_all_notifications_read(self, user_id: str) -> dict:
         self.conn.execute("UPDATE notifications SET is_read = 1 WHERE user_id = ?", (user_id,))
         self.conn.commit()
+        self._invalidate_user_cache(row["id"])
         return {"ok": True}
 
     # --- Settings ---

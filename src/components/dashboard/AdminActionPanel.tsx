@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { AlertTriangle, CheckCircle2, CopyCheck, ImagePlus, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, CopyCheck, ImagePlus, Loader2, ShieldCheck } from 'lucide-react'
 import {
   allPriorities,
   allStatuses,
@@ -22,6 +22,7 @@ import {
 import { CategoryIsoArt, makeSimulatedPhotoDataUrl } from './CivicIllustrations'
 import { AuthImg, PriorityBadge, StatusBadge, btnPrimary, inputCls } from '../ui'
 import { Panel } from './Panel'
+import { useToast } from '../../lib/toast'
 
 async function shrinkEvidenceToBlob(source: File | string): Promise<{ preview: string; blob: Blob }> {
   const url = typeof source === 'string' ? source : URL.createObjectURL(source)
@@ -66,14 +67,16 @@ export function AdminActionPanel({
   const [visibility, setVisibility] = useState<Visibility>('PUBLIC')
   const [evidencePreview, setEvidencePreview] = useState<string | undefined>(undefined)
   const [evidenceBlob, setEvidenceBlob] = useState<Blob | null>(null)
+  const { showToast } = useToast()
   const [note, setNote] = useState('')
-  const [err, setErr] = useState('')
-  const [savedMsg, setSavedMsg] = useState('')
+  const [loadingDetail, setLoadingDetail] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [moderating, setModerating] = useState<{ id: string; status: 'APPROVED' | 'REJECTED' } | null>(null)
 
   useEffect(() => {
     if (!selected) {
       setDetail(null)
+      setLoadingDetail(false)
       return
     }
     setDetail(selected)
@@ -88,8 +91,7 @@ export function AdminActionPanel({
     setEvidencePreview(selected.completionPhoto)
     setEvidenceBlob(null)
     setNote('')
-    setErr('')
-    setSavedMsg('')
+    setLoadingDetail(true)
 
     let active = true
     fetchReportDetailApi(selected.id, 'admin')
@@ -102,6 +104,9 @@ export function AdminActionPanel({
       })
       .catch(() => {
         /* keep summary view */
+      })
+      .finally(() => {
+        if (active) setLoadingDetail(false)
       })
     return () => {
       active = false
@@ -125,17 +130,15 @@ export function AdminActionPanel({
   const handleEvidenceUpload = async (file?: File) => {
     if (!file) return
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setErr('Foto bukti harus berformat JPG, PNG, atau WebP.')
+      showToast('Foto bukti harus berformat JPG, PNG, atau WebP.', 'err')
       return
     }
-    setErr('')
     const { preview, blob } = await shrinkEvidenceToBlob(file)
     setEvidencePreview(preview)
     setEvidenceBlob(blob)
   }
 
   const handleSimulatedEvidence = async () => {
-    setErr('')
     const { preview, blob } = await shrinkEvidenceToBlob(makeSimulatedPhotoDataUrl('after'))
     setEvidencePreview(preview)
     setEvidenceBlob(blob)
@@ -143,14 +146,21 @@ export function AdminActionPanel({
 
   const handleModerate = async (imageId: string, status: 'APPROVED' | 'REJECTED') => {
     if (!detail) return
+    setModerating({ id: imageId, status })
     try {
       await moderateImageApi(imageId, status)
       const refreshed = await fetchReportDetailApi(detail.id, 'admin')
       setDetail(refreshed)
       onUpdated()
-      setSavedMsg(`Moderasi foto diubah menjadi ${status}.`)
+      const okText =
+        status === 'APPROVED'
+          ? 'Foto disetujui untuk publik. Tombol aksi moderasi telah ditutup.'
+          : 'Foto ditolak dan disembunyikan dari publik. Tombol aksi moderasi telah ditutup.'
+      showToast(okText, 'ok')
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Gagal memoderasi foto.')
+      showToast(e instanceof Error ? e.message : 'Gagal memoderasi foto.', 'err')
+    } finally {
+      setModerating(null)
     }
   }
 
@@ -159,27 +169,22 @@ export function AdminActionPanel({
     if (!detail) return
 
     if (nextStatus === 'Ditolak' && note.trim().length < 5) {
-      setErr('Penolakan laporan wajib disertai alasan yang jelas pada kolom catatan.')
-      setSavedMsg('')
+      showToast('Penolakan laporan wajib disertai alasan yang jelas pada kolom catatan.', 'err')
       return
     }
     if (nextStatus === 'Duplikat' && (!duplicateOf.trim() || note.trim().length < 5)) {
-      setErr('Status Duplikat mewajibkan kode laporan acuan utama dan catatan minimal 5 karakter.')
-      setSavedMsg('')
+      showToast('Status Duplikat mewajibkan kode laporan acuan utama dan catatan minimal 5 karakter.', 'err')
       return
     }
     if (nextStatus === 'Dalam Penanganan' && (!unit.trim() || !confirmSource.trim() || note.trim().length < 5)) {
-      setErr('Status Dalam Penanganan memerlukan unit terkait, sumber konfirmasi, dan catatan minimal 5 karakter.')
-      setSavedMsg('')
+      showToast('Status Dalam Penanganan memerlukan unit terkait, sumber konfirmasi, dan catatan minimal 5 karakter.', 'err')
       return
     }
     if (nextStatus === 'Selesai' && !confirmSource.trim() && !evidenceBlob && !detail.completionPhoto) {
-      setErr('Status Selesai mewajibkan sumber konfirmasi atau foto bukti penyelesaian terverifikasi.')
-      setSavedMsg('')
+      showToast('Status Selesai mewajibkan sumber konfirmasi atau foto bukti penyelesaian terverifikasi.', 'err')
       return
     }
 
-    setErr('')
     setSaving(true)
     try {
       const updated = await submitAdminDecisionApi({
@@ -198,9 +203,9 @@ export function AdminActionPanel({
       setEvidenceBlob(null)
       setNote('')
       onUpdated()
-      setSavedMsg(`Pembaruan ${updated.code} (${nextStatus}) berhasil disimpan ke server.`)
+      showToast(`Pembaruan ${updated.code} (${nextStatus}) berhasil disimpan ke server.`, 'ok')
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'Gagal menyimpan pembaruan laporan.')
+      showToast(ex instanceof Error ? ex.message : 'Gagal menyimpan pembaruan laporan.', 'err')
     } finally {
       setSaving(false)
     }
@@ -250,6 +255,12 @@ export function AdminActionPanel({
                   height={76}
                   className="h-[76px] w-24 shrink-0 rounded-xl border border-line object-cover"
                 />
+              ) : loadingDetail ? (
+                <div
+                  role="status"
+                  aria-label="Memuat foto laporan"
+                  className="h-[76px] w-24 shrink-0 animate-pulse rounded-xl border border-line bg-line/70 motion-reduce:animate-none dark:bg-slate-800"
+                />
               ) : (
                 <div className="grid h-[76px] w-24 shrink-0 place-items-center rounded-xl border border-line bg-white dark:bg-slate-900">
                   <CategoryIsoArt categoryName={detail.category} className="h-14 w-20" />
@@ -273,34 +284,76 @@ export function AdminActionPanel({
               detail.status !== 'Duplikat' &&
               nextStatus !== 'Selesai' &&
               nextStatus !== 'Ditolak' &&
-              (detail.images ?? []).length > 0 && (
-              <div className="space-y-2 rounded-2xl border border-line bg-cloud/40 p-3 text-xs dark:bg-slate-800/40">
-                <p className="font-bold text-navy">Moderasi Foto Laporan ({detail.images!.length})</p>
-                {detail.images!.map((img) => (
-                  <div key={img.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 dark:bg-slate-900">
-                    <span>
-                      <strong>{img.imageType}</strong> · Status: <strong>{img.moderationStatus}</strong>
-                    </span>
+              (loadingDetail && (detail.images ?? []).length === 0 ? (
+                <div
+                  role="status"
+                  aria-label="Memuat moderasi foto laporan"
+                  className="animate-pulse space-y-2 rounded-2xl border border-line bg-cloud/40 p-3 motion-reduce:animate-none dark:bg-slate-800/40"
+                >
+                  <div className="h-3.5 w-40 rounded bg-line/80 dark:bg-slate-700" />
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 dark:bg-slate-900">
+                    <div className="h-3.5 w-36 rounded bg-line/70 dark:bg-slate-800" />
                     <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => void handleModerate(img.id, 'APPROVED')}
-                        className="inline-flex min-h-11 items-center rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-950 hover:bg-emerald-200 sm:min-h-8 sm:px-2.5 sm:py-1 sm:text-[11px] dark:bg-emerald-950/70 dark:text-emerald-200 dark:hover:bg-emerald-900"
-                      >
-                        Setujui
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleModerate(img.id, 'REJECTED')}
-                        className="inline-flex min-h-11 items-center rounded-lg bg-red-100 px-3 py-1.5 text-xs font-bold text-red-900 hover:bg-red-200 sm:min-h-8 sm:px-2.5 sm:py-1 sm:text-[11px] dark:bg-red-950/70 dark:text-red-200 dark:hover:bg-red-900"
-                      >
-                        Tolak
-                      </button>
+                      <div className="h-7 w-14 rounded-lg bg-line/70 dark:bg-slate-800" />
+                      <div className="h-7 w-12 rounded-lg bg-line/70 dark:bg-slate-800" />
                     </div>
                   </div>
-                ))}
+                </div>
+              ) : (detail.images ?? []).length > 0 && (
+              <div className="space-y-2 rounded-2xl border border-line bg-cloud/40 p-3 text-xs dark:bg-slate-800/40">
+                <p className="font-bold text-navy">Moderasi Foto Laporan ({detail.images!.length})</p>
+                {detail.images!.map((img) => {
+                  const isPending = img.moderationStatus === 'PENDING'
+                  const isApproving = moderating?.id === img.id && moderating.status === 'APPROVED'
+                  const isRejecting = moderating?.id === img.id && moderating.status === 'REJECTED'
+                  return (
+                    <div key={img.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 dark:bg-slate-900">
+                      <span>
+                        <strong>{img.imageType}</strong> · Status: <strong>{img.moderationStatus}</strong>
+                      </span>
+                      {isPending ? (
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            disabled={moderating !== null}
+                            onClick={() => void handleModerate(img.id, 'APPROVED')}
+                            className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-950 hover:bg-emerald-200 disabled:opacity-60 sm:min-h-8 sm:px-2.5 sm:py-1 sm:text-[11px] dark:bg-emerald-950/70 dark:text-emerald-200 dark:hover:bg-emerald-900"
+                          >
+                            {isApproving && <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                            {isApproving ? 'Menyetujui...' : 'Setujui'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={moderating !== null}
+                            onClick={() => void handleModerate(img.id, 'REJECTED')}
+                            className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-red-100 px-3 py-1.5 text-xs font-bold text-red-900 hover:bg-red-200 disabled:opacity-60 sm:min-h-8 sm:px-2.5 sm:py-1 sm:text-[11px] dark:bg-red-950/70 dark:text-red-200 dark:hover:bg-red-900"
+                          >
+                            {isRejecting && <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                            {isRejecting ? 'Menolak...' : 'Tolak'}
+                          </button>
+                        </div>
+                      ) : (
+                        <span
+                          role="status"
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                            img.moderationStatus === 'APPROVED'
+                              ? 'bg-emerald-100 text-emerald-950 dark:bg-emerald-950/70 dark:text-emerald-200'
+                              : 'bg-red-100 text-red-900 dark:bg-red-950/70 dark:text-red-200'
+                          }`}
+                        >
+                          {img.moderationStatus === 'APPROVED' ? (
+                            <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                          ) : (
+                            <AlertTriangle className="size-3.5" aria-hidden="true" />
+                          )}
+                          {img.moderationStatus === 'APPROVED' ? 'Disetujui' : 'Ditolak'}
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
-            )}
+              ))}
 
             {/* Kandidat duplikat */}
             {duplicateCandidates.length > 0 &&
@@ -533,21 +586,8 @@ export function AdminActionPanel({
                 />
               </div>
 
-              {err && (
-                <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-bold text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                  <span>{err}</span>
-                </div>
-              )}
-
-              {savedMsg && (
-                <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
-                  <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-                  <span>{savedMsg}</span>
-                </div>
-              )}
-
               <motion.button whileTap={{ scale: 0.98 }} disabled={saving} type="submit" className={`${btnPrimary} w-full !py-3 text-sm`}>
+                {saving && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
                 {saving ? 'Menyimpan...' : 'Simpan Keputusan & Catat Riwayat'}
               </motion.button>
             </form>

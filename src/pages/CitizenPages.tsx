@@ -1,5 +1,5 @@
-import { useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { motion } from 'motion/react'
 import {
   Bell,
@@ -7,6 +7,7 @@ import {
   FilePlus2,
   LayoutGrid,
   List,
+  Loader2,
   Moon,
   Phone,
   Search,
@@ -19,10 +20,11 @@ import { Panel } from '../components/dashboard/Panel'
 import { TwinSection } from '../components/dashboard/TwinSection'
 import { CategoryIsoArt, EmptyCityArt } from '../components/dashboard/CivicIllustrations'
 import type { CameraPreset } from '../components/twin3d/geometry'
-import { AuthImg, PriorityBadge, StatusBadge, btnGhost, btnPrimary, inputCls } from '../components/ui'
+import { AuthImg, PasswordIdentityConfirm, PriorityBadge, StatusBadge, btnGhost, btnPrimary, inputCls } from '../components/ui'
 import { allStatuses, categories, regions, type Status } from '../data'
 import { useAuth } from '../lib/auth'
 import { usePreferences } from '../lib/preferences'
+import { useToast } from '../lib/toast'
 import { useTheme } from '../lib/theme'
 import {
   fmt,
@@ -43,6 +45,16 @@ export function CitizenReportsPage() {
   const [catFilter, setCatFilter] = useState('ALL')
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards')
 
+  const loc = useLocation()
+  const deletedCode = (loc.state as { deletedCode?: string } | null)?.deletedCode
+  const { showToast } = useToast()
+  const shownDeletedRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (deletedCode && shownDeletedRef.current !== deletedCode) {
+      shownDeletedRef.current = deletedCode
+      showToast(`Laporan ${deletedCode} berhasil dihapus permanen.`, 'ok')
+    }
+  }, [deletedCode, showToast])
   const { reports: mine, loading: mineLoading } = useReportsFeed('my', Boolean(user))
   const { reports: pub, loading: pubLoading } = useReportsFeed('public', true)
   const [includeSim, setIncludeSim] = useState<boolean>(false)
@@ -532,8 +544,22 @@ export function CitizenMapPage() {
 export function CitizenNotificationsPage() {
   const { user } = useAuth()
   const { prefs } = usePreferences()
+  const { showToast } = useToast()
   const { items: notifications } = useNotificationsFeed(Boolean(user))
   const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id)
+  const [markingAll, setMarkingAll] = useState(false)
+
+  const handleMarkAllRead = async () => {
+    setMarkingAll(true)
+    try {
+      await markAllNotificationsRead()
+      showToast('Semua notifikasi ditandai sudah dibaca.', 'ok')
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Gagal menandai notifikasi.', 'err')
+    } finally {
+      setMarkingAll(false)
+    }
+  }
 
   return (
     <DashboardShell
@@ -544,11 +570,16 @@ export function CitizenNotificationsPage() {
         unreadIds.length > 0 ? (
           <button
             type="button"
-            onClick={() => void markAllNotificationsRead()}
+            disabled={markingAll}
+            onClick={() => void handleMarkAllRead()}
             className={`${btnGhost} !px-4 !py-2.5 text-sm`}
           >
-            <CheckCircle2 className="size-4 text-progress-deep" aria-hidden="true" />
-            Tandai Semua Dibaca ({unreadIds.length})
+            {markingAll ? (
+              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="size-4 text-progress-deep" aria-hidden="true" />
+            )}
+            {markingAll ? 'Menandai...' : `Tandai Semua Dibaca (${unreadIds.length})`}
           </button>
         ) : undefined
       }
@@ -612,6 +643,7 @@ export function CitizenNotificationsPage() {
 /** Halaman /dashboard/profile: Pengaturan profil warga dan preferensi tampilan (PRD FR-01 & 7.1). */
 export function CitizenProfilePage() {
   const { user, updateProfile } = useAuth()
+  const { showToast } = useToast()
   const [name, setName] = useState(user?.name ?? '')
   const [phone, setPhone] = useState(user?.phone ?? '')
   const [currentPassword, setCurrentPassword] = useState('')
@@ -620,67 +652,63 @@ export function CitizenProfilePage() {
   const [confirmName, setConfirmName] = useState('')
   const [confirmEmail, setConfirmEmail] = useState('')
   const [confirmAware, setConfirmAware] = useState(false)
-  const [saved, setSaved] = useState('')
-  const [err, setErr] = useState('')
+  const [saving, setSaving] = useState(false)
 
   const changingPassword = Boolean(newPassword || confirmNewPassword || currentPassword)
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault()
     if (name.trim().length < 2) {
-      setErr('Nama tampilan minimal 2 karakter.')
-      setSaved('')
+      showToast('Nama tampilan minimal 2 karakter.', 'err')
       return
     }
     if (changingPassword) {
       if (!currentPassword) {
-        setErr('Masukkan kata sandi saat ini untuk mengubah kata sandi.')
-        setSaved('')
+        showToast('Masukkan kata sandi saat ini untuk mengubah kata sandi.', 'err')
         return
       }
       if (newPassword.length < 8) {
-        setErr('Kata sandi baru minimal 8 karakter.')
-        setSaved('')
+        showToast('Kata sandi baru minimal 8 karakter.', 'err')
         return
       }
       if (newPassword !== confirmNewPassword) {
-        setErr('Pengulangan kata sandi baru tidak sama.')
-        setSaved('')
+        showToast('Pengulangan kata sandi baru tidak sama.', 'err')
         return
       }
       if (
         confirmName.trim().toLowerCase() !== (user?.name ?? '').trim().toLowerCase() ||
         confirmEmail.trim().toLowerCase() !== (user?.email ?? '').trim().toLowerCase()
       ) {
-        setErr('Tuliskan kembali nama tampilan dan email akun dengan benar sebagai konfirmasi bahwa ini Anda.')
-        setSaved('')
+        showToast('Tuliskan kembali nama tampilan dan email akun dengan benar sebagai konfirmasi bahwa ini Anda.', 'err')
         return
       }
       if (!confirmAware) {
-        setErr('Centang kotak konfirmasi kesadaran mengganti kata sandi terlebih dahulu.')
-        setSaved('')
+        showToast('Centang kotak konfirmasi kesadaran mengganti kata sandi terlebih dahulu.', 'err')
         return
       }
     }
-    setErr('')
-    const res = await updateProfile({
-      name: name.trim(),
-      phone: phone.trim() || undefined,
-      currentPassword: newPassword ? currentPassword : undefined,
-      newPassword: newPassword || undefined,
-    })
-    if (!res.ok) {
-      setErr(res.error)
-      setSaved('')
-      return
+    setSaving(true)
+    try {
+      const res = await updateProfile({
+        name: name.trim(),
+        phone: phone.trim() || undefined,
+        currentPassword: newPassword ? currentPassword : undefined,
+        newPassword: newPassword || undefined,
+      })
+      if (!res.ok) {
+        showToast(res.error, 'err')
+        return
+      }
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmNewPassword('')
+      setConfirmName('')
+      setConfirmEmail('')
+      setConfirmAware(false)
+      showToast(newPassword ? 'Profil dan kata sandi berhasil diperbarui.' : 'Profil berhasil disimpan ke server.', 'ok')
+    } finally {
+      setSaving(false)
     }
-    setCurrentPassword('')
-    setNewPassword('')
-    setConfirmNewPassword('')
-    setConfirmName('')
-    setConfirmEmail('')
-    setConfirmAware(false)
-    setSaved(newPassword ? 'Profil dan kata sandi berhasil diperbarui.' : 'Profil berhasil disimpan ke server.')
   }
 
   return (
@@ -801,75 +829,28 @@ export function CitizenProfilePage() {
               </div>
 
               {changingPassword && (
-                <div
-                  role="alert"
-                  className="space-y-3 rounded-2xl border border-amber-300/90 bg-amber-50/90 p-4 text-xs text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
-                    <div>
-                      <p className="font-extrabold">Konfirmasi bahwa ini benar-benar Anda</p>
-                      <p className="mt-0.5 leading-relaxed opacity-90">
-                        Tuliskan kembali <strong>nama tampilan</strong> dan <strong>email akun</strong> Anda agar yakin sebelum mengganti kata sandi.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor="prof-confirm-name" className="mb-1 block font-bold">
-                        Tuliskan kembali nama
-                      </label>
-                      <input
-                        id="prof-confirm-name"
-                        value={confirmName}
-                        onChange={(e) => setConfirmName(e.target.value)}
-                        placeholder={user?.name ?? 'Nama akun Anda'}
-                        className={`${inputCls} text-sm`}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="prof-confirm-email" className="mb-1 block font-bold">
-                        Tuliskan kembali email
-                      </label>
-                      <input
-                        id="prof-confirm-email"
-                        type="email"
-                        value={confirmEmail}
-                        onChange={(e) => setConfirmEmail(e.target.value)}
-                        placeholder={user?.email ?? 'Email akun Anda'}
-                        className={`${inputCls} text-sm`}
-                      />
-                    </div>
-                  </div>
-                  <label className="flex cursor-pointer items-center gap-2 font-semibold">
-                    <input
-                      type="checkbox"
-                      checked={confirmAware}
-                      onChange={(e) => setConfirmAware(e.target.checked)}
-                      className="size-4 rounded border-amber-400 accent-civic"
-                    />
-                    <span>Saya sadar dan mengonfirmasi ingin mengganti kata sandi akun ini.</span>
-                  </label>
-                </div>
+                <PasswordIdentityConfirm
+                  idPrefix="prof"
+                  confirmName={confirmName}
+                  onConfirmNameChange={setConfirmName}
+                  confirmEmail={confirmEmail}
+                  onConfirmEmailChange={setConfirmEmail}
+                  confirmAware={confirmAware}
+                  onConfirmAwareChange={setConfirmAware}
+                  namePlaceholder={user?.name ?? 'Nama akun Anda'}
+                  emailPlaceholder={user?.email ?? 'Email akun Anda'}
+                />
               )}
             </div>
 
-            {err && (
-              <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-900 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200">
-                {err}
-              </p>
-            )}
-            {saved && (
-              <p role="status" className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
-                <CheckCircle2 className="size-4" aria-hidden="true" />
-                {saved}
-              </p>
-            )}
-
             <div className="pt-1">
-              <button type="submit" className={`${btnPrimary} !px-5 !py-2.5 text-sm`}>
-                <UserCheck className="size-4" aria-hidden="true" />
-                Simpan Perubahan Profil
+              <button type="submit" disabled={saving} className={`${btnPrimary} !px-5 !py-2.5 text-sm`}>
+                {saving ? (
+                  <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                ) : (
+                  <UserCheck className="size-4" aria-hidden="true" />
+                )}
+                {saving ? 'Menyimpan...' : 'Simpan Perubahan Profil'}
               </button>
             </div>
           </form>
@@ -901,11 +882,10 @@ export function CitizenSettingsPage() {
   const { user } = useAuth()
   const { theme, toggle } = useTheme()
   const { prefs, updatePreferences } = usePreferences()
-  const [savedNote, setSavedNote] = useState('')
+  const { showToast } = useToast()
 
   const notifySaved = (text: string) => {
-    setSavedNote(text)
-    window.setTimeout(() => setSavedNote(''), 2600)
+    showToast(text, 'ok')
   }
 
   const visOptions: { value: Exclude<Visibility, 'RESTRICTED'>; label: string; desc: string }[] = [
@@ -927,16 +907,6 @@ export function CitizenSettingsPage() {
       title="Pengaturan Aplikasi"
       subtitle="Atur tema tampilan, notifikasi dalam aplikasi, dan preferensi privasi saat melapor."
     >
-      {savedNote && (
-        <p
-          role="status"
-          className="mb-5 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
-        >
-          <CheckCircle2 className="size-4" aria-hidden="true" />
-          {savedNote}
-        </p>
-      )}
-
       <div className="grid gap-6 xl:grid-cols-12">
         <Panel title="Tampilan & Notifikasi" accentTop="civic" className="min-w-0 xl:col-span-6">
           <div className="space-y-5">

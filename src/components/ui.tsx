@@ -1,6 +1,7 @@
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useEffect, useState, type ImgHTMLAttributes, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import { ShieldAlert } from 'lucide-react'
 import { SplitWords } from './fx'
 import { flow, priorityMeta, statusHex, statusTone, toneClass, type Priority, type Status, type Tone } from '../data'
 import { fetchAuthorizedBlobUrl, getToken } from '../lib/api'
@@ -393,6 +394,83 @@ export function Stepper({ status }: { status: Status }) {
           )
         })}
       </ol>
+    </div>
+  )
+}
+
+export function PasswordIdentityConfirm({
+  idPrefix,
+  confirmName,
+  onConfirmNameChange,
+  confirmEmail,
+  onConfirmEmailChange,
+  confirmAware,
+  onConfirmAwareChange,
+  namePlaceholder = 'Nama sesuai akun',
+  emailPlaceholder = 'Email sesuai akun',
+}: {
+  idPrefix: string
+  confirmName: string
+  onConfirmNameChange: (value: string) => void
+  confirmEmail: string
+  onConfirmEmailChange: (value: string) => void
+  confirmAware: boolean
+  onConfirmAwareChange: (value: boolean) => void
+  namePlaceholder?: string
+  emailPlaceholder?: string
+}) {
+  return (
+    <div
+      role="alert"
+      className="space-y-3 rounded-2xl border border-amber-300/90 bg-amber-50/90 p-4 text-xs text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100"
+    >
+      <div className="flex items-start gap-2.5">
+        <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+        <div>
+          <p className="font-extrabold">Konfirmasi bahwa ini benar-benar Anda</p>
+          <p className="mt-0.5 leading-relaxed opacity-90">
+            Tuliskan kembali <strong>nama tampilan</strong> dan <strong>email akun</strong> Anda agar yakin sebelum mengganti kata sandi.
+          </p>
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor={`${idPrefix}-confirm-name`} className="mb-1 block font-bold">
+            Tuliskan kembali nama
+          </label>
+          <input
+            id={`${idPrefix}-confirm-name`}
+            name="name"
+            value={confirmName}
+            onChange={(e) => onConfirmNameChange(e.target.value)}
+            placeholder={namePlaceholder}
+            className={`${inputCls} text-sm`}
+          />
+        </div>
+        <div>
+          <label htmlFor={`${idPrefix}-confirm-email`} className="mb-1 block font-bold">
+            Tuliskan kembali email
+          </label>
+          <input
+            id={`${idPrefix}-confirm-email`}
+            name="email"
+            type="email"
+            value={confirmEmail}
+            onChange={(e) => onConfirmEmailChange(e.target.value)}
+            placeholder={emailPlaceholder}
+            className={`${inputCls} text-sm`}
+          />
+        </div>
+      </div>
+      <label className="flex cursor-pointer items-center gap-2 font-semibold">
+        <input
+          type="checkbox"
+          checked={confirmAware}
+          onChange={(e) => onConfirmAwareChange(e.target.checked)}
+          className="size-4 rounded border-amber-400 accent-civic"
+        />
+        <span>Saya sadar dan mengonfirmasi ingin mengganti kata sandi akun ini.</span>
+      </label>
     </div>
   )
 }

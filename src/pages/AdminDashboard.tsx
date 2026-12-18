@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Loader2,
   RefreshCcw,
   Wrench,
 } from 'lucide-react'
@@ -19,6 +20,7 @@ import type { CameraPreset } from '../components/twin3d/geometry'
 import { PriorityBadge, StatusBadge, btnGhost, btnPrimary } from '../components/ui'
 import { statusHex, type Status } from '../data'
 import { fmt, useReportsFeed, type Report } from '../lib/store'
+import { useToast } from '../lib/toast'
 
 const CivicBeacon3D = lazy(() =>
   import('../components/dashboard/CivicBeacon3D').then((m) => ({ default: m.CivicBeacon3D })),
@@ -27,11 +29,11 @@ const CivicBeacon3D = lazy(() =>
 const HANDLING: Status[] = ['Dalam Koordinasi', 'Dalam Penanganan']
 
 export default function AdminDashboard() {
+  const { showToast } = useToast()
   const rootRef = useRef<HTMLDivElement>(null)
   const { reports, loading, reload } = useReportsFeed('admin', true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [preset, setPreset] = useState<CameraPreset>('overview')
-  const [toast, setToast] = useState('')
 
   useLayoutEffect(() => {
     if (!rootRef.current) return
@@ -56,10 +58,16 @@ export default function AdminDashboard() {
     setPreset('focus')
   }
 
+  const [refreshing, setRefreshing] = useState(false)
+
   const handleRefresh = async () => {
-    await reload()
-    setToast('Data antrean admin disegarkan dari server.')
-    window.setTimeout(() => setToast(''), 3000)
+    setRefreshing(true)
+    try {
+      await reload()
+      showToast('Data antrean admin disegarkan dari server.', 'ok')
+    } finally {
+      setRefreshing(false)
+    }
   }
 
   const stats = useMemo(() => {
@@ -86,9 +94,18 @@ export default function AdminDashboard() {
       subtitle="Periksa antrean laporan baru, tetapkan prioritas, dan dokumentasikan tindak lanjut unit terkait."
       headerActions={
         <>
-          <button type="button" onClick={() => void handleRefresh()} className={`${btnGhost} !px-4 !py-2.5 text-sm`}>
-            <RefreshCcw className="size-4" aria-hidden="true" />
-            Segarkan Data
+          <button
+            type="button"
+            disabled={refreshing}
+            onClick={() => void handleRefresh()}
+            className={`${btnGhost} !px-4 !py-2.5 text-sm`}
+          >
+            {refreshing ? (
+              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            ) : (
+              <RefreshCcw className="size-4" aria-hidden="true" />
+            )}
+            {refreshing ? 'Menyegarkan...' : 'Segarkan Data'}
           </button>
           <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}>
             <Link to="/admin/reports" className={`${btnPrimary} !px-5 !py-2.5 text-sm`}>
@@ -100,17 +117,6 @@ export default function AdminDashboard() {
       }
     >
       <div ref={rootRef} className="space-y-8">
-        {toast && (
-          <motion.div
-            role="status"
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-xs font-bold text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
-          >
-            {toast}
-          </motion.div>
-        )}
-
         {/* Bagian 1: Fokus Tindakan Admin + Diorama Arsitektural 3D */}
         <section
           aria-label="Fokus operasional admin dan diorama 3D"

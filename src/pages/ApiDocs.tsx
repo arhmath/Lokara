@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ExternalLink, KeyRound, Play, Search } from 'lucide-react'
+import { ChevronDown, ExternalLink, KeyRound, Loader2, Play, Search } from 'lucide-react'
 import { Page, btnGhost, btnPrimary, card, inputCls } from '../components/ui'
 import { getToken } from '../lib/api'
 
@@ -196,7 +196,11 @@ function EndpointCard({ entry, spec, token }: { entry: EndpointEntry; spec: Open
               onClick={() => void execute()}
               className={`${btnPrimary} !min-h-11 !px-4 !py-1.5 text-xs sm:!min-h-9`}
             >
-              <Play className="size-3.5" aria-hidden="true" />
+              {running ? (
+                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              ) : (
+                <Play className="size-3.5" aria-hidden="true" />
+              )}
               {running ? 'Mengirim...' : 'Try it out'}
             </button>
           </div>

@@ -1,3 +1,4 @@
+import { AlertCircle } from 'lucide-react'
 import { statusHex } from '../../data'
 import { fmt, type Report } from '../../lib/store'
 import { EmptyCityArt } from './CivicIllustrations'
@@ -6,18 +7,34 @@ import { Panel } from './Panel'
 
 export function AdminQueueTable({
   reports,
+  pendingCount,
   selectedId,
   onSelect,
   onResetFilters,
 }: {
   reports: Report[]
+  pendingCount?: number
   selectedId: string | null
   onSelect: (r: Report) => void
   onResetFilters?: () => void
 }) {
+  const waitingCount = pendingCount ?? reports.filter((r) => r.status === 'Menunggu Verifikasi').length
   return (
     <Panel
-      title="Antrean Laporan Masuk"
+      title={
+        <span className="inline-flex flex-wrap items-center gap-2">
+          <AlertCircle className="size-4 shrink-0 text-coral" aria-hidden="true" />
+          <span>Antrean Laporan Masuk</span>
+          {waitingCount > 0 && (
+            <span
+              title={`${waitingCount} laporan berstatus Menunggu Verifikasi`}
+              className="inline-flex items-center rounded-full bg-coral px-2 py-0.5 text-[11px] font-extrabold text-white tabular-nums"
+            >
+              {waitingCount} menunggu verifikasi
+            </span>
+          )}
+        </span>
+      }
       subtitle="Pilih laporan untuk diperiksa pada meja verifikasi"
       accentTop="coral"
       aside={<span className="font-bold text-navy tabular-nums">{reports.length} laporan</span>}
